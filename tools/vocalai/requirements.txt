@@ -1,0 +1,37 @@
+# Installed by the app into %LOCALAPPDATA%\MidiLyricEditor\ai\.venv (Python 3.11, uv).
+# torch / torchaudio come first from the CUDA index (see requirements-torch.txt).
+numpy<2.3
+scipy
+soundfile
+librosa>=0.10
+pyphen
+mido
+tqdm
+huggingface_hub
+transformers>=4.40
+torchcrepe>=0.0.24
+# demucs 4.0.1 pins torchaudio<2.1 on PyPI, so it is installed with --no-deps
+# (see requirements-demucs.txt) and its real dependencies are listed here.
+dora-search
+einops
+julius>=0.2.3
+lameenc>=1.2
+openunmix
+pyyaml
+# lead / backing vocal split (UVR karaoke models); onnxruntime only because audio-separator imports it
+audio-separator>=0.47
+onnxruntime
+# singer embeddings (duet detection); webrtcvad-wheels replaces webrtcvad (no compiler needed on Windows)
+webrtcvad-wheels
+typing
+# voice-prints for duet detection (ECAPA-TDNN, model from the HF hub on first use)
+speechbrain>=1.0
+# STRUM (drums / bass charts): its runtime deps; basic-pitch itself goes in without deps (it would pull TensorFlow)
+omegaconf
+pretty_midi
+mir_eval
+scikit-learn
+resampy
+setuptools
+# .opus → .ogg conversion (libopusfile + libvorbis bundled in the wheel)
+pyogg

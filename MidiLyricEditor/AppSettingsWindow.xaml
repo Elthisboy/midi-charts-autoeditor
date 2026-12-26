@@ -1,0 +1,100 @@
+<Window x:Class="MidiLyricEditor.AppSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sv="clr-namespace:MidiLyricEditor.Services"
+        Title="Ajustes generales"
+        Width="640" SizeToContent="Height"
+        MinWidth="520"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Win.Bg}">
+
+    <Window.Resources>
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource Text.Dim}" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+        <Style x:Key="Section" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Panel.Bg}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource Text.Faint}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="Lbl" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Text.Dim}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+        <Style x:Key="Field" TargetType="TextBox" BasedOn="{StaticResource TbTextBox}">
+            <Setter Property="Margin" Value="0,2,8,2" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
+    <StackPanel Margin="14">
+        <Border Style="{StaticResource Section}">
+            <StackPanel>
+                <TextBlock Text="EXPORTAR" Style="{StaticResource SectionTitle}" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Carpeta por defecto" Style="{StaticResource Lbl}" />
+                    <TextBox Grid.Column="1" x:Name="ExportFolderBox" Style="{StaticResource Field}" AutomationProperties.Name="CarpetaExportar" />
+                    <Button Grid.Column="2" Content="Examinar…" Click="OnBrowse" Style="{StaticResource TbBtn}" />
+                </Grid>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                           Text="La ventana «Exportar canción» propone esta carpeta (por ejemplo la carpeta Songs de Clone Hero o YARG). Vacío = junto a la canción original, como hasta ahora. Siempre puedes cambiarla al exportar." />
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Section}">
+            <StackPanel>
+                <TextBlock Text="CRÉDITOS" Style="{StaticResource SectionTitle}" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Charter por defecto" Style="{StaticResource Lbl}" />
+                    <TextBox Grid.Column="1" x:Name="CharterBox" Style="{StaticResource Field}" AutomationProperties.Name="CharterDefecto" />
+                </Grid>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                           Text="Tu nombre: se rellena solo al crear una canción desde cero y al exportar si la canción no tiene charter." />
+            </StackPanel>
+        </Border>
+        <Border Visibility="{x:Static sv:Edition.PersonalOnly}" Style="{StaticResource Section}">
+            <StackPanel>
+                <TextBlock Text="IA: APRENDER DE TUS CORRECCIONES" Style="{StaticResource SectionTitle}" />
+                <TextBlock Style="{StaticResource Hint}"
+                           Text="Cuando generas las voces con la IA y luego corriges notas y guardas, el modelo puede aprender de esas correcciones (solo de las frases que tocaste). Antes de activarlo lo comprueba con tus propias canciones y solo se queda si acierta más. Tus modelos se guardan aparte: «Olvidar» vuelve al modelo de fábrica." />
+                <TextBlock x:Name="LearnStatus" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource Text.Dim}"
+                           Text="Buscando canciones corregidas…" AutomationProperties.Name="EstadoAprendizaje" />
+                <ProgressBar x:Name="LearnProgress" Height="4" Margin="0,6,0,0" Minimum="0" Maximum="100" Visibility="Collapsed" />
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="LearnButton" Content="Aprender ahora" Click="OnLearn" Style="{StaticResource TbBtn}" Margin="0,0,8,0"
+                            IsEnabled="False" AutomationProperties.Name="AprenderAhora" />
+                    <Button x:Name="ForgetButton" Content="Olvidar lo aprendido" Click="OnForget" Style="{StaticResource TbBtn}"
+                            IsEnabled="False" AutomationProperties.Name="OlvidarAprendido" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Section}">
+            <StackPanel>
+                <TextBlock Text="ARCHIVOS DEL PROGRAMA" Style="{StaticResource SectionTitle}" />
+                <TextBlock x:Name="DataFolderHint" Style="{StaticResource Hint}" AutomationProperties.Name="CarpetaDatos" />
+            </StackPanel>
+        </Border>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Guardar" Click="OnSave" Style="{StaticResource TbBtn}" MinWidth="100" Margin="0,0,8,0" AutomationProperties.Name="GuardarAjustes" />
+            <Button Content="Cancelar" Click="OnClose" Style="{StaticResource TbBtn}" MinWidth="100" />
+        </StackPanel>
+    </StackPanel>
+</Window>

@@ -1,0 +1,284 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Windows.Input;
+using System.Windows.Threading;
+using MidiLyricEditor.Services;
+using MidiLyricEditor.Services.VocalAi;
+
+namespace MidiLyricEditor.ViewModels;
+
+/// <summary>
+/// «Crear canciones desde YouTube / Spotify»: paste links (songs or playlists), check the songs found, and
+/// each one is downloaded with its lyrics and cover and turned into a finished song (voice + instruments).
+/// </summary>
+public sealed class UrlImportViewModel : INotifyPropertyChanged
+{
+    private readonly MainViewModel _editor;
+    private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
+    private readonly StringBuilder _log = new();
+    private CancellationTokenSource? _cts;
+
+    private string _links = "";
+    private string _destination, _charter;
+    private bool _drums = true, _bass = true, _guitar = true, _keys = true;
+    private bool _starPower = true, _skipExisting = true, _keepWorkFiles;
+    private bool _isBusy, _isResolving, _toolsReady, _engineReady, _installing;
+    private string _stage = "", _currentSong = "", _summary = "", _envStatus = "", _eta = "";
+    private double _songProgress, _totalProgress;
+
+    public UrlImportViewModel(MainViewModel editor)
+    {
+        _editor = editor;
+        _destination = AppSettings.ExportFolder;
+        _charter = AppSettings.Charter;
+        ResolveCommand = new RelayCommand(() => _ = ResolveAsync(), () => !IsBusy && !_isResolving && _links.Trim().Length > 0 && _toolsReady);
+        InstallCommand = new RelayCommand(() => _ = InstallAsync(), () => !IsBusy && !_installing && !_toolsReady && VocalAiEnvironment.IsInstalled);
+        BrowseDestCommand = new RelayCommand(() => DestinationRequested?.Invoke(), () => !IsBusy);
+        ClearCommand = new RelayCommand(() => { Songs.Clear(); RaiseCounts(); }, () => Songs.Count > 0 && !IsBusy);
+        SelectAllCommand = new RelayCommand(() => SetAll(true), () => Songs.Count > 0 && !IsBusy);
+        SelectNoneCommand = new RelayCommand(() => SetAll(false), () => Songs.Count > 0 && !IsBusy);
+        StartCommand = new RelayCommand(() => _ = RunAsync(), () => CanStart);
+        CancelCommand = new RelayCommand(() => _cts?.Cancel(), () => IsBusy || _isResolving);
+        OpenDestCommand = new RelayCommand(OpenDestination, () => Directory.Exists(_destination));
+        _ = CheckAsync();
+    }
+
+    public event Action? DestinationRequested;
+
+    public ObservableCollection<UrlSong> Songs { get; } = [];
+    public ICommand ResolveCommand { get; }
+    public ICommand InstallCommand { get; }
+    public ICommand BrowseDestCommand { get; }
+    public ICommand ClearCommand { get; }
+    public ICommand SelectAllCommand { get; }
+    public ICommand SelectNoneCommand { get; }
+    public ICommand StartCommand { get; }
+    public ICommand CancelCommand { get; }
+    public ICommand OpenDestCommand { get; }
+
+    /// <summary>One link per line: YouTube / YouTube Music videos or playlists, Spotify tracks, albums or playlists.</summary>
+    public string Links { get => _links; set { _links = value; OnPropertyChanged(); Raise(); } }
+    public string Destination { get => _destination; set { _destination = value; OnPropertyChanged(); OnPropertyChanged(nameof(DestinationInfo)); Raise(); } }
+    public string DestinationInfo => _destination.Trim().Length == 0
+        ? "Elige dónde se crean las canciones (por ejemplo la carpeta Songs de Clone Hero o YARG)."
+        : "Cada canción queda en su carpeta «Artista - Título» dentro de esta.";
+    public string Charter { get => _charter; set { _charter = value; OnPropertyChanged(); } }
+    public bool Drums { get => _drums; set { _drums = value; OnPropertyChanged(); } }
+    public bool Bass { get => _bass; set { _bass = value; OnPropertyChanged(); } }
+    public bool Guitar { get => _guitar; set { _guitar = value; OnPropertyChanged(); } }
+    public bool Keys { get => _keys; set { _keys = value; OnPropertyChanged(); } }
+    public bool StarPower { get => _starPower; set { _starPower = value; OnPropertyChanged(); } }
+    public bool SkipExisting { get => _skipExisting; set { _skipExisting = value; OnPropertyChanged(); } }
+    public bool KeepWorkFiles { get => _keepWorkFiles; set { _keepWorkFiles = value; OnPropertyChanged(); } }
+
+    public int SelectedCount => Songs.Count(s => s.Selected);
+    public string CountsLabel => Songs.Count == 0 ? "" : $"{Songs.Count} canciones encontradas · {SelectedCount} marcadas";
+    public string TimeHint => SelectedCount == 0 ? ""
+        : $"{SelectedCount} canciones · unos minutos cada una (descargar, la voz y los instrumentos con IA). Puedes parar y seguir: las que ya estén se saltan.";
+
+    // ── the tools ─────────────────────────────────────────────────────
+
+    public string EnvStatus { get => _envStatus; private set { _envStatus = value; OnPropertyChanged(); } }
+    public bool NeedsInstall => VocalAiEnvironment.IsInstalled && !_toolsReady;
+
+    private async Task CheckAsync()
+    {
+        if (!VocalAiEnvironment.IsInstalled)
+        {
+            EnvStatus = "El motor de IA no está instalado: instálalo desde «Generar voz con IA» y vuelve aquí.";
+            return;
+        }
+        EnvStatus = "Comprobando el motor…";
+        _toolsReady = await VocalAiRunner.UrlToolsReadyAsync(CancellationToken.None);
+        try { _engineReady = (await ChartAiRunner.CheckAsync(CancellationToken.None)).Ready; }
+        catch { _engineReady = false; }
+        EnvStatus = !_toolsReady
+            ? "Falta el descargador (yt-dlp y ffmpeg, unos 45 MB): pulsa «Instalar el descargador»."
+            : _engineReady ? "Listo." : "Faltan los modelos de instrumentos: descárgalos desde «Generar instrumentos con IA».";
+        OnPropertyChanged(nameof(NeedsInstall));
+        Raise();
+    }
+
+    private async Task InstallAsync()
+    {
+        _installing = true;
+        Raise();
+        try
+        {
+            await VocalAiEnvironment.InstallUrlToolsAsync(new Progress<string>(AppendLog), CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            AppendLog("ERROR: " + ex.Message);
+            AppLog.Error("url tools install", ex);
+        }
+        finally { _installing = false; }
+        await CheckAsync();
+    }
+
+    // ── finding the songs ─────────────────────────────────────────────
+
+    private async Task ResolveAsync()
+    {
+        var links = _links.Split(['\n', '\r', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries)
+                          .Where(l => l.StartsWith("http", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (links.Count == 0) { Stage = "Pega enlaces que empiecen por https://"; return; }
+        _isResolving = true;
+        _cts = new CancellationTokenSource();
+        Raise();
+        Stage = links.Count == 1 ? "Leyendo el enlace…" : $"Leyendo {links.Count} enlaces…";
+        try
+        {
+            var found = await VocalAiRunner.ResolveUrlsAsync(links, new Progress<string>(AppendLog), _cts.Token);
+            int added = 0;
+            foreach (var f in found)
+            {
+                if (Songs.Any(s => s.Info.Url.Length > 0 ? s.Info.Url == f.Url : s.Display == $"{f.Artist} — {f.Title}")) continue;
+                var song = new UrlSong { Info = f };
+                song.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(UrlSong.Selected)) RaiseCounts(); };
+                Songs.Add(song);
+                added++;
+            }
+            Stage = added == 0 ? "No se encontraron canciones nuevas en esos enlaces." : $"{added} canciones añadidas a la lista.";
+            Links = "";
+        }
+        catch (OperationCanceledException) { Stage = "Cancelado."; }
+        catch (Exception ex)
+        {
+            Stage = "No se pudo leer: " + ex.Message;
+            AppLog.Error("url resolve", ex);
+        }
+        finally
+        {
+            _isResolving = false;
+            RaiseCounts();
+        }
+    }
+
+    private void SetAll(bool on)
+    {
+        foreach (var s in Songs) s.Selected = on;
+        RaiseCounts();
+    }
+
+    // ── running ───────────────────────────────────────────────────────
+
+    public bool IsBusy { get => _isBusy; private set { _isBusy = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsIdle)); Raise(); } }
+    public bool IsIdle => !_isBusy;
+    public string Stage { get => _stage; private set { _stage = value; OnPropertyChanged(); } }
+    public string CurrentSong { get => _currentSong; private set { _currentSong = value; OnPropertyChanged(); } }
+    public double SongProgress { get => _songProgress; private set { _songProgress = value; OnPropertyChanged(); } }
+    public double TotalProgress { get => _totalProgress; private set { _totalProgress = value; OnPropertyChanged(); } }
+    public string Eta { get => _eta; private set { _eta = value; OnPropertyChanged(); } }
+    public string Summary { get => _summary; private set { _summary = value; OnPropertyChanged(); } }
+    public string Log => _log.ToString();
+
+    public bool CanStart => !IsBusy && !_isResolving && SelectedCount > 0 && _destination.Trim().Length > 0 && _toolsReady && _engineReady;
+
+    private async Task RunAsync()
+    {
+        var queue = Songs.Where(s => s.Selected).ToList();
+        if (queue.Count == 0) return;
+        IsBusy = true;
+        _cts = new CancellationTokenSource();
+        foreach (var s in queue) s.Status = "En cola";
+        AppendLog($"— {queue.Count} canciones · destino: {_destination}");
+        AppSettings.ExportFolder = _destination;
+        if (_charter.Trim().Length > 0) AppSettings.Charter = _charter.Trim();
+
+        var options = new BatchOptions
+        {
+            Destination = _destination,
+            GenerateInstruments = _drums || _bass || _guitar || _keys,
+            Drums = _drums, Bass = _bass, Guitar = _guitar, Keys = _keys,
+            GuitarEngine = AppSettings.GuitarEngine, DrumEngine = AppSettings.DrumEngine, BassEngine = AppSettings.BassEngine,
+            StarPower = _starPower, SkipExisting = _skipExisting, KeepWorkFiles = _keepWorkFiles,
+            Charter = _charter,
+        };
+        var started = DateTime.Now;
+        var step = new Progress<BatchStep>(s =>
+        {
+            CurrentSong = $"{s.Index}/{s.Total} · {s.Song}";
+            Stage = s.Stage;
+            SongProgress = s.SongPct;
+            TotalProgress = s.TotalPct;
+            double done = s.Index - 1 + Math.Clamp(s.SongPct / 100.0, 0, 1);
+            var elapsed = DateTime.Now - started;
+            if (done > 0.08 && elapsed.TotalSeconds > 30)
+                Eta = $"Llevas {Span(elapsed)} · quedan unas {Span(TimeSpan.FromSeconds(elapsed.TotalSeconds * Math.Max(0, s.Total - done) / done))} a este ritmo";
+        });
+
+        List<BatchSongReport> reports = [];
+        bool cancelled = false;
+        try
+        {
+            reports = await new UrlSongRunner(_editor).RunAsync(queue, options, step, new Progress<string>(AppendLog), _cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            cancelled = true;
+            AppendLog("Cancelado: las canciones ya creadas se quedan en el destino.");
+        }
+        catch (Exception ex)
+        {
+            AppendLog("ERROR: " + ex.Message);
+            AppLog.Error("url run", ex);
+        }
+        finally
+        {
+            IsBusy = false;
+            SongProgress = 0;
+            CurrentSong = "";
+            Eta = "";
+            _editor.LoadRecentSongs();
+        }
+        int ok = reports.Count(r => r.Ok), skipped = reports.Count(r => r.Skipped), failed = reports.Count(r => !r.Ok && !r.Skipped);
+        Summary = (cancelled ? "Cancelado. " : "Terminado. ") + (ok == 1 ? "1 canción lista" : $"{ok} canciones listas") +
+                  (skipped > 0 ? $" · {skipped} ya estaban" : "") + (failed > 0 ? $" · {failed} con error" : "") + ".";
+        Stage = Summary;
+        if (!cancelled) TotalProgress = 100;
+    }
+
+    private static string Span(TimeSpan t) =>
+        t.TotalMinutes < 1 ? $"{t.TotalSeconds:0} s" : t.TotalHours < 1 ? $"{t.TotalMinutes:0} min" : $"{t.TotalHours:0.#} h";
+
+    private void OpenDestination()
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_destination) { UseShellExecute = true }); }
+        catch (Exception ex) { AppLog.Write("url open: " + ex.Message); }
+    }
+
+    private void AppendLog(string line)
+    {
+        void Add()
+        {
+            var text = line.Contains('\r') ? line[(line.LastIndexOf('\r') + 1)..] : line;
+            _log.AppendLine(text);
+            if (_log.Length > 80_000) _log.Remove(0, _log.Length - 60_000);
+            OnPropertyChanged(nameof(Log));
+        }
+        if (_dispatcher.CheckAccess()) Add();
+        else _dispatcher.BeginInvoke(Add);
+    }
+
+    public void RaiseCounts()
+    {
+        OnPropertyChanged(nameof(SelectedCount));
+        OnPropertyChanged(nameof(CountsLabel));
+        OnPropertyChanged(nameof(TimeHint));
+        Raise();
+    }
+
+    private void Raise()
+    {
+        OnPropertyChanged(nameof(CanStart));
+        foreach (var c in new[] { ResolveCommand, InstallCommand, BrowseDestCommand, ClearCommand, SelectAllCommand, SelectNoneCommand, StartCommand, CancelCommand, OpenDestCommand })
+            (c as RelayCommand)?.RaiseCanExecuteChanged();
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    private void OnPropertyChanged([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}

@@ -1,0 +1,40 @@
+AVISOS DE TERCEROS / THIRD-PARTY NOTICES
+
+INCLUIDOS EN EL PROGRAMA / INCLUDED IN THE PROGRAM
+
+  YARG (texturas de la autopista, adaptadas / highway textures, adapted)
+    (c) YARC contributors. LGPL-3.0-or-later. https://github.com/YARC-Official/YARG
+    Textos: licencias/YARG-LGPL-3.0.txt, licencias/GPL-3.0.txt. Cambios: licencias/YARG-cambios.txt.
+    Las texturas están en la carpeta «texturas». El programa usa las de esa carpeta: si cambias un
+    archivo y conservas su nombre, verás tu versión.
+    The program reads the textures in the «texturas» folder: replace a file, keeping its name, to use yours.
+  DryWetMidi (c) Maxim Dobroselsky. MIT. licencias/DryWetMidi.txt
+  NAudio (c) Mark Heath. MIT. licencias/NAudio.txt
+  NAudio.Vorbis, NVorbis (c) Andrew Ward. MIT. licencias/NAudio.Vorbis.txt, licencias/NVorbis.txt
+  OggVorbisEncoder (c) Steve Lillis. MIT. licencias/OggVorbisEncoder.txt
+  ONNX Runtime (c) Microsoft Corporation. MIT. licencias/ONNX-Runtime.txt, ONNX-Runtime-terceros.txt
+  .NET y WPF (c) .NET Foundation and Contributors. MIT. licencias/dotnet-*.txt
+  Beat This! (c) Institute of Computational Perception, JKU Linz. MIT. tools/vocalai/beat_this/
+  SOME, con el código de RMVPE (c) Team OpenVPI. MIT. tools/vocalai/some_engine/, tools/vocalai/rmvpe/
+  yarg-lipsync (c) 2026 Zachary. MIT. tools/vocalai/lipsync/LICENSE
+  CMUdict (c) Carnegie Mellon University. tools/vocalai/lipsync/cmudict-LICENSE.txt
+
+SE DESCARGAN APARTE SI INSTALAS LA IA / DOWNLOADED SEPARATELY IF YOU INSTALL THE AI
+
+  Built with Autochart: https://github.com/dvar0/autochart
+    Motor / engine: AGPL-3.0-or-later. Modelos / models: Fretformer 3 Model License 1.0, solo uso no
+    comercial / non-commercial use only. Autochart no participa en este programa ni lo respalda /
+    Autochart takes no part in this program and does not endorse it.
+    El programa cambia dos líneas de la copia descargada en tu equipo (audioDecode.cjs) para leer el
+    audio sin ffmpeg / The program changes two lines of the copy downloaded to your computer
+    (audioDecode.cjs) to read audio without ffmpeg.
+  STRUM: MIT. https://github.com/opria123/strum
+  Demucs: MIT. https://github.com/facebookresearch/demucs
+  RMVPE: https://github.com/yxlllc/RMVPE
+  Basic Pitch: Apache-2.0. https://github.com/spotify/basic-pitch
+  wav2vec2 (facebook/wav2vec2-large-960h-lv60-self, jonatasgrosman/wav2vec2-large-xlsr-53-spanish): Apache-2.0
+  Python, PyTorch y los paquetes de tools/vocalai/requirements*.txt, cada uno con su licencia / each
+  under its own licence.
+
+YARG, Clone Hero y UltraStar son nombres de sus dueños. Este programa no está afiliado a ellos.
+YARG, Clone Hero and UltraStar belong to their owners. This program is not affiliated with them.

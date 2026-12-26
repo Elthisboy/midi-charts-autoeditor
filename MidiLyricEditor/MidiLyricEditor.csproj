@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <Version>1.20.2</Version>
+    <!-- made by tools\assets\make_app_icon.py; the windows and the taskbar take it from the exe -->
+    <Authors>Elthisboy</Authors>
+    <Company>Elthisboy</Company>
+    <Copyright>© 2026 Elthisboy</Copyright>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <!-- -p:PublicEdition=true: the build that may be handed out (Services/Edition.cs, tools/build-public.ps1) -->
+  <PropertyGroup Condition="'$(PublicEdition)' == 'true'">
+    <DefineConstants>$(DefineConstants);PUBLIC_EDITION</DefineConstants>
+    <Product>Midi Charts AutoEditor</Product>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <AssemblyTitle>Midi Charts AutoEditor</AssemblyTitle>
+    <NotInPublic>..\tools\vocalai\models\**;..\tools\vocalai\fromurl.py;..\tools\vocalai\lyrics_lookup.py;..\tools\vocalai\msbass.py;..\tools\vocalai\vocal_learn.py;..\tools\vocalai\bench.py</NotInPublic>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Python side of the AI generators: real files in tools\vocalai next to the exe.
+         ExcludeFromSingleFile keeps them out of the bundle of the portable build: python
+         has to read them from disk, an embedded copy is of no use. -->
+    <None Include="..\tools\vocalai\**" Exclude="..\tools\vocalai\**\__pycache__\**;$(NotInPublic)" Link="tools\vocalai\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MidiLyricEditor.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- highway sprites (gems, pads, cymbals, kick, fret keys): made by tools\assets\make_highway_assets.py -->
+    <Resource Include="Assets\Highway\*.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Melanchall.DryWetMidi" Version="8.0.3" />
+    <!-- runs the learned Hard / Medium / Easy model (tools\vocalai\models\reducer.onnx) on the CPU -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.22.0" />
+    <PackageReference Include="NAudio" Version="2.3.0" />
+    <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />
+    <!-- managed Ogg Vorbis encoder: writing the audio back after cutting or replacing it -->
+    <PackageReference Include="OggVorbisEncoder" Version="1.2.2" />
+  </ItemGroup>
+
+</Project>

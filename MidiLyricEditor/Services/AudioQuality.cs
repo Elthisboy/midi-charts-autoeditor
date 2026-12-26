@@ -1,0 +1,224 @@
+using System.IO;
+using NAudio.Wave;
+
+namespace MidiLyricEditor.Services;
+
+public enum AudioQualityLevel { Unknown, Good, Fair, Bad }
+
+/// <summary>What the quick look at a song's audio found (the batch flags the bad ones, it never skips them).</summary>
+public sealed class AudioQualityReport
+{
+    public AudioQualityLevel Level { get; init; }
+    /// <summary>One short reason per problem found, worst first («agudos cortados en 11 kHz», …).</summary>
+    public IReadOnlyList<string> Problems { get; init; } = [];
+    public int SampleRate { get; init; }
+    public int Channels { get; init; }
+    public double DurationMs { get; init; }
+    /// <summary>Average bitrate of the file in kbps (size / length; 0 when not worth computing).</summary>
+    public int Kbps { get; init; }
+    /// <summary>Where the treble stops (Hz): lossy encoders cut it, the lower the worse; null = full range.</summary>
+    public double? CutoffHz { get; init; }
+    /// <summary>Share of samples stuck at full scale (0–1).</summary>
+    public double ClippedShare { get; init; }
+    /// <summary>Loudness of the whole song (dBFS, RMS of the sampled windows).</summary>
+    public double RmsDb { get; init; }
+
+    public bool IsBad => Level == AudioQualityLevel.Bad;
+    public bool IsFair => Level == AudioQualityLevel.Fair;
+    public string Summary => Problems.Count == 0 ? "" : string.Join(", ", Problems);
+}
+
+/// <summary>
+/// A fast quality check of a song's audio, without decoding all of it: the header (sample rate, channels,
+/// bitrate), the spectrum of ~48 short windows across the song (lossy encoders at a low bitrate cut the
+/// treble with a sharp cliff: 48 kbps ≈ 8 kHz, 64 kbps ≈ 11 kHz, 128 kbps / YouTube ≈ 16 kHz),
+/// clipping and loudness. Calibrated on karaoke downloads: the usual YouTube 16 kHz cut is «good»,
+/// otherwise every karaoke would be flagged.
+/// </summary>
+public static class AudioQuality
+{
+    public const double BadCutoffHz = 13_000;
+    public const double FairCutoffHz = 15_000;
+    private const int N = 4096;
+    private const int Windows = 48;
+
+    public static AudioQualityReport Analyze(string path, double lyricsEndMs = 0)
+    {
+        try
+        {
+            using var reader = AudioEdit.OpenReader(path);
+            return Analyze(reader, path, lyricsEndMs);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write($"audio quality {Path.GetFileName(path)}: {ex.Message}");
+            return new AudioQualityReport { Level = AudioQualityLevel.Bad, Problems = ["no se puede leer el audio"] };
+        }
+    }
+
+    internal static AudioQualityReport Analyze(WaveStream reader, string? path, double lyricsEndMs)
+    {
+        var fmt = reader.WaveFormat;
+        int rate = fmt.SampleRate, ch = Math.Max(1, fmt.Channels);
+        double durMs = reader.TotalTime.TotalMilliseconds;
+        var samples = reader.ToSampleProvider();
+        long frames = (long)(reader.Length / Math.Max(1, fmt.BlockAlign));
+
+        var power = new double[N / 2 + 1];
+        var window = new double[N];
+        for (int i = 0; i < N; i++) window[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (N - 1));
+        var buf = new float[N * ch];
+        var re = new double[N];
+        var im = new double[N];
+        long clipped = 0, counted = 0;
+        double sumSq = 0;
+        int used = 0;
+
+        for (int w = 0; w < Windows && frames > N * 2; w++)
+        {
+            long at = (long)((0.05 + 0.9 * w / (Windows - 1.0)) * (frames - N));
+            reader.Position = at * fmt.BlockAlign;
+            int got = ReadFully(samples, buf);
+            if (got < N * ch) continue;
+            for (int i = 0; i < N; i++)
+            {
+                double m = 0;
+                for (int c = 0; c < ch; c++)
+                {
+                    float s = buf[i * ch + c];
+                    if (Math.Abs(s) >= 0.999f) clipped++;
+                    m += s;
+                }
+                m /= ch;
+                sumSq += m * m;
+                re[i] = m * window[i];
+                im[i] = 0;
+            }
+            counted += (long)N * ch;
+            Fft(re, im);
+            for (int k = 0; k <= N / 2; k++) power[k] += re[k] * re[k] + im[k] * im[k];
+            used++;
+        }
+
+        int kbps = 0;
+        if (path is not null && durMs > 1000)
+            try { kbps = (int)Math.Round((new FileInfo(path).Length - Id3Size(path)) * 8.0 / durMs); } catch { /* ignore */ }
+
+        if (used == 0)
+            return new AudioQualityReport
+            {
+                Level = AudioQualityLevel.Bad, Problems = ["el audio está vacío o es demasiado corto"],
+                SampleRate = rate, Channels = ch, DurationMs = durMs, Kbps = kbps,
+            };
+
+        double? cutoff = Cutoff(power, rate);
+        double clipShare = counted == 0 ? 0 : clipped / (double)counted;
+        double rmsDb = 10 * Math.Log10(sumSq / (used * (double)N) + 1e-12);
+        bool lossy = path is not null && Path.GetExtension(path).ToLowerInvariant() is ".mp3" or ".m4a" or ".aac" or ".wma";
+
+        var bad = new List<string>();
+        var fair = new List<string>();
+        if (lyricsEndMs > 0 && durMs > 0 && durMs + 2000 < lyricsEndMs)
+            bad.Add($"el audio acaba antes que la letra ({MidiLyricService.FormatMs(durMs)} de {MidiLyricService.FormatMs(lyricsEndMs)})");
+        if (rate < 32_000)
+            bad.Add($"frecuencia de muestreo baja ({rate / 1000.0:0.#} kHz)");
+        else if (cutoff is { } c && c < BadCutoffHz)
+            bad.Add($"agudos cortados en {c / 1000:0.#} kHz (muy comprimido)");
+        else if (cutoff is { } c2 && c2 < FairCutoffHz)
+            fair.Add($"agudos cortados en {c2 / 1000:0.#} kHz");
+        if (clipShare > 0.01) bad.Add($"saturado ({clipShare * 100:0.#} % de muestras al máximo)");
+        else if (clipShare > 0.003) fair.Add("algo saturado");
+        if (rmsDb < -35) bad.Add($"volumen muy bajo ({rmsDb:0} dB)");
+        else if (rmsDb < -28) fair.Add($"volumen bajo ({rmsDb:0} dB)");
+        if (lossy && kbps > 0 && kbps < 96 && bad.Count == 0) fair.Add($"bitrate bajo ({kbps} kbps)");
+
+        return new AudioQualityReport
+        {
+            Level = bad.Count > 0 ? AudioQualityLevel.Bad : fair.Count > 0 ? AudioQualityLevel.Fair : AudioQualityLevel.Good,
+            Problems = [.. bad, .. fair],
+            SampleRate = rate, Channels = ch, DurationMs = durMs, Kbps = kbps,
+            CutoffHz = cutoff, ClippedShare = clipShare, RmsDb = rmsDb,
+        };
+    }
+
+    /// <summary>
+    /// The treble cliff of a lossy encoder: the frequency (≥ 4 kHz) with the steepest drop over ±500 Hz of
+    /// the smoothed spectrum, when that drop is ≥ 25 dB; null when the spectrum fades out naturally.
+    /// </summary>
+    internal static double? Cutoff(double[] power, int rate)
+    {
+        int bins = power.Length;
+        double hz = rate / 2.0 / (bins - 1);
+        var db = new double[bins];
+        for (int k = 0; k < bins; k++) db[k] = 10 * Math.Log10(power[k] + 1e-20);
+        int half = Math.Max(1, (int)(100 / hz));
+        var sm = new double[bins];
+        for (int k = 0; k < bins; k++)
+        {
+            int a = Math.Max(0, k - half), b = Math.Min(bins - 1, k + half);
+            double s = 0;
+            for (int j = a; j <= b; j++) s += db[j];
+            sm[k] = s / (b - a + 1);
+        }
+        int step = Math.Max(1, (int)(500 / hz));
+        double best = 0;
+        int bestK = -1;
+        for (int k = Math.Max(step, (int)(4000 / hz)); k + step < bins - (int)(500 / hz); k++)
+        {
+            double drop = sm[k - step] - sm[k + step];
+            if (drop > best) { best = drop; bestK = k; }
+        }
+        return best >= 25 && bestK > 0 ? bestK * hz : null;
+    }
+
+    private static int ReadFully(ISampleProvider p, float[] buf)
+    {
+        int total = 0;
+        while (total < buf.Length)
+        {
+            int n = p.Read(buf, total, buf.Length - total);
+            if (n <= 0) break;
+            total += n;
+        }
+        return total;
+    }
+
+    private static long Id3Size(string path)
+    {
+        using var f = File.OpenRead(path);
+        var h = new byte[10];
+        if (f.Read(h, 0, 10) < 10 || h[0] != 'I' || h[1] != 'D' || h[2] != '3') return 0;
+        return ((h[6] & 0x7f) << 21 | (h[7] & 0x7f) << 14 | (h[8] & 0x7f) << 7 | (h[9] & 0x7f)) + 10;
+    }
+
+    /// <summary>In-place radix-2 FFT (length a power of two).</summary>
+    internal static void Fft(double[] re, double[] im)
+    {
+        int n = re.Length;
+        for (int i = 1, j = 0; i < n; i++)
+        {
+            int bit = n >> 1;
+            for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+            j ^= bit;
+            if (i < j) { (re[i], re[j]) = (re[j], re[i]); (im[i], im[j]) = (im[j], im[i]); }
+        }
+        for (int len = 2; len <= n; len <<= 1)
+        {
+            double ang = -2 * Math.PI / len;
+            double wr = Math.Cos(ang), wi = Math.Sin(ang);
+            for (int i = 0; i < n; i += len)
+            {
+                double cr = 1, ci = 0;
+                for (int k = 0; k < len / 2; k++)
+                {
+                    int a = i + k, b = a + len / 2;
+                    double tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+                    re[b] = re[a] - tr; im[b] = im[a] - ti;
+                    re[a] += tr; im[a] += ti;
+                    double nr = cr * wr - ci * wi;
+                    ci = cr * wi + ci * wr; cr = nr;
+                }
+            }
+        }
+    }
+}

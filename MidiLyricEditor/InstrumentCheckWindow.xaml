@@ -1,0 +1,75 @@
+<Window x:Class="MidiLyricEditor.InstrumentCheckWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:svc="clr-namespace:MidiLyricEditor.Services"
+        Title="Revisar los instrumentos"
+        Width="920" Height="620"
+        MinWidth="640" MinHeight="360"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Win.Bg}">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+
+    <DockPanel Margin="14">
+
+        <!-- ── bottom: what to do about it ───────────────────────────── -->
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <TextBlock Text="{Binding LastFix}" Foreground="#7FD8A0" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
+                       Visibility="{Binding HasLastFix, Converter={StaticResource BoolToVis}}" />
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Arreglar lo que se pueda" Command="{Binding FixAllCommand}" Style="{StaticResource BigBtn}"
+                            MinWidth="190" Margin="0,0,8,0" AutomationProperties.Name="ArreglarTodo"
+                            ToolTip="Quita notas repetidas, recorta los sostenidos que pisan la nota siguiente, deja los acordes y los golpes de batería en lo que se puede tocar, hace desde Expert las dificultades vacías o desfasadas, quita los Star Power y solos vacíos y pone Star Power donde no hay. Todo de una vez: Ctrl+Z en el editor lo deshace." />
+                    <Button Content="{Binding FixKindLabel}" Command="{Binding FixKindCommand}" Style="{StaticResource TbBtn}"
+                            MinWidth="150" Margin="0,0,8,0" AutomationProperties.Name="ArreglarTipo"
+                            ToolTip="Arregla solo los avisos de la misma familia que el seleccionado" />
+                    <Button Content="Revisar de nuevo" Command="{Binding RefreshCommand}" Style="{StaticResource TbBtn}" MinWidth="120" Margin="0,0,8,0" />
+                    <Button Content="Cerrar" Click="OnClose" Style="{StaticResource TbBtn}" MinWidth="80" IsCancel="True" />
+                </StackPanel>
+                <TextBlock Text="Doble clic en un aviso para verlo en el editor."
+                           Foreground="{StaticResource Text.Faint}" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </DockPanel>
+        </StackPanel>
+
+        <!-- ── top: summary + filter ────────────────────────────────── -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource Panel.Bg}" BorderBrush="{StaticResource Panel.Border}"
+                BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+            <DockPanel>
+                <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" DisplayMemberPath="Label"
+                          Style="{StaticResource TbCombo}" MinWidth="150" VerticalAlignment="Top" Margin="12,0,0,0"
+                          AutomationProperties.Name="FiltroPista" ToolTip="Qué pista revisar (y arreglar)" />
+                <StackPanel>
+                    <TextBlock Text="{Binding Summary}" Foreground="{StaticResource Text.Fg}" FontSize="13" TextWrapping="Wrap" />
+                    <TextBlock Foreground="{StaticResource Text.Faint}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
+                               Text="Reglas de YARG / Clone Hero y lo que ningún chart oficial hace: notas que el juego no puede leer, acordes que no se pueden tocar, dificultades vacías o que ya no siguen a Expert, Star Power que no se puede ganar… Comprobadas sobre 150 charts oficiales de tu biblioteca." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ── the list ─────────────────────────────────────────────── -->
+        <Border Background="{StaticResource Grid.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="1" CornerRadius="6">
+            <ListBox ItemsSource="{Binding Issues}" SelectedItem="{Binding Selected}" Background="Transparent" BorderThickness="0"
+                     AutomationProperties.Name="ListaAvisos"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     MouseDoubleClick="OnIssueDoubleClick">
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type svc:InstrumentIssue}">
+                        <DockPanel Margin="2,3" LastChildFill="True">
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" FontSize="13" Width="22" VerticalAlignment="Top" />
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding TimeLabel}" FontFamily="Consolas" FontSize="12" Width="66"
+                                       Foreground="{StaticResource Text.Dim}" VerticalAlignment="Top" />
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding PartLabel}" FontSize="12" Width="82"
+                                       Foreground="{StaticResource Text.Dim}" VerticalAlignment="Top" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding FixLabel}" FontSize="11" Foreground="#7FD8A0"
+                                       VerticalAlignment="Top" Margin="8,0,4,0" />
+                            <TextBlock Text="{Binding Message}" Foreground="{StaticResource Text.Fg}" FontSize="12" TextWrapping="Wrap" />
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+    </DockPanel>
+</Window>

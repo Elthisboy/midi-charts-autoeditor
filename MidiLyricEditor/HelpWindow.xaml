@@ -1,0 +1,26 @@
+<Window x:Class="MidiLyricEditor.HelpWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Atajos de teclado"
+        Width="660" Height="640"
+        MinWidth="420" MinHeight="300"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{StaticResource Win.Bg}">
+
+    <DockPanel Margin="14">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <TextBlock Text="Esc cierra esta ventana" Foreground="{StaticResource Text.Faint}" FontSize="11"
+                       VerticalAlignment="Center" Margin="0,0,10,0" />
+            <Button Content="Cerrar" Click="OnClose" Style="{StaticResource TbBtn}" MinWidth="100" IsCancel="True" />
+        </StackPanel>
+
+        <Border Background="{StaticResource Panel.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="1"
+                CornerRadius="6" Padding="14,12">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                <TextBlock x:Name="Body" FontFamily="Consolas" FontSize="12.5" TextWrapping="NoWrap"
+                           Foreground="{StaticResource Text.Fg}" AutomationProperties.Name="TextoAyuda" />
+            </ScrollViewer>
+        </Border>
+    </DockPanel>
+</Window>

@@ -1,0 +1,189 @@
+using System.Diagnostics;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace MidiLyricEditor.Services.VocalAi;
+
+/// <summary>
+/// The private Python environment of the vocal AI feature:
+/// <c>%LOCALAPPDATA%\MidiLyricEditor\ai\.venv</c>, created with <c>uv</c> from the
+/// requirement files shipped in <c>tools\vocalai</c>. Nothing touches the system Python.
+/// </summary>
+public static class VocalAiEnvironment
+{
+    public static string AiRoot => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MidiLyricEditor", "ai");
+
+    public static string VenvDir    => Path.Combine(AiRoot, ".venv");
+    public static string PythonExe  => Path.Combine(VenvDir, "Scripts", "python.exe");
+    public static string StampPath  => Path.Combine(AiRoot, "installed.txt");
+    public static string ToolsDir   => Path.Combine(AppContext.BaseDirectory, "tools", "vocalai");
+    public static string ScriptPath => Path.Combine(ToolsDir, "vocalai.py");
+
+    private static readonly string[] RequirementFiles =
+        ["requirements-torch.txt", "requirements.txt", "requirements-demucs.txt"];
+
+    public static bool HasTools => File.Exists(ScriptPath) && RequirementFiles.All(f => File.Exists(Path.Combine(ToolsDir, f)));
+
+    /// <summary>Changes whenever a requirements file changes, so the venv is refreshed after an update.</summary>
+    public static string RequirementsHash
+    {
+        get
+        {
+            var sb = new StringBuilder();
+            foreach (var f in RequirementFiles)
+            {
+                var p = Path.Combine(ToolsDir, f);
+                if (File.Exists(p)) sb.Append(File.ReadAllText(p));
+            }
+            return Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(sb.ToString())))[..16];
+        }
+    }
+
+    public static bool IsInstalled =>
+        File.Exists(PythonExe) && File.Exists(StampPath) &&
+        File.ReadAllText(StampPath).Trim() == RequirementsHash;
+
+    /// <summary>Environment variables every python / uv process gets: models and caches stay inside <see cref="AiRoot"/>.</summary>
+    public static Dictionary<string, string> ProcessEnvironment => new()
+    {
+        ["HF_HOME"] = Path.Combine(AiRoot, "hf"),
+        ["TORCH_HOME"] = Path.Combine(AiRoot, "torch"),
+        ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1",
+        ["HF_HUB_DISABLE_TELEMETRY"] = "1",
+        ["PYTHONIOENCODING"] = "utf-8",
+        ["PYTHONUNBUFFERED"] = "1",
+        ["MLE_PUBLIC"] = Edition.IsPublic ? "1" : "",      // vocalai.py: lead only, no lead / backing separator
+        ["UV_LINK_MODE"] = "copy",
+        ["UV_NO_PROGRESS"] = "1",
+        ["VIRTUAL_ENV"] = VenvDir,
+    };
+
+    /// <summary>uv on the PATH, the standalone installer's location, or our own copy.</summary>
+    public static string? FindUv()
+    {
+        var candidates = new List<string>
+        {
+            Path.Combine(AiRoot, "uv", "uv.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin", "uv.exe"),
+        };
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+            candidates.Add(Path.Combine(dir.Trim(), "uv.exe"));
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
+    /// <summary>
+    /// Creates or refreshes the environment: uv (downloaded if missing) → Python 3.11 →
+    /// venv → PyTorch (CUDA) → the rest. Several GB the first time. Idempotent.
+    /// </summary>
+    /// <summary>
+    /// The extras for songs from a link: yt-dlp (downloads from YouTube) and imageio-ffmpeg (an ffmpeg to turn
+    /// the audio into .ogg). Kept out of requirements.txt so the main environment does not need reinstalling.
+    /// </summary>
+    public static async Task InstallUrlToolsAsync(IProgress<string> log, CancellationToken ct)
+    {
+        if (!File.Exists(PythonExe)) throw new InvalidOperationException("El motor de IA no está instalado.");
+        var uv = FindUv() ?? throw new InvalidOperationException("No se encuentra uv (reinstala el motor de IA).");
+        log.Report("Instalando yt-dlp y ffmpeg en el motor de IA…");
+        int code = await RunAsync(uv, $"pip install --python \"{PythonExe}\" --upgrade \"yt-dlp[default]\" imageio-ffmpeg", log, ct);
+        if (code != 0) throw new InvalidOperationException($"No se pudo instalar yt-dlp (código {code}). Mira el registro.");
+    }
+
+    public static async Task InstallAsync(IProgress<string> log, CancellationToken ct)
+    {
+        if (!HasTools) throw new InvalidOperationException($"No se encuentra tools\\vocalai junto a la aplicación ({ToolsDir}).");
+        Directory.CreateDirectory(AiRoot);
+
+        var uv = FindUv();
+        if (uv is null)
+        {
+            log.Report("Descargando uv (gestor de Python)…");
+            var uvDir = Path.Combine(AiRoot, "uv");
+            var env = new Dictionary<string, string> { ["UV_INSTALL_DIR"] = uvDir, ["UV_NO_MODIFY_PATH"] = "1" };
+            int code = await RunAsync("powershell.exe",
+                "-NoProfile -ExecutionPolicy Bypass -Command \"irm https://astral.sh/uv/install.ps1 | iex\"",
+                log, ct, env);
+            uv = Path.Combine(uvDir, "uv.exe");
+            if (code != 0 || !File.Exists(uv))
+                throw new InvalidOperationException("No se pudo instalar uv. Instálalo desde https://docs.astral.sh/uv/ y vuelve a intentarlo.");
+        }
+        log.Report($"uv: {uv}");
+
+        await Step(uv, "python install 3.11", "Instalando Python 3.11…");
+        if (!File.Exists(PythonExe))
+            await Step(uv, $"venv \"{VenvDir}\" --python 3.11 --seed", "Creando el entorno virtual…");
+        await Step(uv, $"pip install --python \"{PythonExe}\" -r \"{Path.Combine(ToolsDir, "requirements-torch.txt")}\"",
+                   "Instalando PyTorch con CUDA (~3 GB, puede tardar varios minutos)…");
+        await Step(uv, $"pip install --python \"{PythonExe}\" -r \"{Path.Combine(ToolsDir, "requirements.txt")}\"",
+                   "Instalando los modelos de voz, tono y alineación…");
+        await Step(uv, $"pip install --python \"{PythonExe}\" --no-deps -r \"{Path.Combine(ToolsDir, "requirements-demucs.txt")}\"",
+                   "Instalando Demucs, Resemblyzer y Basic Pitch…");
+
+        // A package can be half-deleted on disk while uv still sees it as installed (its metadata survived):
+        // if something fails to import now, reinstall the whole requirement set from scratch once.
+        var check = await VocalAiRunner.CheckAsync(ct);
+        if (!check.Ok && check.Missing.Count > 0)
+        {
+            log.Report("Hay paquetes rotos (" + string.Join(", ", check.Missing) + "): reinstalando el entorno…");
+            await Step(uv, $"pip install --python \"{PythonExe}\" --reinstall -r \"{Path.Combine(ToolsDir, "requirements.txt")}\"",
+                       "Reinstalando los paquetes (puede tardar unos minutos)…");
+            await Step(uv, $"pip install --python \"{PythonExe}\" --reinstall --no-deps -r \"{Path.Combine(ToolsDir, "requirements-demucs.txt")}\"",
+                       "Reinstalando Demucs, Resemblyzer y Basic Pitch…");
+            check = await VocalAiRunner.CheckAsync(ct);
+            if (!check.Ok) throw new InvalidOperationException("El entorno sigue incompleto: " + check.Summary);
+        }
+        File.WriteAllText(StampPath, RequirementsHash);
+        log.Report("Entorno listo.");
+
+        async Task Step(string exe, string args, string title)
+        {
+            log.Report(title);
+            int code = await RunAsync(exe, args, log, ct);
+            if (code != 0) throw new InvalidOperationException($"Falló: uv {args.Split(' ')[0]} {args.Split(' ')[1]} (código {code}). Mira el registro.");
+        }
+    }
+
+    /// <summary>Runs a console process hidden, streaming stdout + stderr lines to <paramref name="log"/>.</summary>
+    public static async Task<int> RunAsync(string exe, string args, IProgress<string>? log, CancellationToken ct,
+                                           IDictionary<string, string>? extraEnv = null, Action<string>? onStdout = null,
+                                           string? stdin = null)
+    {
+        var psi = new ProcessStartInfo(exe, args)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            RedirectStandardInput = stdin is not null,      // secrets (a token) go here, never on the command line
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+            WorkingDirectory = Directory.Exists(ToolsDir) ? ToolsDir : AppContext.BaseDirectory,
+        };
+        foreach (var kv in ProcessEnvironment) psi.Environment[kv.Key] = kv.Value;
+        if (extraEnv is not null) foreach (var kv in extraEnv) psi.Environment[kv.Key] = kv.Value;
+
+        using var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
+        p.OutputDataReceived += (_, e) => { if (e.Data is null) return; onStdout?.Invoke(e.Data); if (onStdout is null) log?.Report(e.Data); };
+        p.ErrorDataReceived  += (_, e) => { if (e.Data is not null && e.Data.Trim().Length > 0) log?.Report(e.Data); };
+        AppLog.Write($"vocalai: {exe} {args}");
+        p.Start();
+        p.BeginOutputReadLine();
+        p.BeginErrorReadLine();
+        if (stdin is not null)
+        {
+            await p.StandardInput.WriteLineAsync(stdin);
+            p.StandardInput.Close();
+        }
+        try
+        {
+            await p.WaitForExitAsync(ct);
+        }
+        catch (OperationCanceledException)
+        {
+            try { p.Kill(entireProcessTree: true); } catch { /* already gone */ }
+            throw;
+        }
+        return p.ExitCode;
+    }
+}

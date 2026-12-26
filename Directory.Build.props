@@ -1,0 +1,6 @@
+<Project>
+  <!-- this repository holds the public edition (MidiLyricEditor/Services/Edition.cs) -->
+  <PropertyGroup>
+    <PublicEdition>true</PublicEdition>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,244 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.CompilerServices;
+using MidiLyricEditor.Models;
+using MidiLyricEditor.Services;
+using MidiLyricEditor.Services.VocalAi;
+
+namespace MidiLyricEditor.ViewModels;
+
+/// <summary>One song of the link list: what was found and how its conversion went.</summary>
+public sealed class UrlSong : INotifyPropertyChanged
+{
+    private bool _selected = true;
+    private string _status = "";
+
+    public required UrlSongInfo Info { get; init; }
+    public bool Selected { get => _selected; set { _selected = value; OnPropertyChanged(); } }
+    public string Status { get => _status; set { _status = value; OnPropertyChanged(); } }
+
+    public string Display => Info.Artist.Length > 0 ? $"{Info.Artist} — {Info.Title}" : Info.Title;
+    public string DurationLabel => Info.Duration <= 0 ? "" : $"{(int)(Info.Duration / 60)}:{(int)Info.Duration % 60:D2}";
+    public string SourceLabel => Info.Source == "spotify" ? "Spotify → YouTube" : "YouTube";
+    public string FolderName => SongExporter.SuggestFolderName(Info.Artist, Info.Title.Length > 0 ? Info.Title : "Canción");
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    private void OnPropertyChanged([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+/// <summary>
+/// Songs from links, start to end: download the audio, the cover and the lyrics (LRCLIB), create the project
+/// on the beat of the audio, generate the voice with the AI from the lyrics (the same import as the window:
+/// lead, backing vocals in brackets as harmonies, duets), the instruments with the AI, star power, and export
+/// the finished folder. Nothing of the editor's open song is touched: each song is built off-screen.
+/// </summary>
+public sealed class UrlSongRunner(MainViewModel editor)
+{
+    public async Task<List<BatchSongReport>> RunAsync(IReadOnlyList<UrlSong> songs, BatchOptions o, IProgress<BatchStep> step,
+                                                      IProgress<string> log, CancellationToken ct)
+    {
+        var reports = new List<BatchSongReport>();
+        Directory.CreateDirectory(o.Destination);
+        int index = 0;
+        foreach (var song in songs)
+        {
+            ct.ThrowIfCancellationRequested();
+            index++;
+            var report = new BatchSongReport { Song = new BatchSong { Folder = song.FolderName, TxtPath = "", Artist = song.Info.Artist, Title = song.Info.Title } };
+            reports.Add(report);
+            var watch = Stopwatch.StartNew();
+            var dest = Path.Combine(o.Destination, song.FolderName);
+            var work = Path.Combine(o.Destination, UltraStarBatchRunner.WorkFolderName, song.FolderName);
+            try
+            {
+                if (o.SkipExisting && File.Exists(Path.Combine(dest, "notes.mid")))
+                {
+                    report.Skipped = true;
+                    report.Message = "ya estaba en la carpeta de destino";
+                    report.Folder = dest;
+                    song.Status = BatchSong.AlreadyDone;
+                    log.Report($"— {song.Display}: ya estaba en el destino, se salta.");
+                    continue;
+                }
+                song.Status = "Convirtiendo…";
+                await ConvertAsync(song, o, dest, work, report, (text, pct) => step.Report(new BatchStep(index, songs.Count, song.Display, text, pct)), log, ct);
+                report.Ok = true;
+                song.Status = report.Message.Length > 0 ? "Lista ⚠" : "Lista";
+                log.Report($"OK {song.Display}: {report.VocalNotes} notas de voz" +
+                           (report.InstrumentNotes > 0 ? $", {report.InstrumentNotes} de instrumentos" : "") +
+                           $" → {Path.GetFileName(report.Folder)} ({watch.Elapsed.TotalMinutes:0.0} min)" +
+                           (report.Message.Length > 0 ? " · " + report.Message : ""));
+                if (report.Folder is not null) AppSettings.AddRecent(Path.Combine(report.Folder, "notes.mid"));
+            }
+            catch (OperationCanceledException)
+            {
+                song.Status = "Cancelada";
+                throw;
+            }
+            catch (Exception ex)
+            {
+                report.Ok = false;
+                report.Message = ex.Message;
+                song.Status = "Error";
+                log.Report($"ERROR {song.Display}: {ex.Message}");
+                AppLog.Error("url song " + song.Display, ex);
+            }
+            finally
+            {
+                report.Seconds = watch.Elapsed.TotalSeconds;
+                if (!o.KeepWorkFiles) UltraStarBatchRunner.TryDelete(work);
+            }
+        }
+        var root = Path.Combine(o.Destination, UltraStarBatchRunner.WorkFolderName);
+        try
+        {
+            var downloads = Path.Combine(root, "_descargas");
+            if (!o.KeepWorkFiles && Directory.Exists(downloads) && Directory.GetFileSystemEntries(downloads).Length == 0) Directory.Delete(downloads);
+            if (!o.KeepWorkFiles && Directory.Exists(root) && Directory.GetFileSystemEntries(root).Length == 0) Directory.Delete(root);
+        }
+        catch (Exception ex) { AppLog.Write("url clean root: " + ex.Message); }
+        return reports;
+    }
+
+    private async Task ConvertAsync(UrlSong song, BatchOptions o, string dest, string work, BatchSongReport report,
+                                    Action<string, double> stage, IProgress<string> log, CancellationToken ct)
+    {
+        if (Directory.Exists(work)) UltraStarBatchRunner.TryDelete(work);
+        // the download is kept apart until the song is finished: a failed or stopped song does not download again
+        var dl = DownloadDir(o, song);
+
+        // ── 1. audio, cover and lyrics ────────────────────────────────
+        stage("Descargando…", 1);
+        var fetchProgress = new Progress<VocalAiProgress>(p => stage(p.Message, 1 + 0.11 * Math.Clamp(p.Pct, 0, 100)));
+        var info = await VocalAiRunner.FetchUrlSongAsync(song.Info, dl, fetchProgress, log, ct);
+        var audio = Path.Combine(dl, "song.ogg");
+        if (!File.Exists(audio)) throw new InvalidOperationException("no se pudo descargar el audio");
+        var title = info.Title.Length > 0 ? info.Title : song.Info.Title;
+        var artist = info.Artist.Length > 0 ? info.Artist : song.Info.Artist;
+
+        string lyrics = "", lang = "en";
+        var lyricsPath = Path.Combine(dl, "lyrics.txt");
+        if (File.Exists(lyricsPath))
+        {
+            var raw = await File.ReadAllTextAsync(lyricsPath, ct);
+            lang = LyricsCheck.DetectLanguage(raw) ?? "en";
+            // «[Intro]», «(Estrofa)», «[Coro x2]» go; «(oh oh)» stays: backing vocals
+            lyrics = LyricsFixer.Fix(raw, lang, stripHeaders: true).Text;
+            var from = info.LyricsSource switch
+            {
+                "youtube-subs" => "de los subtítulos del vídeo",
+                "youtube-auto" => "de los subtítulos automáticos del vídeo",
+                _ => "de LRCLIB",
+            };
+            log.Report($"   Letra {from}: {lyrics.Split('\n').Count(l => l.Trim().Length > 0)} líneas ({(lang == "es" ? "español" : "inglés")})");
+            if (info.LyricsSource == "youtube-auto")
+                report.Message = "letra de los subtítulos automáticos de YouTube: conviene revisarla";
+        }
+        else
+        {
+            log.Report("   ⚠ Ni LRCLIB ni los subtítulos del vídeo tienen la letra: la canción sale solo con instrumentos.");
+            report.Message = "sin letra (sin voces)";
+        }
+
+        // ── 2. the project, on the beat of the audio ──────────────────
+        stage("Escuchando el pulso de la canción…", 13);
+        double bpm = 120, firstBeat = 0;
+        List<double>? beats = null, downbeats = null;
+        if (o.BeatGrid)
+        {
+            try
+            {
+                var t = await VocalAiRunner.EstimateTempoAsync(audio, ct);
+                bpm = t.Bpm > 0 ? t.Bpm : 120;
+                firstBeat = t.FirstBeatMs;
+                if (t.BeatTimes.Count >= 8)
+                {
+                    beats = t.BeatTimes.Select(s => s * 1000).ToList();
+                    downbeats = t.DownbeatTimes.Select(s => s * 1000).ToList();
+                }
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) { log.Report("   No se pudo leer el pulso (" + ex.Message + "): se usa un BPM fijo"); }
+        }
+        var project = SongProject.Create(new SongProject.Options
+        {
+            Folder = work,
+            Title = title,
+            Artist = artist,
+            Charter = o.Charter,
+            Genre = info.Genre,
+            Year = info.Year,
+            Bpm = bpm,
+            FirstBeatMs = firstBeat,
+            BeatsMs = beats,
+            DownbeatsMs = downbeats,
+            AudioPath = audio,
+        });
+        report.BeatMapped = beats is not null;
+        if (info.Cover.Length > 0 && File.Exists(info.Cover))
+            UltraStarBatchRunner.TryCopy(info.Cover, Path.Combine(work, "album" + Path.GetExtension(info.Cover).ToLowerInvariant()));
+        if (info.Album.Length > 0 && SongIni.TryLoad(work) is { } albumIni)
+        {
+            albumIni.Set("album", info.Album);
+            albumIni.Save(Path.Combine(work, "song.ini"));
+        }
+        var songAudio = project.CopiedAudio ?? SongProject.AudioFiles(work).FirstOrDefault() ?? audio;
+        double totalMs = SongProject.AudioLengthMs(songAudio) ?? info.Duration * 1000;
+
+        // ── 3. the voice, from the lyrics ─────────────────────────────
+        if (lyrics.Length > 0)
+        {
+            stage("Voces: preparando…", 16);
+            var vm = new MainViewModel();
+            editor.ReRegisterPlayback();          // the off-screen copy must not take over the editor's playback
+            if (!vm.LoadMidiFile(project.MidiPath, remember: false)) throw new InvalidOperationException("no se pudo abrir el proyecto");
+            var ai = new VocalAiViewModel(vm, VoiceId.Main, checkEnvironment: false, workDir: Path.Combine(work, ".mle"),
+                                          audio: (songAudio, false))
+            {
+                LyricsText = lyrics,
+                Arrangement = VocalArrangement.Auto,
+            };
+            if (lang == "es") ai.IsSpanish = true; else ai.IsEnglish = true;
+            ai.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(VocalAiViewModel.Progress) or nameof(VocalAiViewModel.StageText))
+                    stage("Voces: " + ai.StageText, 16 + 0.3 * Math.Clamp(ai.Progress, 0, 100));
+            };
+            await ai.GenerateAndWaitAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            if (!ai.HasResult) throw new InvalidOperationException("las voces: " + ai.StageText);
+            ai.ImportResult();
+            ai.Closed();
+            vm.ExportMidiTo(project.MidiPath);
+        }
+
+        // ── 4. star power of the voice, the instruments, the export ───
+        var service = new MidiLyricService();
+        service.Load(project.MidiPath);
+        var notes = service.GetAllVoiceVocalNotes();
+        report.VocalNotes = notes.Count(n => n.Voice == VoiceId.Main);
+        if (o.StarPower && notes.Count > 0)
+        {
+            var phrases = service.GetPhrases();
+            var overdrive = StarPowerPlanner
+                .PlanVocalOverdrive(phrases.Where(p => p.Voice == VoiceId.Main).ToList(), notes.Where(n => n.Voice == VoiceId.Main).ToList(), totalMs)
+                .Select(s => new VocalPhrase { Voice = VoiceId.Main, Pitch = MidiLyricService.OverdrivePitch, StartMs = s.StartMs, EndMs = s.EndMs })
+                .ToList();
+            service.ApplyVocals(notes, phrases, null, overdrive);
+        }
+        var tracks = o.GenerateInstruments
+            ? await UltraStarBatchRunner.InstrumentsAsync(service, work, songAudio, o, totalMs, bpm,
+                (text, pct) => stage(text, 46 + 0.55 * Math.Clamp(pct - 10, 0, 80)), log, report, ct)
+            : [];
+        service.Write(project.MidiPath);
+
+        stage("Exportando la canción…", 94);
+        report.Folder = UltraStarBatchRunner.ExportSong(service, work, dest, o, tracks, notes, totalMs);
+        if (!o.KeepWorkFiles) UltraStarBatchRunner.TryDelete(dl);
+        stage("Lista", 100);
+    }
+
+    public static string DownloadDir(BatchOptions o, UrlSong song) =>
+        Path.Combine(o.Destination, UltraStarBatchRunner.WorkFolderName, "_descargas", song.FolderName);
+}

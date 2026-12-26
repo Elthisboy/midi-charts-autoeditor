@@ -1,0 +1,5 @@
+demucs==4.0.1
+# resemblyzer pins webrtcvad (source build); installed without deps on top of webrtcvad-wheels
+resemblyzer==0.1.4
+# basic-pitch pins tensorflow on Windows/py3.11; the ONNX model inside the wheel runs on the onnxruntime we already have
+basic-pitch==0.4.0

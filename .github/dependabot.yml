@@ -1,7 +1,15 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: /
+    directory: /web
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: nuget
+    directory: /MidiLyricEditor
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: nuget
+    directory: /MidiLyricEditor.Tests
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
   - package-ecosystem: github-actions

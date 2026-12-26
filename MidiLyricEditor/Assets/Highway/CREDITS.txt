@@ -1,0 +1,5 @@
+Gem, pad, cymbal and fret faces and the hit flash are built from YARG's gameplay textures
+(https://github.com/YARC-Official/YARG, Assets/Art/Textures/Gameplay), (c) YARC contributors,
+licensed under the GNU Lesser General Public License v3.0 or later (LICENSE-YARG.txt).
+They were coloured per lane and put in perspective by tools/assets/make_yarg_sprites.py.
+Bodies, shadows, sockets and the kick bar: tools/assets/make_highway_assets.py.

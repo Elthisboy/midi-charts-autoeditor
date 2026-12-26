@@ -1,0 +1,305 @@
+<Window x:Class="MidiLyricEditor.InstrumentEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:MidiLyricEditor.ViewModels"
+        xmlns:ctrl="clr-namespace:MidiLyricEditor.Controls"
+        xmlns:conv="clr-namespace:MidiLyricEditor.Converters"
+        xmlns:svc="clr-namespace:MidiLyricEditor.Services"
+        Title="Editor de instrumentos"
+        Height="700" Width="1150"
+        MinHeight="420" MinWidth="720"
+        WindowStartupLocation="CenterOwner"
+        Background="#121420">
+
+    <Window.DataContext>
+        <vm:InstrumentEditorViewModel />
+    </Window.DataContext>
+    <Window.Resources>
+        <conv:InstrumentAudioConverter x:Key="InstrAudio" />
+        <conv:InstrumentAiAudioConverter x:Key="InstrAiAudio" />
+    </Window.Resources>
+
+    <DockPanel>
+
+        <!-- ── Toolbars (two rows so nothing overflows) ────────────── -->
+        <ToolBarTray DockPanel.Dock="Top" Background="{StaticResource Toolbar.Bg}" IsLocked="True">
+        <ToolBar Band="0" BandIndex="0" Style="{StaticResource EditorToolbar}">
+
+            <!-- View -->
+            <TextBlock Text="Vista:" Style="{StaticResource TbLabel}" />
+            <ToggleButton Content="Línea de tiempo"
+                          IsChecked="{Binding IsTimelineView, Mode=TwoWay}"
+                          Style="{StaticResource TbToggle}"
+                          ToolTip="Vista DAW: tiempo horizontal, un carril por fila (F5)" />
+            <ToggleButton Content="Highway"
+                          IsChecked="{Binding IsHighwayView, Mode=TwoWay}"
+                          Style="{StaticResource TbToggle}"
+                          Foreground="#FFCC44"
+                          ToolTip="Vista tipo juego: las notas caen hacia la línea de golpe (F6)" />
+            <CheckBox Content="Todas las pistas" Style="{StaticResource {x:Type CheckBox}}"
+                      IsChecked="{Binding ShowAllTracks}"
+                      IsEnabled="{Binding IsTimelineView}"
+                      Foreground="#CCD0E8" VerticalAlignment="Center" Margin="6,0,4,0"
+                      ToolTip="Muestra las demás pistas atenuadas detrás de la activa" />
+            <CheckBox Content="Perspectiva" Style="{StaticResource {x:Type CheckBox}}"
+                      IsChecked="{Binding HighwayPerspective}"
+                      IsEnabled="{Binding IsHighwayView}"
+                      Foreground="#CCD0E8" VerticalAlignment="Center" Margin="0,0,4,0"
+                      ToolTip="Highway en 3D como en el juego; desactívala para editar en plano" />
+            <CheckBox Content="3D" Style="{StaticResource {x:Type CheckBox}}"
+                      IsChecked="{Binding Highway3D}"
+                      IsEnabled="{Binding IsHighwayView}"
+                      AutomationProperties.Name="Vista3D"
+                      Foreground="#CCD0E8" VerticalAlignment="Center" Margin="0,0,4,0"
+                      ToolTip="Autopista en 3D de verdad, con las gemas de YARG (por defecto). Un clic en la vista 3D cambia a la autopista 2D para editar; al reproducir vuelve el 3D. F7 cambia entre las dos y se recuerda tu elección" />
+            <CheckBox Content="Onda de audio" Style="{StaticResource {x:Type CheckBox}}"
+                      IsChecked="{Binding ShowWaveform}"
+                      Foreground="#CCD0E8" VerticalAlignment="Center" Margin="0,0,4,0"
+                      ToolTip="Muestra la forma de onda de la pista del instrumento: clic para ir a ese punto" />
+
+            <Separator Style="{StaticResource TbSep}" />
+
+            <!-- Difficulty -->
+            <TextBlock Text="Dificultad:" Style="{StaticResource TbLabel}" />
+            <ToggleButton Content="E" IsChecked="{Binding IsEasyActive, Mode=TwoWay}"   Style="{StaticResource DiffToggle}" Foreground="#55CC55" ToolTip="Easy (1)" />
+            <ToggleButton Content="M" IsChecked="{Binding IsMediumActive, Mode=TwoWay}" Style="{StaticResource DiffToggle}" Foreground="#5599FF" ToolTip="Medium (2)" />
+            <ToggleButton Content="H" IsChecked="{Binding IsHardActive, Mode=TwoWay}"   Style="{StaticResource DiffToggle}" Foreground="#FFAA22" ToolTip="Hard (3)" />
+            <ToggleButton Content="X" IsChecked="{Binding IsExpertActive, Mode=TwoWay}" Style="{StaticResource DiffToggle}" Foreground="#FF5050" ToolTip="Expert (4)" />
+
+            <Separator Style="{StaticResource TbSep}" />
+
+            <!-- Snap -->
+            <ToggleButton Content="Snap" IsChecked="{Binding SnapToGrid}"
+                          Style="{StaticResource TbToggle}" ToolTip="Ajustar a la rejilla musical" />
+            <ComboBox x:Name="SnapCombo" Style="{StaticResource TbCombo}" Width="74"
+                      SelectionChanged="OnSnapChanged"
+                      ToolTip="Subdivisión de la rejilla (compás/pulso según el tempo del MIDI)" />
+            <Separator Style="{StaticResource TbSep}" />
+
+            <!-- Volumes: every stem the player has open, the generated ones included -->
+            <ToggleButton x:Name="VolumeToggle" Content="🔊 Volúmenes" Style="{StaticResource TbToggle}" AutomationProperties.Name="Volumenes"
+                          ToolTip="Silenciar y ajustar el volumen de cada pista de audio, incluidas las que separó el generador" />
+            <Popup IsOpen="{Binding IsChecked, ElementName=VolumeToggle, Mode=TwoWay}" PlacementTarget="{Binding ElementName=VolumeToggle}"
+                   Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                <Border Background="#212438" BorderBrush="#3A3F5C" BorderThickness="1" CornerRadius="6" Padding="12,8">
+                    <StackPanel MinWidth="380" MaxWidth="420">
+                        <TextBlock Text="PISTAS DE AUDIO" Style="{StaticResource TbLabel}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <ItemsControl ItemsSource="{Binding MixerChannels}" AutomationProperties.Name="PistasAudio">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type svc:MixerChannel}">
+                                    <DockPanel Margin="0,1">
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Label}" Style="{StaticResource TbLabel}" Width="104"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                        <ToggleButton DockPanel.Dock="Left" Content="M" IsChecked="{Binding IsMuted}" Style="{StaticResource MixBtn}"
+                                                      Tag="#B03030" Width="24" Height="22" ToolTip="Silenciar" />
+                                        <ToggleButton DockPanel.Dock="Left" Content="S" IsChecked="{Binding IsSolo}" Style="{StaticResource MixBtn}"
+                                                      Tag="#B08A20" Width="24" Height="22" Margin="0,0,8,0" ToolTip="Escuchar solo esta pista" />
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding VolumeLabel}" Style="{StaticResource TbLabel}" Width="44" TextAlignment="Right" />
+                                        <Slider Minimum="0" Maximum="1" SmallChange="0.02" LargeChange="0.1" MinWidth="120" VerticalAlignment="Center"
+                                                Value="{Binding Volume, UpdateSourceTrigger=PropertyChanged}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Separator Margin="0,8,0,6" />
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Text="General" Style="{StaticResource TbLabel}" Width="104" FontWeight="SemiBold" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding MasterVolumeLabel}" Style="{StaticResource TbLabel}" Width="44" TextAlignment="Right" />
+                            <Slider Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1" MinWidth="120" VerticalAlignment="Center" Margin="56,0,0,0"
+                                    Value="{Binding MasterVolume, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="VolumenGeneral" />
+                        </DockPanel>
+                        <TextBlock Text="Las pistas «(IA)» son las que separó el generador de instrumentos (batería, bajo, guitarra, teclado y «otros»). Empiezan silenciadas: súbelas o ponlas en S para comprobar si las notas generadas encajan."
+                                   FontSize="11" Foreground="#8A90B4" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+            </Popup>
+
+        </ToolBar>
+        <ToolBar Band="1" BandIndex="0" Style="{StaticResource EditorToolbar}">
+            <!-- Edit -->
+            <Button Content="↩ Deshacer" Command="{Binding UndoCommand}" Style="{StaticResource TbBtn}" ToolTip="Ctrl+Z" />
+            <Button Content="↪ Rehacer"  Command="{Binding RedoCommand}" Style="{StaticResource TbBtn}" ToolTip="Ctrl+Y" />
+            <Button Content="✕ Borrar"   Command="{Binding DeleteSelectedCommand}" Style="{StaticResource TbBtn}" ToolTip="Borrar notas seleccionadas (Supr)" />
+            <Button Content="HOPO"       Command="{Binding ToggleHopoCommand}"  Style="{StaticResource TbBtn}" ToolTip="Forzar/quitar HOPO en la selección (H)" />
+            <Button Content="Ghost"      Command="{Binding ToggleGhostCommand}" Style="{StaticResource TbBtn}" ToolTip="Nota fantasma (batería) en la selección (G)" />
+            <Separator Style="{StaticResource TbSep}" />
+            <Button Content="★ Star Power" Command="{Binding StarPowerSelectionCommand}" Style="{StaticResource TbBtn}" ToolTip="Frase de Star Power sobre las notas seleccionadas (P)" AutomationProperties.Name="StarPower" />
+            <Button Content="Solo"          Command="{Binding SoloSelectionCommand}" Style="{StaticResource TbBtn}" ToolTip="Sección de solo sobre las notas seleccionadas (O)" />
+            <Button Content="Fill"          Command="{Binding FillHereCommand}" Style="{StaticResource TbBtn}" ToolTip="Relleno de activación (batería) antes del siguiente compás desde el cursor (F)" />
+            <Button Content="Quitar aquí"   Command="{Binding RemovePhraseHereCommand}" Style="{StaticResource TbBtn}" ToolTip="Quita el Star Power / solo / fill que hay bajo el cursor (Shift+P)" />
+            <Button Content="★ Auto"        Command="{Binding AutoStarPowerTrackCommand}" Style="{StaticResource TbBtn}" ToolTip="Star Power automático en esta pista (cada 20–30 s; fills en batería), respetando los solos que hayas marcado (O)" AutomationProperties.Name="StarPowerAuto" />
+
+            <Separator Style="{StaticResource TbSep}" />
+
+            <!-- Difficulties from Expert + the chart check -->
+            <Button x:Name="ReduceButton" Content="⇣ H/M/E desde X" Click="OnReduceMenu" Style="{StaticResource TbBtn}"
+                    AutomationProperties.Name="DificultadesDesdeExpert"
+                    ToolTip="Rehace Hard, Medium y Easy a partir del Expert (por si lo has editado): menos notas, menos colores y acordes más pequeños, como los charts oficiales">
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Esta pista" Command="{Binding ReduceTrackCommand}" AutomationProperties.Name="ReducirPista" />
+                        <MenuItem Header="Todas las pistas" Command="{Binding ReduceAllCommand}" AutomationProperties.Name="ReducirTodas" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
+            <Button Content="✔ Revisar" Command="{Binding CheckCommand}" Style="{StaticResource TbBtn}" AutomationProperties.Name="RevisarChart"
+                    ToolTip="Revisa el chart con las reglas del juego: notas repetidas, acordes imposibles, dificultades vacías o desfasadas, Star Power vacío… (Ctrl+Shift+R)" />
+
+            <Separator Style="{StaticResource TbSep}" />
+
+            <!-- Transport -->
+            <ToggleButton Content="↓ Seguir" IsChecked="{Binding IsFollowModeEnabled, Mode=TwoWay}" Style="{StaticResource TbToggle}"
+                          ToolTip="La vista sigue al cursor de reproducción" />
+            <ToggleButton Content="⟳ Loop" IsChecked="{Binding IsLoopEnabled, Mode=TwoWay}" Style="{StaticResource TbToggle}"
+                          ToolTip="Repetir la región (Shift+arrastrar en la regla para definirla)" />
+            <Button Content="{Binding Playback.PlayPauseLabel, FallbackValue='▶ Reproducir'}"
+                    Command="{Binding Playback.PlayPauseCommand}"
+                    Style="{StaticResource TbBtn}" MinWidth="72" ToolTip="Reproducir / pausar (Espacio)" />
+            <Button Content="⏹" Command="{Binding Playback.StopCommand}" Style="{StaticResource TbBtn}" ToolTip="Detener" />
+            <TextBlock Text="{Binding BpmLabel}" Style="{StaticResource TbLabel}" FontFamily="Consolas" Margin="8,0,4,0" />
+
+        </ToolBar>
+        </ToolBarTray>
+
+        <!-- ── Waveform strip: pick where to listen from ──────────────── -->
+        <Grid DockPanel.Dock="Top" Height="72" Visibility="{Binding WaveformVisibility}">
+            <ctrl:WaveformControl x:Name="WaveformBar"
+                                  Waveform="{Binding Waveform}"
+                                  Progress="{Binding PlaybackProgress}"
+                                  IsPlaying="{Binding Playback.IsPlaying, FallbackValue=False}"
+                                  SeekWhilePlaying="True"
+                                  Cursor="Hand" />
+            <TextBlock Text="{Binding WaveformLabel}" Foreground="#8A90B4" FontSize="10" Margin="6,3,0,0"
+                       HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" />
+            <TextBlock Text="clic / arrastrar: ir a ese punto" Foreground="#556688" FontSize="10" Margin="0,3,8,0"
+                       HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False" />
+        </Grid>
+
+        <!-- ── Status bar ─────────────────────────────────────────────── -->
+        <StatusBar DockPanel.Dock="Bottom" Style="{StaticResource EditorStatusBar}">
+            <StatusBarItem>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Zoom:" Style="{StaticResource StatusLabel}" />
+                    <Slider Minimum="20" Maximum="3000" LargeChange="50" SmallChange="10"
+                            Value="{Binding PixelsPerSecond, UpdateSourceTrigger=PropertyChanged}"
+                            Width="110" VerticalAlignment="Center" ToolTip="px por segundo — o Ctrl+rueda" AutomationProperties.Name="ZoomInstr" />
+                </StackPanel>
+            </StatusBarItem>
+            <Separator />
+            <StatusBarItem>
+                <StackPanel Orientation="Horizontal" Visibility="{Binding TimelineVisibility}">
+                    <TextBlock Text="Alto carril:" Style="{StaticResource StatusLabel}" />
+                    <Slider Minimum="14" Maximum="80" LargeChange="8" SmallChange="2"
+                            Value="{Binding LaneHeight, UpdateSourceTrigger=PropertyChanged}"
+                            Width="80" VerticalAlignment="Center" />
+                </StackPanel>
+            </StatusBarItem>
+            <Separator />
+            <StatusBarItem>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Notas:" Style="{StaticResource StatusLabel}" />
+                    <TextBlock Text="{Binding ActiveTrack.Notes.Count, FallbackValue='0'}" Style="{StaticResource StatusValue}" Width="40" />
+                </StackPanel>
+            </StatusBarItem>
+            <Separator />
+            <StatusBarItem>
+                <TextBlock Text="{Binding StatusText}" AutomationProperties.Name="EstadoInstrumentos"
+                           AutomationProperties.HelpText="{Binding StatusText}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource StatusLabel}">
+                            <Setter Property="Opacity" Value="0.7" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasStatus}" Value="True">
+                                    <Setter Property="Opacity" Value="1" />
+                                    <Setter Property="Foreground" Value="#7FD8A0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StatusBarItem>
+        </StatusBar>
+
+        <!-- ── Timeline scrollbar ─────────────────────────────────────── -->
+        <ScrollBar DockPanel.Dock="Bottom" Orientation="Horizontal"
+                   Minimum="0" Maximum="{Binding ScrollbarMaximum}"
+                   Value="{Binding ScrollOffsetMs, Mode=TwoWay}"
+                   ViewportSize="{Binding ScrollbarViewportSize}"
+                   SmallChange="500" LargeChange="5000"
+                   Visibility="{Binding TimelineVisibility}" />
+
+        <!-- ── Main area ──────────────────────────────────────────────── -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="200" MinWidth="120" MaxWidth="320" />
+                <ColumnDefinition Width="4" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Track list -->
+            <Border Grid.Column="0" Background="#161825" BorderBrush="#2A2D3E" BorderThickness="0,0,1,0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Pistas" Foreground="#8A90B4" FontSize="12" FontWeight="SemiBold" Margin="8,6,8,4" />
+                    <ListBox ItemsSource="{Binding Tracks}" SelectedItem="{Binding ActiveTrack}"
+                             Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource TrackListItem}" />
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,1">
+                                    <!-- line 1: what the track is and how many notes it has -->
+                                    <DockPanel>
+                                        <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsVisible}" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                  ToolTip="Mostrar en la línea de tiempo (modo todas las pistas)" />
+                                        <TextBlock DockPanel.Dock="Right" Foreground="#556688" FontSize="11" VerticalAlignment="Center" Margin="6,0,2,0"
+                                                   Text="{Binding Notes.Count, StringFormat='({0})'}"
+                                                   ToolTip="Notas en la dificultad que estás editando" />
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="13"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                    </DockPanel>
+                                    <!-- line 2: its audio — the song's stem (M / S) and the one the generator separated (IA) -->
+                                    <StackPanel Orientation="Horizontal" Margin="20,3,0,1">
+                                        <StackPanel Orientation="Horizontal"
+                                                    DataContext="{Binding Instrument, Converter={StaticResource InstrAudio}}"
+                                                    ToolTip="{Binding StemLabel}">
+                                            <ToggleButton Content="M" Style="{StaticResource MixBtn}" Tag="#B03030" Width="24" Height="22"
+                                                          IsChecked="{Binding IsMuted}" IsEnabled="{Binding HasAudio}" />
+                                            <ToggleButton Content="S" Style="{StaticResource MixBtn}" Tag="#B08A20" Width="24" Height="22"
+                                                          IsChecked="{Binding IsSolo}" IsEnabled="{Binding HasAudio}" />
+                                        </StackPanel>
+                                        <ToggleButton Content="IA" Style="{StaticResource MixBtn}" Tag="#2F6FB0" Width="28" Height="22" Margin="8,0,0,0"
+                                                      DataContext="{Binding Instrument, Converter={StaticResource InstrAiAudio}}"
+                                                      IsChecked="{Binding IsOn}" IsEnabled="{Binding HasAudio}"
+                                                      ToolTip="{Binding StemLabel}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                          Background="{StaticResource Splitter.Bg}" />
+
+            <!-- Editors (one visible at a time) -->
+            <Grid Grid.Column="2">
+                <ctrl:InstrumentLaneControl x:Name="TimelineControl" ViewModel="{Binding}"
+                                            Visibility="{Binding TimelineVisibility}" />
+                <DockPanel Visibility="{Binding HighwayVisibility}">
+                    <ScrollBar DockPanel.Dock="Right" Orientation="Vertical"
+                               Minimum="0" Maximum="{Binding ScrollbarMaximum}"
+                               Value="{Binding ScrollOffsetMs, Mode=TwoWay}"
+                               ViewportSize="{Binding ScrollbarViewportSize}"
+                               SmallChange="200" LargeChange="2000" />
+                    <Grid>
+                        <ctrl:YargLaneControl x:Name="HighwayControl" ViewModel="{Binding}" Visibility="{Binding Highway2DVisibility}" />
+                        <ctrl:Highway3DControl ViewModel="{Binding}" Visibility="{Binding Highway3DVisibility}" />
+                    </Grid>
+                </DockPanel>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</Window>

@@ -1,0 +1,18 @@
+Midi Charts AutoEditor
+Copyright (C) 2026 Elthisboy
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU
+Affero General Public License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version. It is distributed WITHOUT ANY WARRANTY. See LICENSE.
+
+Source code: https://github.com/Elthisboy/midi-charts-autoeditor
+
+Additional terms under section 7 of the AGPL:
+  - Keep this notice and the author's name in copies and modified versions (7b), and mark modified
+    versions as different from the original (7c).
+  - The name "Midi Charts AutoEditor" and its icon are not licensed for use as the name or icon of
+    modified versions (7e).
+
+Third-party components keep their own licences: AVISOS-TERCEROS.txt and the «licencias» folder.
+AI models are not part of this program: they are downloaded from their own hosts under their own terms.
+Fretformer 3 models allow non-commercial use only. Built with Autochart: https://github.com/dvar0/autochart

@@ -1,0 +1,186 @@
+<Window x:Class="MidiLyricEditor.ImportUltraStarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Importar voz de UltraStar / WorldParty"
+        Width="780" SizeToContent="Height"
+        MinWidth="660"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Win.Bg}">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource Text.Dim}" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+        <Style x:Key="Section" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Panel.Bg}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+    </Window.Resources>
+
+    <StackPanel Margin="14">
+
+        <!-- 1. File -->
+        <Border Style="{StaticResource Section}">
+            <StackPanel>
+                <TextBlock Text="1 · ARCHIVO DE KARAOKE (.txt)" Style="{StaticResource SectionTitle}" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Command="{Binding BrowseCommand}" Style="{StaticResource TbBtn}" Margin="8,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8E5;" Style="{StaticResource IconText}" />
+                            <TextBlock Text="Elegir archivo…" />
+                        </StackPanel>
+                    </Button>
+                    <StackPanel>
+                        <TextBlock Text="{Binding FileName}" FontSize="14" Foreground="{StaticResource Text.Fg}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding FileInfo}" FontSize="11" Foreground="{StaticResource Text.Dim}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+                <TextBlock Text="El .txt de UltraStar / WorldParty trae la letra sílaba a sílaba con su tono y sus líneas: se convierte en notas, frases y Star Power."
+                           FontSize="11" Foreground="{StaticResource Text.Faint}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                <Border Background="{StaticResource Win.Bg}" CornerRadius="4" Padding="8,6" Margin="0,8,0,0"
+                        Visibility="{Binding HasFile, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding LyricPreview}" FontSize="11" Foreground="{StaticResource Text.Dim}" TextWrapping="Wrap" />
+                </Border>
+                <TextBlock Text="{Binding Warnings}" FontSize="11" Foreground="#FFC832" Margin="0,6,0,0" TextWrapping="Wrap"
+                           Visibility="{Binding HasWarnings, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+        </Border>
+
+        <StackPanel Visibility="{Binding HasFile, Converter={StaticResource BoolToVis}}">
+
+            <!-- 2. Voice + duet singer -->
+            <Border Style="{StaticResource Section}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,16,0" Visibility="{Binding IsDuet, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="2 · CANTANTE DEL DUETO" Style="{StaticResource SectionTitle}" />
+                        <ComboBox ItemsSource="{Binding PlayerOptions}" SelectedItem="{Binding SelectedPlayer}" DisplayMemberPath="Display"
+                                  IsEnabled="{Binding CanChoosePart}" Style="{StaticResource TbCombo}" HorizontalAlignment="Stretch"
+                                  ToolTip="Qué cantante traer cuando no se reparte el dueto entero" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="VOZ DE DESTINO" Style="{StaticResource SectionTitle}" />
+                        <StackPanel Orientation="Horizontal" IsEnabled="{Binding CanChoosePart}">
+                            <ToggleButton Content="V0" IsChecked="{Binding IsV0, Mode=TwoWay}" Style="{StaticResource TbToggle}" Foreground="#00B4FF" ToolTip="Voz principal (PART VOCALS)" />
+                            <ToggleButton Content="V1" IsChecked="{Binding IsV1, Mode=TwoWay}" Style="{StaticResource TbToggle}" Foreground="#FF5050" ToolTip="Armonía 1 (HARM1)" />
+                            <ToggleButton Content="V2" IsChecked="{Binding IsV2, Mode=TwoWay}" Style="{StaticResource TbToggle}" Foreground="#FFC832" ToolTip="Armonía 2 (HARM2)" />
+                            <ToggleButton Content="V3" IsChecked="{Binding IsV3, Mode=TwoWay}" Style="{StaticResource TbToggle}" Foreground="#5ADC82" ToolTip="Armonía 3 (HARM3)" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- 3. Timing -->
+            <Border Style="{StaticResource Section}">
+                <StackPanel>
+                    <TextBlock Text="3 · SINCRONIZACIÓN CON TU AUDIO" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="Los tiempos del karaoke van con el mp3 que trae su carpeta. Si tu canción es otra versión (o empieza un segundo antes), desplaza todo aquí."
+                               FontSize="11" Foreground="{StaticResource Text.Dim}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <DockPanel>
+                        <TextBlock Text="Desplazamiento" Style="{StaticResource TbLabel}" VerticalAlignment="Center" DockPanel.Dock="Left" />
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" Margin="8,0,0,0">
+                            <Button Content="−1 s"  Command="{Binding NudgeCommand}" CommandParameter="-1000" Style="{StaticResource TbBtn}" />
+                            <Button Content="−100"  Command="{Binding NudgeCommand}" CommandParameter="-100"  Style="{StaticResource TbBtn}" />
+                            <Button Content="−10"   Command="{Binding NudgeCommand}" CommandParameter="-10"   Style="{StaticResource TbBtn}" />
+                            <TextBox Text="{Binding OffsetMs, UpdateSourceTrigger=LostFocus}" Style="{StaticResource TbTextBox}" Width="70" TextAlignment="Center"
+                                     ToolTip="Milisegundos que se suman a todas las notas (negativo = antes)" />
+                            <TextBlock Text="ms" Style="{StaticResource TbLabel}" VerticalAlignment="Center" />
+                            <Button Content="+10"   Command="{Binding NudgeCommand}" CommandParameter="10"   Style="{StaticResource TbBtn}" />
+                            <Button Content="+100"  Command="{Binding NudgeCommand}" CommandParameter="100"  Style="{StaticResource TbBtn}" />
+                            <Button Content="+1 s"  Command="{Binding NudgeCommand}" CommandParameter="1000" Style="{StaticResource TbBtn}" />
+                            <Button Content="Poner a 0" Command="{Binding ZeroOffsetCommand}" Style="{StaticResource TbBtn}" Margin="6,0,0,0" ToolTip="Sin desplazamiento" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Command="{Binding AlignToCursorCommand}" AutomationProperties.Name="AlinearCursor" Style="{StaticResource TbBtn}"
+                                ToolTip="Coloca la primera nota del karaoke en el tiempo actual del audio (pon el cursor donde empieza a cantar)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8E6;" Style="{StaticResource IconText}" />
+                                <TextBlock Text="Primera nota → cursor del audio" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding AutoSyncCommand}" AutomationProperties.Name="Estimar" Style="{StaticResource TbBtn}" ToolTip="{Binding AutoSyncHint}" Margin="6,0,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE9D9;" Style="{StaticResource IconText}" />
+                                <TextBlock Text="Estimar con el audio de la voz" />
+                            </StackPanel>
+                        </Button>
+                        <ProgressBar IsIndeterminate="True" Width="90" VerticalAlignment="Center" Margin="10,0,0,0"
+                                     Visibility="{Binding IsSyncing, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding SyncStatus}" FontSize="11" Foreground="#7FE0A0" Margin="0,6,0,0" TextWrapping="Wrap" />
+
+                    <DockPanel Margin="0,8,0,0">
+                        <TextBlock Text="Tono" Style="{StaticResource TbLabel}" VerticalAlignment="Center" DockPanel.Dock="Left" />
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" Margin="8,0,0,0">
+                            <Button Content="−12" Command="{Binding TransposeCommand}" CommandParameter="-12" Style="{StaticResource TbBtn}" ToolTip="Una octava abajo" />
+                            <Button Content="−1"  Command="{Binding TransposeCommand}" CommandParameter="-1"  Style="{StaticResource TbBtn}" />
+                            <TextBlock Text="{Binding TransposeLabel}" Style="{StaticResource TbLabel}" VerticalAlignment="Center" Width="110" TextAlignment="Center" />
+                            <Button Content="+1"  Command="{Binding TransposeCommand}" CommandParameter="1"  Style="{StaticResource TbBtn}" />
+                            <Button Content="+12" Command="{Binding TransposeCommand}" CommandParameter="12" Style="{StaticResource TbBtn}" ToolTip="Una octava arriba" />
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 4. Options -->
+            <Border Style="{StaticResource Section}">
+                <StackPanel>
+                    <TextBlock Text="4 · QUÉ TRAER" Style="{StaticResource SectionTitle}" />
+                    <CheckBox Content="{Binding DuetLabel}" IsChecked="{Binding SpreadDuet}" Margin="0,0,0,4"
+                              Visibility="{Binding IsDuet, Converter={StaticResource BoolToVis}}"
+                              ToolTip="Los archivos [MULTI] traen dos cantantes: V0 se queda con la letra completa (la parte de un jugador) y cada armonía con un cantante, que es como YARG y Rock Band chartean un dueto" />
+                    <CheckBox Content="{Binding ReplaceLabel}" IsChecked="{Binding Replace}" IsEnabled="{Binding CanChoosePart}" Margin="0,0,0,4" />
+                    <CheckBox Content="Una frase por cada línea del karaoke" IsChecked="{Binding UseLines}" Margin="0,0,0,4"
+                              ToolTip="Las líneas del .txt son exactamente las frases que el juego muestra y puntúa" />
+                    <CheckBox Content="Notas de rap o libres → sílabas habladas («#»)" IsChecked="{Binding Spoken}" Margin="0,0,0,4"
+                              ToolTip="En el karaoke no se puntúa su tono; en el juego eso es una sílaba hablada" />
+                    <CheckBox Content="{Binding GoldenLabel}" IsChecked="{Binding Golden}" IsEnabled="{Binding CanGolden}" Margin="0,0,0,4"
+                              ToolTip="Las notas doradas del karaoke son las de bonus: se convierten en frases de Star Power (reemplaza el Star Power de voces que haya)" />
+                    <CheckBox Content="Alargar hasta 90 ms las notas que el juego no puede puntuar" IsChecked="{Binding GrowShort}" Margin="0,0,0,4" />
+                    <CheckBox Content="Llevar la melodía al rango cantable (C2–C6) por octavas" IsChecked="{Binding FitToRange}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Summary + buttons -->
+            <DockPanel Margin="0,2,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Cancelar" Click="OnCancel" Style="{StaticResource TbBtn}" MinWidth="90" Margin="0,0,6,0" />
+                    <Button Command="{Binding ImportCommand}" AutomationProperties.Name="Importar" Style="{StaticResource TbBtn}" MinWidth="110" Background="{StaticResource Accent.Soft}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE896;" Style="{StaticResource IconText}" />
+                            <TextBlock Text="Importar" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{StaticResource Text.Fg}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
+            </DockPanel>
+        </StackPanel>
+
+        <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{StaticResource Text.Dim}" Margin="0,2,0,0" TextWrapping="Wrap">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasFile}" Value="False">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </StackPanel>
+</Window>

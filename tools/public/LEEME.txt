@@ -1,0 +1,19 @@
+MIDI CHARTS AUTOEDITOR {0} (Windows 64 bits)
+
+1. Descomprime toda la carpeta donde puedas escribir, por ejemplo en Documentos.
+2. Abre MidiChartsAutoEditor.exe. No hace falta instalar .NET.
+3. Archivo > Abrir carpeta de canción (la que tiene notes.mid o notes.chart y el audio).
+
+Si Windows muestra «Windows protegió su PC», comprueba que lo descargaste de la página oficial y
+pulsa «Más información» > «Ejecutar de todas formas». El programa no está firmado.
+
+Los ajustes se guardan en la carpeta «data», junto al programa. La IA es opcional: se instala en
+%LOCALAPPDATA%\MidiLyricEditor\ai y ocupa unos 8 GB, más los modelos.
+
+F1 muestra los atajos. Licencia AGPL-3.0: LICENSE.txt, NOTICE.txt y AVISOS-TERCEROS.txt.
+Código: https://github.com/Elthisboy/midi-charts-autoeditor
+
+---
+Unzip the whole folder and open MidiChartsAutoEditor.exe. The interface is in Spanish.
+AGPL-3.0 licence: LICENSE.txt, NOTICE.txt and AVISOS-TERCEROS.txt.
+Source: https://github.com/Elthisboy/midi-charts-autoeditor

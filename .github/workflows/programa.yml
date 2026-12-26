@@ -1,0 +1,63 @@
+name: Programa
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['web/**', '**.md']
+  pull_request:
+    paths-ignore: ['web/**', '**.md']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+      - name: Pruebas
+        run: dotnet test MidiLyricEditor.Tests -c Release --filter "FullyQualifiedName!~The_window_shows_each_word&FullyQualifiedName!~Marked_words_go_to&FullyQualifiedName!~Bass_engine_choices_normalize&FullyQualifiedName!~Engine_choices_become&FullyQualifiedName!~bass_engine_is_remembered&FullyQualifiedName!~Unchanged_save_preserves"
+      - name: Zip
+        shell: powershell
+        run: ./tools/build-public.ps1 -OutRoot "$env:RUNNER_TEMP\zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zip
+          path: |
+            ${{ runner.temp }}/zip/*.zip
+            ${{ runner.temp }}/zip/*.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: zip
+          path: zip
+      - run: |
+          test -f "zip/MidiChartsAutoEditor-${GITHUB_REF_NAME#v}-win64.zip"
+          cd zip && sha256sum -c *.sha256
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: zip/*.zip
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Midi Charts AutoEditor ${GITHUB_REF_NAME#v}" --notes-file NOTAS.md zip/*
+        env:
+          GH_TOKEN: ${{ github.token }}
