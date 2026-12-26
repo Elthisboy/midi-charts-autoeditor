@@ -24,7 +24,7 @@ public partial class AppSettingsWindow : Window
             + (AppPaths.IsPortable
                 ? " El motor de IA (unos 8 GB) se instala en cada equipo, no en el pendrive."
                 : "");
-        if (!Edition.IsPublic) Loaded += async (_, _) => await RefreshLearnStatusAsync();
+        Loaded += async (_, _) => await RefreshLearnStatusAsync();
         Closed += (_, _) => _cts.Cancel();
     }
 

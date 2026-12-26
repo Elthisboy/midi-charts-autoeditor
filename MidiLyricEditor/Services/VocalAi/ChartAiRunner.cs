@@ -137,8 +137,7 @@ public sealed class ChartAiRequest
 }
 
 /// <summary>
-/// The engines that can hear the bass. The own charter model (trained on the official charts of the
-/// library) places the notes: on the bench (16 cumbia / rock and roll songs, mix + Demucs stems) onsets
+/// The engines that can hear the bass. The own charter model (trained on official charts) places the notes: on the bench (16 cumbia / rock and roll songs, mix + Demucs stems) onsets
 /// F1 0.87 against 0.77 of our previous detector and 0.82 of MuScriptor large. Its colours come from a
 /// pitch: our detector's, or MuScriptor's (Kyutai × Mirelo; the most exact colours, 0.29; gated on
 /// Hugging Face — a free account that accepted the licence — and non-commercial).
@@ -155,9 +154,11 @@ public static class BassEngines
     /// <summary>"medium" / "large" for a MuScriptor engine.</summary>
     public static string Size(string? engine) => engine == CharterMsLarge ? "large" : "medium";
     /// <summary>Any saved value → a current engine (MuScriptor alone, before v1.12, became its colours on the charter).</summary>
-    public static string Normalize(string? engine) => Edition.IsPublic ? (engine == Ours ? Ours : Fretformer3) : engine switch
+    public static string Normalize(string? engine) => engine switch
     {
-        Charter or CharterMsMedium or CharterMsLarge or Ours or Fretformer3 => engine,
+        Charter or Ours or Fretformer3 => engine,
+        _ when Edition.IsPublic => Charter,       // no MuScriptor there
+        CharterMsMedium or CharterMsLarge => engine,
         "muscriptor-medium" => CharterMsMedium,
         "muscriptor-large" => CharterMsLarge,
         _ => Charter,
@@ -166,26 +167,34 @@ public static class BassEngines
     public const string TokensUrl = "https://huggingface.co/settings/tokens";
 
     /// <summary>What the engine pickers show (generator window and batch import).</summary>
-    public static IReadOnlyList<EngineOption> Options { get; } = Edition.IsPublic
-        ? [new(Fretformer3, "Fretformer 3 (recomendado)", EngineOption.FretformerHint.Replace("{0}", "≈ 600 MB")), new(Ours, "Detector propio", "Sin Fretformer ni Node.js: STRUM y CREPE oyen la pista de bajo.")]
-        :
-    [
-        new(Charter, "Modelo propio (recomendado)",
-            "Entrenado con los charts oficiales de tu biblioteca: pone las notas y las figuras como ellos (en el banco acierta " +
-            "el 87 % de los ataques; el detector anterior, el 77 %). Los colores siguen el tono que oye el detector propio. " +
-            "La primera vez descarga MERT (≈ 380 MB)."),
-        new(CharterMsMedium, "Modelo propio + colores de MuScriptor medium",
-            "El ritmo del modelo propio y los colores por el tono que oye MuScriptor: el que más colores acierta. " +
-            "+≈ 2–3 min por canción con GPU; la primera vez descarga ≈ 1,2 GB y necesita la cuenta de Hugging Face."),
-        new(CharterMsLarge, "Modelo propio + colores de MuScriptor large (lento)",
-            "Como el anterior con MuScriptor large: necesita ≈ 8 GB de memoria de vídeo y tarda 5–30 min por canción; descarga ≈ 5 GB."),
-        new(Fretformer3, "Fretformer 3 (Autochart)",
-            "Escucha la canción entera: acierta tantos ataques como el modelo propio (86 % y 87 %) y algo más de colores " +
-            "(34 % y 27 %), pero dibuja peor las figuras de cumbia y rock and roll (35 % y 56 %). Necesita Node.js; la primera vez " +
-            "descarga ≈ 600 MB (o usa los modelos de Autochart si lo tienes instalado). Modelos de uso no comercial."),
-        new(Ours, "Detector anterior (STRUM + CREPE)",
-            "El de las versiones anteriores: sin MERT, pero pone las notas menos parecidas a los charts oficiales."),
-    ];
+    public static IReadOnlyList<EngineOption> Options { get; } = List();
+
+    private static List<EngineOption> List()
+    {
+        List<EngineOption> all =
+        [
+            new(Charter, "Modelo propio (recomendado)",
+                "Entrenado con charts oficiales: pone las notas y las figuras como ellos (en el banco acierta " +
+                "el 87 % de los ataques; el detector anterior, el 77 %). Los colores siguen el tono que oye el detector propio. " +
+                "La primera vez descarga MERT (≈ 380 MB)."),
+            new(Fretformer3, "Fretformer 3 (Autochart)",
+                "Escucha la canción entera: acierta tantos ataques como el modelo propio (86 % y 87 %) y algo más de colores " +
+                "(34 % y 27 %), pero dibuja peor las figuras de cumbia y rock and roll (35 % y 56 %). Necesita Node.js; la primera vez " +
+                "descarga ≈ 600 MB (o usa los modelos de Autochart si lo tienes instalado). Uso no comercial. Built with Autochart."),
+            new(Ours, "Detector anterior (STRUM + CREPE)",
+                "El de las versiones anteriores: sin MERT, pero pone las notas menos parecidas a los charts oficiales."),
+        ];
+        if (!Edition.IsPublic)
+            all.InsertRange(1,
+            [
+                new(CharterMsMedium, "Modelo propio + colores de MuScriptor medium",
+                    "El ritmo del modelo propio y los colores por el tono que oye MuScriptor: el que más colores acierta. " +
+                "+≈ 2–3 min por canción con GPU; la primera vez descarga ≈ 1,2 GB y necesita la cuenta de Hugging Face."),
+                new(CharterMsLarge, "Modelo propio + colores de MuScriptor large (lento)",
+                    "Como el anterior con MuScriptor large: necesita ≈ 8 GB de memoria de vídeo y tarda 5–30 min por canción; descarga ≈ 5 GB."),
+            ]);
+        return all;
+    }
 }
 
 /// <summary>Who writes the AI drums.</summary>
@@ -195,21 +204,19 @@ public static class DrumEngines
     public const string Strum = "strum";
     public const string Fretformer3 = "fretformer3";
 
-    public static string Normalize(string? engine) => engine == Strum || (engine == Charter && !Edition.IsPublic) ? engine! : Fretformer3;
+    public static string Normalize(string? engine) => engine is Strum or Charter ? engine : Fretformer3;
 
     /// <summary>The engine runs Fretformer 3 (falls back to the own model when it cannot).</summary>
     public static bool UsesFretformer(string? engine) => Normalize(engine) == Fretformer3;
 
-    public static IReadOnlyList<EngineOption> Options { get; } = Edition.IsPublic
-        ? [new(Fretformer3, "Fretformer 3 (recomendado)", EngineOption.FretformerHint.Replace("{0}", "≈ 680 MB")), new(Strum, "STRUM", "Transcriptor de batería alternativo. No necesita Node.js.")]
-        :
+    public static IReadOnlyList<EngineOption> Options { get; } =
     [
         new(Fretformer3, "Fretformer 3 (recomendado)",
             "El de Autochart: en el banco acierta los mismos golpes que el modelo propio y más colores de pad (82 % y 76 %; en " +
             "canciones que seguro no conoce, 56 % y 47 %). Necesita Node.js; la primera vez descarga ≈ 680 MB (o usa los modelos " +
-            "de Autochart si lo tienes instalado). Modelos de uso no comercial. Si no puede, lo hace el modelo propio."),
+            "de Autochart si lo tienes instalado). Uso no comercial. Built with Autochart. Si no puede, lo hace el modelo propio."),
         new(Charter, "Modelo propio",
-            "Entrenado con los charts oficiales de tu biblioteca: en el banco acierta el 95 % de los golpes y el 76 % de los " +
+            "Entrenado con charts oficiales: en el banco acierta el 95 % de los golpes y el 76 % de los " +
             "colores (STRUM: 69 % y 56 %). La primera vez descarga MERT (≈ 380 MB)."),
         new(Strum, "STRUM (anterior)",
             "El transcriptor de batería de las versiones anteriores."),
@@ -219,11 +226,6 @@ public static class DrumEngines
 /// <summary>One choice in an engine picker.</summary>
 public sealed record EngineOption(string Key, string Label, string Hint)
 {
-    /// <summary>What the public edition says of Fretformer 3 ({0} = the size of its download).</summary>
-    internal const string FretformerHint =
-        "Built with Autochart (github.com/dvar0/autochart). Escucha la canción entera y escribe la parte. Necesita Node.js; la primera vez " +
-        "descarga {0} (o usa los modelos de Autochart si lo tienes instalado). Solo para uso no comercial. Si no puede, se usa STRUM.";
-
     public override string ToString() => Label;      // what screen readers / UI Automation read
 }
 
@@ -235,20 +237,18 @@ public static class GuitarEngines
     public const string Ours = "ours";
 
     /// <summary>Any saved value → a current engine («fretformer», Fretformer 2 + arcade before v1.16, became Fretformer 3).</summary>
-    public static string Normalize(string? engine) => engine == Ours || (engine == Charter && !Edition.IsPublic) ? engine! : Fretformer3;
+    public static string Normalize(string? engine) => engine is Ours or Charter ? engine : Fretformer3;
     /// <summary>The engine runs Fretformer 3 (for the whole guitar or for its chords).</summary>
     public static bool UsesFretformer(string? engine) => Normalize(engine) is Charter or Fretformer3;
 
-    public static IReadOnlyList<EngineOption> Options { get; } = Edition.IsPublic
-        ? [new(Fretformer3, "Fretformer 3 (recomendado)", EngineOption.FretformerHint.Replace("{0}", "≈ 710 MB")), new(Ours, "Detector propio", "STRUM y Basic Pitch transcriben la pista de guitarra y la colorean por la nota que suena. No necesita Node.js.")]
-        :
+    public static IReadOnlyList<EngineOption> Options { get; } =
     [
         new(Fretformer3, "Fretformer 3 (recomendado)",
             "El de Autochart escribe la guitarra entera: en el banco acierta el 71 % de los ataques y el 33 % de los acordes " +
             "exactos, más del doble que cualquier otro (modelo propio: 70 % y 14 %). Necesita Node.js; la primera vez descarga " +
-            "≈ 710 MB (o usa los modelos de Autochart si lo tienes instalado). Modelos de uso no comercial. Si no puede, lo hace el modelo propio."),
+            "≈ 710 MB (o usa los modelos de Autochart si lo tienes instalado). Uso no comercial. Built with Autochart. Si no puede, lo hace el modelo propio."),
         new(Charter, "Modelo propio + acordes de Fretformer 3",
-            "El modelo propio, entrenado con los charts oficiales de tu biblioteca, decide dónde van las notas (70 % de los " +
+            "El modelo propio, entrenado con charts oficiales, decide dónde van las notas (70 % de los " +
             "ataques en el banco) y Fretformer 3 pone los acordes donde toca a la vez; si no puede, los del modelo propio."),
         new(Ours, "Propio (STRUM + Basic Pitch)",
             "Sin descargas extra. Transcribe la pista de guitarra y la colorea por la nota que suena."),

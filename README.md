@@ -11,7 +11,8 @@
 - **Guitarra, bajo, batería y teclado**, con autopista en 3D.
 - **Audio:** cambia la grabación, recórtala o vuelve a sincronizarla.
 - **UltraStar:** convierte karaokes, de uno en uno o por lotes.
-- **IA opcional** en tu propio equipo para el primer borrador. Se equivoca: repasa el resultado.
+- **IA opcional** en tu propio equipo para el primer borrador, con modelos propios incluidos. Se equivoca: repasa el resultado.
+- **Desde un enlace** de YouTube o Spotify: baja el audio de YouTube y prepara la canción. Úsalo solo con música que tengas derecho a usar.
 
 ## Descargar
 
@@ -23,7 +24,7 @@ El programa no está firmado, así que Windows puede mostrar «Windows protegió
 
 Desde la 1.20.2, GitHub compila cada versión a partir del código de este repositorio. Con [GitHub CLI](https://cli.github.com/) puedes confirmar que tu archivo salió de aquí:
 
-    gh attestation verify MidiChartsAutoEditor-1.20.2-win64.zip --repo Elthisboy/midi-charts-autoeditor
+    gh attestation verify MidiChartsAutoEditor-1.20.3-win64.zip --repo Elthisboy/midi-charts-autoeditor
 
 También puedes comparar su SHA-256 (`Get-FileHash` en PowerShell) con el archivo `.sha256` de la misma versión.
 
@@ -34,11 +35,11 @@ Con Windows y el SDK de .NET 8:
     dotnet build MidiLyricEditor.sln
     powershell -ExecutionPolicy Bypass -File tools\build-public.ps1
 
-`MidiLyricEditor/` es el programa, `tools/vocalai/` la IA (Python) y `web/` la página. El código menciona funciones de la versión personal del autor (modelos propios, enlaces de YouTube). No están en esta edición.
+`MidiLyricEditor/` es el programa, `tools/vocalai/` la IA (Python), `tools/train/` el entrenamiento de los modelos y `web/` la página. El repositorio no incluye canciones, audio, letras ni charts. MuScriptor, que el código menciona, no está en esta edición.
 
 ## Licencia
 
-[AGPL-3.0](LICENSE), con las condiciones de [NOTICE](NOTICE): puedes usar, estudiar, modificar y compartir el programa. Si publicas una versión modificada, publica también su código con esta misma licencia, conserva la autoría y usa otro nombre e icono. Los componentes de terceros están en [AVISOS-TERCEROS.txt](tools/public/AVISOS-TERCEROS.txt).
+[AGPL-3.0](LICENSE), con las condiciones de [NOTICE](NOTICE): puedes usar, estudiar, modificar y compartir el programa. Si publicas una versión modificada, publica también su código con esta misma licencia, conserva la autoría y usa otro nombre e icono. Los modelos propios tienen otra licencia, [CC BY-NC 4.0](LICENSE-MODELS.md): no permite uso comercial. Los componentes de terceros están en [AVISOS-TERCEROS.txt](tools/public/AVISOS-TERCEROS.txt).
 
 Built with [Autochart](https://github.com/dvar0/autochart). Proyecto independiente, no afiliado a YARG, Clone Hero ni Autochart.
 
@@ -48,4 +49,4 @@ Built with [Autochart](https://github.com/dvar0/autochart). Proyecto independien
 
 A free Windows editor of lyrics, vocals and instruments for YARG and Clone Hero. The interface is in Spanish. [Download the latest version](../../releases/latest), unzip the whole folder and open `MidiChartsAutoEditor.exe`. [Documentation in English](https://elthisboy.github.io/midi-charts-autoeditor/en/docs/introduccion/).
 
-From 1.20.2 on, GitHub builds every release from this source, and you can check it with the `gh attestation verify` command above. Licensed under [AGPL-3.0](LICENSE) with the terms in [NOTICE](NOTICE): modified versions must publish their source, keep the authorship and use another name and icon.
+From 1.20.2 on, GitHub builds every release from this source, and you can check it with the `gh attestation verify` command above. Licensed under [AGPL-3.0](LICENSE) with the terms in [NOTICE](NOTICE): modified versions must publish their source, keep the authorship and use another name and icon. The included AI models are [CC BY-NC 4.0](LICENSE-MODELS.md), non-commercial. The repository holds no songs, audio, lyrics or charts.

@@ -1,0 +1,29 @@
+{
+ "arch": {
+  "d": 256,
+  "layers": 6,
+  "heads": 4
+ },
+ "thresholds": {
+  "voiced": 0.6,
+  "onset": 0.9
+ },
+ "frame_s": 0.02,
+ "test": {
+  "note_f1": 0.6004,
+  "note_p": 0.5723,
+  "note_r": 0.6315,
+  "pitch_acc": 0.6681,
+  "voicing_f1": 0.8334,
+  "rmvpe_pitch_acc": 0.5441
+ },
+ "ensemble": [
+  "vocal_charter_2"
+ ],
+ "test_ensemble": {
+  "note_f1_stem": 0.628,
+  "note_f1_demucs": 0.61,
+  "single_stem": 0.6,
+  "single_demucs": 0.573
+ }
+}

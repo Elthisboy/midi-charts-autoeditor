@@ -52,7 +52,7 @@ public sealed class VocalAiOptions
         catch (Exception ex) { AppLog.Write("vocalai options: " + ex.Message); }
     }
 
-    public static VocalArrangement ParseArrangement(string? flag) => Edition.IsPublic ? VocalArrangement.Solo : flag switch
+    public static VocalArrangement ParseArrangement(string? flag) => flag switch
     {
         "solo" => VocalArrangement.Solo, "coros" => VocalArrangement.Coros, "duet-alt" => VocalArrangement.DuetAlt,
         "duet-harm" => VocalArrangement.DuetHarm, "trio" => VocalArrangement.Trio, _ => VocalArrangement.Auto,

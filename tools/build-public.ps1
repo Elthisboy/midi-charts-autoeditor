@@ -34,6 +34,7 @@ $readme = [IO.File]::ReadAllText((Join-Path $public "LEEME.txt")).Replace("{0}",
 Copy-Item (Join-Path $public "AVISOS-TERCEROS.txt") $dest
 Copy-Item (Join-Path $public "LICENSE") (Join-Path $dest "LICENSE.txt")
 Copy-Item (Join-Path $public "NOTICE") (Join-Path $dest "NOTICE.txt")
+Copy-Item (Join-Path $public "LICENSE-MODELS.md") $dest
 $lic = Join-Path $dest "licencias"
 Copy-Item (Join-Path $public "licencias") $lic -Recurse
 Copy-Item (Join-Path $highway "LICENSE-YARG.txt") (Join-Path $lic "YARG-LGPL-3.0.txt")
@@ -43,8 +44,8 @@ Copy-Item (Join-Path $highway "*.png") (Join-Path $dest "texturas")
 
 # ── nothing private inside ──
 $files = Get-ChildItem $dest -Recurse -File
-$bad = $files | Where-Object { $_.Extension -in ".pt", ".onnx", ".npz", ".pdb", ".token" -or
-    $_.Name -in "fromurl.py", "lyrics_lookup.py", "msbass.py", "vocal_learn.py" -or $_.FullName -match "\\models\\|__pycache__|\\data\\" }
+$bad = $files | Where-Object { $_.Extension -in ".pdb", ".token", ".ogg", ".mp3", ".mid", ".chart" -or
+    $_.Name -in "msbass.py" -or $_.FullName -match "__pycache__|\\MidiChartsAutoEditor\\data\\" }
 if ($bad) { throw "No puede ir en la edición pública: $(($bad.Name) -join ', ')" }
 $words = @($PrivateWords -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_.Length -ge 4 })
 $dll = Join-Path $repo "MidiLyricEditor\obj\Release\net8.0-windows\win-x64\MidiLyricEditor.dll"   # compressed inside the exe

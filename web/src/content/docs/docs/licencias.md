@@ -11,6 +11,10 @@ La versión 1.20.1 salió antes de este cambio y conserva la licencia que lleva 
 
 Los charts que haces son tuyos en lo que nos toca. Eso no te da derechos sobre la canción, la letra ni las imágenes.
 
+## Los modelos propios
+
+Van incluidos y tienen otra licencia, [CC BY-NC 4.0](https://github.com/Elthisboy/midi-charts-autoeditor/blob/main/LICENSE-MODELS.md): puedes compartirlos citando al autor, sin uso comercial. No contienen canciones, letras ni charts.
+
 ## Built with Autochart
 
 Los modelos Fretformer 3 son del [proyecto Autochart](https://github.com/dvar0/autochart) y permiten solo [uso no comercial](https://github.com/dvar0/autochart/blob/main/LICENSE-MODELS.md). No van dentro del programa: se descargan de su origen cuando los eliges. Autochart no participa en este proyecto ni lo respalda.
@@ -25,6 +29,8 @@ Los modelos Fretformer 3 son del [proyecto Autochart](https://github.com/dvar0/a
 | [Beat This!](https://github.com/CPJKU/beat_this) | Detectar el pulso | MIT |
 | [Demucs](https://github.com/facebookresearch/demucs) | Separar pistas | MIT |
 | [yarg-lipsync](https://github.com/Pharylon/yarg-lipsync) | Movimiento de labios | MIT |
+| [MERT](https://huggingface.co/m-a-p/MERT-v1-95M) | Escuchar la canción para el modelo propio | CC BY-NC 4.0 |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Canciones desde un enlace | Unlicense |
 | CMUdict | Pronunciación inglesa | Licencia propia, incluida |
 
 Los nombres de YARG, Clone Hero y UltraStar pertenecen a sus dueños y se usan solo para indicar compatibilidad.

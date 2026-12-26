@@ -86,9 +86,6 @@ SOURCE_NAME = {"drums": "drums", "bass": "bass", "guitar": "guitar", "keys": "pi
 # guitar / keys / other: htdemucs_6s, or BS-RoFormer SW (jarredou, 6 stems) through audio-separator
 STEM6_ENGINE = os.environ.get("MLE_STEM6", "demucs")
 ROFORMER_6S = "BS-Roformer-SW.ckpt"
-# the edition that may be handed out has no own models (Services/Edition.cs): go straight to the next engine
-PUBLIC = os.environ.get("MLE_PUBLIC") == "1"
-FALLBACK = "STRUM" if PUBLIC else "el modelo propio"
 KIND_ES = {"drums": "batería", "bass": "bajo", "guitar": "guitarra", "keys": "teclado", "other": "otros instrumentos"}
 
 
@@ -1362,7 +1359,7 @@ LEARNED: dict = {}        # cmd_run: {"on", "sigs", "ms_of"}; "used" = parts red
 def learned_lower(inst: str, onsets: list[dict], beat_of, ms_of) -> dict | None:
     """Hard / Medium / Easy chords per Expert onset from the model learned on official charts
     (learned_reducer.py, the same one the editor uses), or None → the rules."""
-    if PUBLIC or not LEARNED.get("on") or ms_of is None:
+    if not LEARNED.get("on") or ms_of is None:
         return None
     import learned_reducer
     res = learned_reducer.decide(inst, onsets, beat_of, ms_of, LEARNED.get("sigs") or [(0.0, 4.0)])
@@ -1845,7 +1842,7 @@ def run_fretformer3(parts: list[str], mix: list[Path], given: dict, work: Path) 
     from vocalai import AI_ROOT
     src = list(mix) or [p for k in ("drums", "bass", "guitar", "keys", "vocals") for p in given.get(k, [])]
     if not src:
-        emit(stage="warn", pct=0, msg=f"Fretformer 3 necesita el audio de la canción; se usa {FALLBACK}")
+        emit(stage="warn", pct=0, msg=f"Fretformer 3 necesita el audio de la canción; se usa el modelo propio")
         return {}
     try:
         mix_wav = src[0] if len(src) == 1 and Path(src[0]).suffix.lower() == ".wav" else work / "strum_mix.wav"
@@ -1853,7 +1850,7 @@ def run_fretformer3(parts: list[str], mix: list[Path], given: dict, work: Path) 
             _mix_to_wav([Path(p) for p in src], mix_wav)
         res = fretformer.generate_parts(mix_wav, AI_ROOT, progress, parts)
     except Exception as e:  # noqa: BLE001
-        emit(stage="warn", pct=0, msg=f"Fretformer 3 no pudo arrancar ({e}); se usa {FALLBACK}")
+        emit(stage="warn", pct=0, msg=f"Fretformer 3 no pudo arrancar ({e}); se usa el modelo propio")
         return {}
     out = {}
     for part in parts:
@@ -1862,7 +1859,7 @@ def run_fretformer3(parts: list[str], mix: list[Path], given: dict, work: Path) 
             out[part] = rows
         else:
             why = res.get("errors", {}).get(part) or f"solo {len(rows)} notas"
-            emit(stage="warn", pct=0, msg=f"Fretformer 3 no pudo hacer {KIND_ES[part]} ({why}); se usa {FALLBACK}")
+            emit(stage="warn", pct=0, msg=f"Fretformer 3 no pudo hacer {KIND_ES[part]} ({why}); se usa el modelo propio")
     return out
 
 
@@ -1890,8 +1887,6 @@ def run_charter(parts: list[str], mix: list[Path], stems: dict, given: dict, wor
     """Expert rows of the given parts from the own charter model (charter_model.py), fed the mix and
     every stem there is (Demucs when the song has none). {} and a warning when it cannot run: the
     caller uses the previous engines."""
-    if PUBLIC:
-        return {}
     import charter_model as CM
     why = CM.available()
     if why:

@@ -14,5 +14,6 @@ Additional terms under section 7 of the AGPL:
     modified versions (7e).
 
 Third-party components keep their own licences: AVISOS-TERCEROS.txt and the «licencias» folder.
-AI models are not part of this program: they are downloaded from their own hosts under their own terms.
+The author's own AI models (tools/vocalai/models) are not under the AGPL but CC BY-NC 4.0: LICENSE-MODELS.md.
+Other AI models are not included: they are downloaded from their own hosts under their own terms.
 Fretformer 3 models allow non-commercial use only. Built with Autochart: https://github.com/dvar0/autochart

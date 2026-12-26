@@ -15,6 +15,8 @@ No pide una cuenta ni nos envía tus canciones, tus charts o datos de uso. Los a
 
 Si instalas la IA, se conecta a los servicios que alojan sus componentes: Astral, PyPI, PyTorch, GitHub, Hugging Face y npm. Cada uno recibe los datos normales de una descarga, como tu dirección IP.
 
+Si creas una canción desde un enlace, el programa consulta YouTube, Spotify, LRCLIB (letra) e iTunes (carátula). Reciben el enlace o el nombre de la canción y tu dirección IP.
+
 ## Donaciones
 
 Son opcionales y se hacen en una página externa, con sus propias condiciones.

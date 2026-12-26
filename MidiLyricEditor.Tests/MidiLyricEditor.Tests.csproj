@@ -15,8 +15,8 @@
     <ProjectReference Include="..\MidiLyricEditor\MidiLyricEditor.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- learned_reducer.json: an official chart's Expert + what the Python side of the learned
-         reducer computes from it (tools/train/reducer.py export), so the C# side is held to it -->
+    <!-- learned_reducer.json: an invented Expert + what the Python side of the learned
+         reducer computes from it (tools/train/reducer.py fixture), so the C# side is held to it -->
     <None Include="TestData\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

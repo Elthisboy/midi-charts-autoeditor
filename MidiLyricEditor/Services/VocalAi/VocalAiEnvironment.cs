@@ -54,7 +54,6 @@ public static class VocalAiEnvironment
         ["HF_HUB_DISABLE_TELEMETRY"] = "1",
         ["PYTHONIOENCODING"] = "utf-8",
         ["PYTHONUNBUFFERED"] = "1",
-        ["MLE_PUBLIC"] = Edition.IsPublic ? "1" : "",      // vocalai.py: lead only, no lead / backing separator
         ["UV_LINK_MODE"] = "copy",
         ["UV_NO_PROGRESS"] = "1",
         ["VIRTUAL_ENV"] = VenvDir,

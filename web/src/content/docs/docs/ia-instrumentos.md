@@ -14,7 +14,8 @@ Abre **IA → Generar batería, bajo, guitarra y teclado con IA…** (`Ctrl+Shif
 
 | Motor | Para qué | Necesita |
 |---|---|---|
-| Fretformer 3 | Guitarra, bajo y batería. Es el recomendado | Node.js y descarga por instrumento |
+| Fretformer 3 | Guitarra, bajo y batería. Recomendado en guitarra y batería | Node.js y descarga por instrumento |
+| Modelo propio | Guitarra, bajo y batería. Recomendado en bajo | Descarga de MERT (≈ 380 MB) |
 | STRUM y detector propio | Alternativa para guitarra, bajo y batería | Descarga de STRUM |
 | Basic Pitch | Teclado | Incluido en el motor de IA |
 

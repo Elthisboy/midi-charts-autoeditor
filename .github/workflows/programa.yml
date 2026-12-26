@@ -22,7 +22,7 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - name: Pruebas
-        run: dotnet test MidiLyricEditor.Tests -c Release --filter "FullyQualifiedName!~The_window_shows_each_word&FullyQualifiedName!~Marked_words_go_to&FullyQualifiedName!~Bass_engine_choices_normalize&FullyQualifiedName!~Engine_choices_become&FullyQualifiedName!~bass_engine_is_remembered&FullyQualifiedName!~Unchanged_save_preserves"
+        run: dotnet test MidiLyricEditor.Tests -c Release --filter "FullyQualifiedName!~Unchanged_save_preserves"
       - name: Zip
         shell: powershell
         run: ./tools/build-public.ps1 -OutRoot "$env:RUNNER_TEMP\zip"

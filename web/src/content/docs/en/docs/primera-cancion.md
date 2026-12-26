@@ -20,3 +20,9 @@ Exporting leaves the original folder alone. Saving updates the open song and kee
 3. Click **Crear proyecto** (Create project).
 
 **Estimar** (Estimate) suggests the tempo, but it needs the [AI engine](../ia-instalar/). Make sure the grid follows the song before you add notes.
+
+## From a link
+
+**Archivo → Nueva canción desde YouTube o Spotify…** (New song from YouTube or Spotify) downloads the audio from YouTube and looks for the lyrics and cover. Only the names are read from Spotify: the audio is searched on YouTube, so check that it's the right version. It needs the [AI engine](../ia-instalar/).
+
+Only download music you have the right to use, and follow the terms of each service.

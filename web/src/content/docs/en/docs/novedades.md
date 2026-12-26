@@ -3,6 +3,14 @@ title: "Changelog"
 description: "Changes in each published version."
 ---
 
+## 1.20.3
+
+- Our own AI models are included: instruments, vocals, harmonies and difficulties.
+- The AI also generates [harmonies and duets](../ia-voz/).
+- You can create [songs from a link](../primera-cancion/#from-a-link) on YouTube or Spotify.
+- The program can learn from your vocal corrections.
+- The training code is public.
+
 ## 1.20.2
 
 - The source is public, under the AGPL-3.0 licence.

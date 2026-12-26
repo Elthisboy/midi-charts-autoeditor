@@ -20,3 +20,9 @@ Al exportar, la carpeta original no se toca. Al guardar, se actualiza la canció
 3. Pulsa **Crear proyecto**.
 
 **Estimar** propone el tempo, pero necesita el [motor de IA](../ia-instalar/). Comprueba que la rejilla sigue la canción antes de añadir notas.
+
+## Desde un enlace
+
+**Archivo → Nueva canción desde YouTube o Spotify…** baja el audio de YouTube y busca la letra y la carátula. De Spotify solo se leen los nombres: el audio se busca en YouTube, así que comprueba que sea la versión correcta. Necesita el [motor de IA](../ia-instalar/).
+
+Descarga solo música que tengas derecho a usar, y respeta las condiciones de cada servicio.

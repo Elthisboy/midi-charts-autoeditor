@@ -613,7 +613,7 @@ public partial class MainWindow : Window
 
     // ── Help / misc menu handlers ─────────────────────────────────────
 
-    private const string ShortcutHelpText = """
+    internal const string ShortcutHelpText = """
         Atajos — ventana principal
         ──────────────────────────────────────
         Ctrl+O / Ctrl+Shift+O   Abrir carpeta / archivo MIDI
@@ -681,7 +681,7 @@ public partial class MainWindow : Window
         propio y se avisa en el registro.
 
         Modelo propio (motor recomendado de bajo): un modelo entrenado con unos
-        2.300 charts oficiales de tu biblioteca escucha la canción (MERT sobre la mezcla y las pistas
+        2.300 charts oficiales escucha la canción (MERT sobre la mezcla y las pistas
         separadas) y decide dónde va cada nota, como lo haría un charter. Medido en canciones que no
         vio, desde la mezcla: batería 95 % de los golpes (STRUM 69 %), bajo 87 % de los ataques (el
         detector anterior 77 %), guitarra 70 % (Fretformer solo 65 %). La primera vez descarga MERT
@@ -754,12 +754,12 @@ public partial class MainWindow : Window
         oficial hace —notas repetidas, sostenidos que pisan la nota siguiente, acordes o golpes de
         batería imposibles, dificultades vacías o que ya no siguen a Expert, Star Power sin notas—,
         con doble clic para ir a cada aviso y un botón para arreglar lo que se puede solo. Las
-        reglas se comprobaron sobre 150 charts oficiales de la biblioteca.
+        reglas se comprobaron sobre 150 charts oficiales.
 
         Si editas el Expert a mano, Hard, Medium y Easy se quedan atrás: el botón «⇣ H/M/E desde X»
         del editor de instrumentos las rehace a partir del Expert (de esta pista o de todas): menos
         notas, menos colores, acordes más pequeños. Qué notas quedan y qué acorde lleva cada una lo
-        decide un modelo aprendido de unos 2.400 charts oficiales de tu biblioteca (en canciones que
+        decide un modelo aprendido de unos 2.400 charts oficiales (en canciones que
         no vio acierta más que las reglas escritas a mano, sobre todo en batería); las colas, los
         HOPO y las formas que permite cada dificultad siguen las reglas. Con pistas muy cortas
         (menos de 16 notas) o si falta el modelo se usan solo las reglas.

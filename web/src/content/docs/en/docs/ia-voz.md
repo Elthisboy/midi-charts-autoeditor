@@ -25,4 +25,12 @@ Open **IA → Generar la voz con IA…** (Generate vocals with AI, `Ctrl+Shift+G
 - Notes with a red border: no clear voice was heard there.
 - Long syllables that change pitch.
 
-The public edition generates the lead vocals. Harmonies are made in the editor, as explained in [Harmonies](../armonias/).
+## Harmonies and duets
+
+Under **¿Qué voces hay en la canción?** (Which voices are in the song?) choose one singer, backing vocals or a duet. In the lyrics, put backing vocals in brackets; **Marcas ⓘ** (Marks) explains the other marks.
+
+Harmonies go wrong more often than the lead: compare them with the recording and fix them in [Harmonies](../armonias/).
+
+## Learning from your corrections
+
+If you correct and save the vocals of several songs, **IA → Aprender de tus correcciones…** (Learn from your corrections) tunes a copy of the model on your computer. Your corrections aren't sent anywhere.

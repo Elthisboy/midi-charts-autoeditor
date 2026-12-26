@@ -37,8 +37,8 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     private readonly StringBuilder _log = new();
     private ChartFile? _chart;
     private bool _useChartTiming;
-    private int _voices = Edition.IsPublic ? 1 : 2;
-    private VocalArrangement _arrangement = VocalAiOptions.ParseArrangement(null);   // public edition: the lead only
+    private int _voices = 2;
+    private VocalArrangement _arrangement = VocalArrangement.Auto;
     private int _parenVoice;   // 0 = automatic (V2, or V3 when two voices are already taken), 2 = V2, 3 = V3
     private bool _copyLeadToV1 = true;
     private bool _splitSingers = true;
@@ -594,7 +594,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
         get => _voices;
         set
         {
-            _voices = Math.Clamp(value, 1, Edition.IsPublic ? 1 : 3);
+            _voices = Math.Clamp(value, 1, 3);
             OnPropertyChanged(); OnPropertyChanged(nameof(IsVoices1)); OnPropertyChanged(nameof(IsVoices2)); OnPropertyChanged(nameof(IsVoices3));
             OnPropertyChanged(nameof(HarmonyHint)); OnPropertyChanged(nameof(HasHarmony)); OnPropertyChanged(nameof(ReplaceHarmonyLabel));
             OnPropertyChanged(nameof(ParenHint)); OnPropertyChanged(nameof(ImportPlan)); OnPropertyChanged(nameof(ReplaceInfo)); OnPropertyChanged(nameof(HasExistingNotes));
@@ -608,7 +608,6 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
         get => _arrangement;
         set
         {
-            if (Edition.IsPublic) value = VocalArrangement.Solo;
             _arrangement = value;
             _voices = value.Voices();
             _splitSingers = value is VocalArrangement.Auto or VocalArrangement.DuetAlt;
@@ -659,7 +658,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     /// <summary>The lyrics (or the chart's lyrics, or the last result) have words between parentheses.</summary>
     public bool HasParenLyrics => _lyricsText.Contains('(') || _result?.ParenCount > 0;
     /// <summary>The parentheses choice only matters outside a duet: there ( ) simply means singer B.</summary>
-    public bool ShowParenChoice => !Edition.IsPublic && HasParenLyrics && _arrangement != VocalArrangement.DuetAlt;
+    public bool ShowParenChoice => HasParenLyrics && _arrangement != VocalArrangement.DuetAlt;
     public string ParenHint => $"Ahora irían a {VoiceConfig.GetShortLabel(ParenTarget)}" + (_parenVoice == 0
         ? IsDuetImport ? " (dueto: V1 y V2 son los dos cantantes)."
           : ParenTarget == VoiceId.Harmony3 ? " (V2 ya tiene notas y se conservan)." : "."

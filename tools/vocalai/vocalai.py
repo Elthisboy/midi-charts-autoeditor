@@ -54,7 +54,6 @@ os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 os.environ.setdefault("PYTEST_CURRENT_TEST", "vocalai")   # audio-separator: skip the ffmpeg check (we write wav with soundfile)
-PUBLIC = os.environ.get("MLE_PUBLIC") == "1"      # the edition that may be handed out (Services/Edition.cs)
 KARAOKE_MODEL = "mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt"
 
 try:
@@ -968,8 +967,6 @@ def karaoke(src: Path, lead: Path, backing: Path, model: str, device: str):
 
 
 def cmd_karaoke(args):
-    if PUBLIC:
-        fail("Esta edición no separa la voz principal de los coros")
     src, lead, backing = Path(args.inp), Path(args.lead), Path(args.backing)
     manifest = lead.with_suffix(".json")
     sig = f"{file_sig(src)}|{args.model}"
@@ -1119,12 +1116,6 @@ def parse_lyrics(text: str):
             lines.append({"text": raw.strip(), "words": words, "part": parts,
                           "paren": [pt == "backing" for pt in parts], "singer": singer})
     return lines
-
-
-def plain_lyrics(text: str) -> str:
-    """The lyrics without who-sings-what marks, one parsed line per line: the public edition only writes
-    the lead, so every word goes to it (a mark would ask for the lead / backing separator)."""
-    return "\n".join(" ".join(line["words"]) for line in parse_lyrics(text)) + "\n"
 
 
 def has_backing_words(text: str) -> bool:
@@ -2575,13 +2566,6 @@ def cmd_run(args):
         voices = 3
     lyrics_text = lyrics_path.read_text(encoding="utf-8-sig") if lyrics_path.exists() else ""
     marks = lyric_parts(lyrics_text) - {"lead"} if lyrics_text else set()
-    if PUBLIC:
-        voices, arrangement = 1, "solo"
-        if marks:
-            lyrics_path = work / "letra_sin_marcas.txt"
-            lyrics_path.write_text(plain_lyrics(lyrics_text), encoding="utf-8")
-            marks = set()
-            emit(stage="warn", pct=0, msg="Las marcas de coros no se usan en esta edición: toda la letra va a la voz principal")
     import hints as hn
     hints_text = ""
     if getattr(args, "hints", None) and Path(args.hints).exists():

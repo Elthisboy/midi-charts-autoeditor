@@ -15,6 +15,8 @@ It doesn't ask for an account or send us your songs, charts or usage data. Setti
 
 If you install the AI, it connects to the services that host its components: Astral, PyPI, PyTorch, GitHub, Hugging Face and npm. Each one receives the normal data of a download, such as your IP address.
 
+If you create a song from a link, the program queries YouTube, Spotify, LRCLIB (lyrics) and iTunes (cover). They receive the link or the name of the song and your IP address.
+
 ## Donations
 
 They are optional and take place on an external page with its own terms.

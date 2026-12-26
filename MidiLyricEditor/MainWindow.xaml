@@ -1,7 +1,6 @@
 <Window x:Class="MidiLyricEditor.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:sv="clr-namespace:MidiLyricEditor.Services"
         xmlns:vm="clr-namespace:MidiLyricEditor.ViewModels"
         xmlns:ctrl="clr-namespace:MidiLyricEditor.Controls"
         xmlns:conv="clr-namespace:MidiLyricEditor.Converters"
@@ -98,7 +97,7 @@
             <MenuItem Header="_Archivo">
                 <MenuItem Header="_Nuevo proyecto desde un audio…" Command="{Binding NewProjectCommand}" InputGestureText="Ctrl+N"
                           ToolTip="Empieza una canción desde cero con un audio (.ogg, .mp3, .opus, .wav), aunque haya otra abierta: crea notes.mid y song.ini, con el pulso del audio" />
-                <MenuItem Visibility="{x:Static sv:Edition.PersonalOnly}" Header="Nueva canción desde _YouTube o Spotify…" Command="{Binding FromUrlCommand}"
+                <MenuItem Header="Nueva canción desde _YouTube o Spotify…" Command="{Binding FromUrlCommand}"
                           ToolTip="Pega enlaces de YouTube, YouTube Music o Spotify: descarga el audio, la letra y la carátula y crea la canción con voces e instrumentos" />
                 <Separator />
                 <MenuItem Header="Abrir _carpeta de canción…" Command="{Binding OpenFolderCommand}" InputGestureText="Ctrl+O" />
@@ -246,12 +245,12 @@
                     <MenuItem Header="_Inglés" Command="{Binding GenerateLipsyncEnCommand}" />
                 </MenuItem>
                 <Separator />
-                <MenuItem Visibility="{x:Static sv:Edition.PersonalOnly}" Header="Crear canciones desde _YouTube o Spotify…" Command="{Binding FromUrlCommand}"
+                <MenuItem Header="Crear canciones desde _YouTube o Spotify…" Command="{Binding FromUrlCommand}"
                           ToolTip="Pega enlaces de YouTube, YouTube Music o Spotify (canciones o listas): descarga el audio, la carátula y la letra (LRCLIB) y crea la canción con voces e instrumentos" />
                 <MenuItem Header="Convertir karaokes de _UltraStar en lote…" Command="{Binding BatchUltraStarCommand}"
                           ToolTip="Elige una carpeta con muchas canciones de UltraStar: de cada una hace la voz, genera los instrumentos con IA y la exporta lista para YARG" />
-                <Separator Visibility="{x:Static sv:Edition.PersonalOnly}" />
-                <MenuItem Visibility="{x:Static sv:Edition.PersonalOnly}" Header="_Aprender de tus correcciones…" Command="{Binding AppSettingsCommand}"
+                <Separator />
+                <MenuItem Header="_Aprender de tus correcciones…" Command="{Binding AppSettingsCommand}"
                           ToolTip="En Ajustes generales: el modelo de voz aprende de las voces generadas que corriges y guardas" />
             </MenuItem>
             <MenuItem Header="_Vista">
@@ -456,7 +455,7 @@
                                         </StackPanel>
                                     </DockPanel>
                                 </Button>
-                                <Button Visibility="{x:Static sv:Edition.PersonalOnly}" Command="{Binding FromUrlCommand}" Style="{StaticResource RowBtn}" AutomationProperties.Name="InicioDesdeUrl">
+                                <Button Command="{Binding FromUrlCommand}" Style="{StaticResource RowBtn}" AutomationProperties.Name="InicioDesdeUrl">
                                     <DockPanel>
                                         <TextBlock Text="&#xE774;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="#9DB7F5" Margin="0,2,12,0" VerticalAlignment="Top" />
                                         <StackPanel>

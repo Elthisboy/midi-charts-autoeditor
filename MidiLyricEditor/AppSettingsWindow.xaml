@@ -1,7 +1,6 @@
 <Window x:Class="MidiLyricEditor.AppSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:sv="clr-namespace:MidiLyricEditor.Services"
         Title="Ajustes generales"
         Width="640" SizeToContent="Height"
         MinWidth="520"
@@ -70,7 +69,7 @@
                            Text="Tu nombre: se rellena solo al crear una canción desde cero y al exportar si la canción no tiene charter." />
             </StackPanel>
         </Border>
-        <Border Visibility="{x:Static sv:Edition.PersonalOnly}" Style="{StaticResource Section}">
+        <Border Style="{StaticResource Section}">
             <StackPanel>
                 <TextBlock Text="IA: APRENDER DE TUS CORRECCIONES" Style="{StaticResource SectionTitle}" />
                 <TextBlock Style="{StaticResource Hint}"

@@ -123,6 +123,7 @@ public class ChartAiTests
     [Fact]
     public void Bass_engine_choices_normalize_and_map_to_muscriptor_sizes()
     {
+        if (Edition.IsPublic) return;       // MuScriptor
         Assert.Equal(BassEngines.Charter, BassEngines.Normalize(null));
         Assert.Equal(BassEngines.Charter, BassEngines.Normalize("algo raro"));
         Assert.Equal(BassEngines.CharterMsLarge, BassEngines.Normalize(BassEngines.CharterMsLarge));
@@ -147,6 +148,7 @@ public class ChartAiTests
     [Fact]
     public void Engine_choices_become_chartai_arguments_for_the_parts_generated()
     {
+        if (Edition.IsPublic) return;       // MuScriptor
         string A(ChartAiRequest r) => ChartAiRunner.EngineArgs(r);
         var all = new ChartAiRequest { WorkDir = "x", Drums = true, Bass = true, Guitar = true };
         Assert.Equal(" --drums-engine fretformer3 --guitar-engine fretformer3 --bass-engine charter", A(all));
@@ -164,6 +166,7 @@ public class ChartAiTests
     [Fact]
     public void The_bass_engine_is_remembered_between_sessions()
     {
+        if (Edition.IsPublic) return;       // MuScriptor
         var file = Path.Combine(Path.GetTempPath(), "mle_settings_" + Guid.NewGuid().ToString("N") + ".json");
         try
         {

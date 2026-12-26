@@ -25,4 +25,12 @@ Abre **IA → Generar la voz con IA…** (`Ctrl+Shift+G`).
 - Las notas con borde rojo: ahí no se oyó una voz clara.
 - Las sílabas largas que cambian de tono.
 
-La edición pública genera la voz principal. Las armonías se hacen en el editor, como explica [Armonías](../armonias/).
+## Armonías y duetos
+
+En **¿Qué voces hay en la canción?** elige si canta una persona, si hay coros o si es un dueto. En la letra, pon los coros entre paréntesis; **Marcas ⓘ** explica las demás marcas.
+
+Las armonías fallan más que la voz principal: compáralas con la grabación y corrígelas en [Armonías](../armonias/).
+
+## Aprender de tus correcciones
+
+Si corriges y guardas la voz de varias canciones, **IA → Aprender de tus correcciones…** ajusta una copia del modelo en tu equipo. Tus correcciones no se envían.
