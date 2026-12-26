@@ -1,9 +1,9 @@
 {
   "release": {
-    "version": "1.20.2",
-    "url": "https://github.com/Elthisboy/midi-charts-autoeditor/releases/download/v1.20.2/MidiChartsAutoEditor-1.20.2-win64.zip",
-    "size": "87,6 MB",
-    "sha256": "8127b3f1f2d40ca4e2aa2b3c9f5c50c007226aa28f4314f761775ec5926aff74"
+    "version": "1.20.3",
+    "url": "https://github.com/Elthisboy/midi-charts-autoeditor/releases/download/v1.20.3/MidiChartsAutoEditor-1.20.3-win64.zip",
+    "size": "137,6 MB",
+    "sha256": "b278775bbc59eea653690cb6c1d6802eee2f00b4c920733576925905170e2961"
   },
   "donate": "https://ko-fi.com/elthisboy",
   "repo": "https://github.com/Elthisboy/midi-charts-autoeditor"
