@@ -42,7 +42,7 @@
   <ItemGroup>
     <PackageReference Include="Melanchall.DryWetMidi" Version="8.0.3" />
     <!-- runs the learned Hard / Medium / Easy model (tools\vocalai\models\reducer.onnx) on the CPU -->
-    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.22.0" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
     <PackageReference Include="NAudio" Version="2.3.0" />
     <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />
     <!-- managed Ogg Vorbis encoder: writing the audio back after cutting or replacing it -->
