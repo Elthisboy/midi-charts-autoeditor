@@ -1,0 +1,13 @@
+:root {
+  --sl-font: 'Rubik Variable', system-ui, sans-serif;
+  --sl-color-accent-low: #2f2866;
+  --sl-color-accent: #6c61c9;
+  --sl-color-accent-high: #cfc9f7;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #e4e0fa;
+  --sl-color-accent: #5148a3;
+  --sl-color-accent-high: #2a2363;
+}
+.sl-markdown-content table { display: table; width: 100%; }
+@media (max-width: 40rem) { .sl-markdown-content table { display: block; overflow-x: auto; } }

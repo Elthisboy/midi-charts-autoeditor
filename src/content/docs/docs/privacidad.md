@@ -1,0 +1,20 @@
+---
+title: "Privacidad"
+description: "Qué datos tratan la web y el programa."
+---
+
+## La web
+
+No usa cookies de seguimiento, analítica ni publicidad. El navegador guarda tu preferencia de tema claro u oscuro en tu equipo.
+
+La web se aloja en GitHub Pages. GitHub puede registrar datos técnicos de la visita, como la dirección IP, según su [declaración de privacidad](https://docs.github.com/es/site-policy/privacy-policies/github-general-privacy-statement).
+
+## El programa
+
+No pide una cuenta ni nos envía tus canciones, tus charts o datos de uso. Los ajustes y registros quedan en tu equipo.
+
+Si instalas la IA, se conecta a los servicios que alojan sus componentes: Astral, PyPI, PyTorch, GitHub, Hugging Face y npm. Cada uno recibe los datos normales de una descarga, como tu dirección IP.
+
+## Donaciones
+
+Son opcionales y se hacen en una página externa, con sus propias condiciones.
