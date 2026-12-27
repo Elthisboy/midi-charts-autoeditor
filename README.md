@@ -41,7 +41,9 @@ Con Windows y el SDK de .NET 8:
 
 [AGPL-3.0](LICENSE), con las condiciones de [NOTICE](NOTICE): puedes usar, estudiar, modificar y compartir el programa. Si publicas una versión modificada, publica también su código con esta misma licencia, conserva la autoría y usa otro nombre e icono. Los modelos propios tienen otra licencia, [CC BY-NC 4.0](LICENSE-MODELS.md): no permite uso comercial. Los componentes de terceros están en [AVISOS-TERCEROS.txt](tools/public/AVISOS-TERCEROS.txt).
 
-Built with [Autochart](https://github.com/dvar0/autochart). Proyecto independiente, no afiliado a YARG, Clone Hero ni Autochart.
+Fretformer 3, un motor opcional de guitarra, bajo y batería: Built with [Autochart](https://github.com/dvar0/autochart).
+
+Proyecto independiente, no afiliado a YARG, Clone Hero ni Autochart.
 
 [Invítame un café](https://ko-fi.com/elthisboy), si te sirve. Es opcional.
 
