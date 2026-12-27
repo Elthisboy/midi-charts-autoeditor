@@ -9,6 +9,16 @@ namespace MidiLyricEditor.Tests;
 
 public class VocalAiTests
 {
+    [Theory]
+    [InlineData("8.6", "requirements-torch.txt")]          // RTX 30
+    [InlineData("12.0", "requirements-torch.txt")]         // RTX 50
+    [InlineData("7.5", "requirements-torch.txt")]          // GTX 16 / RTX 20
+    [InlineData("6.1", "requirements-torch-cu126.txt")]    // GTX 10
+    [InlineData("7.0", "requirements-torch-cu126.txt")]    // Titan V
+    [InlineData("No devices were found", "requirements-torch.txt")]
+    public void The_torch_build_follows_the_graphics_card(string computeCap, string file) =>
+        Assert.Equal(file, VocalAiEnvironment.TorchRequirements([computeCap]));
+
     private const string SampleJson = """
     {
       "version": 1, "lang": "en", "source": "vocals",
@@ -114,6 +124,51 @@ public class VocalAiTests
             Assert.Equal(4, r.SingerNotes(1, VoiceId.Harmony1).Count);
         }
         finally { File.Delete(path); }
+    }
+
+    /// <summary>A man + woman duet: each voice has its own notes; the user's changes and A ↔ B work on them.</summary>
+    [Fact]
+    public void A_man_and_a_woman_have_their_own_notes_where_both_sing()
+    {
+        static VocalAiNote N(double s, int midi, string text, int line, int word, int singer = 0) =>
+            new() { Start = s, End = s + 0.4, Midi = midi, Text = text, Line = line, Word = word, Singer = singer };
+        static VocalAiPhrase P(double a, double b, int line) => new() { Start = a, End = b, Line = line };
+        VocalAiResult Make() => new()
+        {
+            Notes = [N(1, 55, "he", 0, 0, 1), N(3, 67, "she", 1, 0, 2), N(5, 60, "both", 2, 0)],
+            Phrases = [P(0.9, 1.5, 0), P(2.9, 3.5, 1), P(4.9, 5.5, 2)],
+            Singers = new() { TwoSingers = true, Lines = new() { ["0"] = 1, ["1"] = 2, ["2"] = 3 }, Counts = [1, 1] },
+            Duet = [new() { Singer = 1, Who = "man", Notes = [N(1, 55, "he", 0, 0, 1), N(5, 57, "both", 2, 0, 1)] },
+                    new() { Singer = 2, Who = "woman", Notes = [N(3, 67, "she", 1, 0, 2), N(5.02, 69, "both", 2, 0, 2)] }],
+        };
+        static string Text(IEnumerable<VocalNote> v) => string.Join(" ", v.Select(n => n.Text + n.MidiPitch));
+
+        var r = Make();
+        Assert.Equal("he55 both57", Text(r.SingerNotes(1, VoiceId.Harmony1)));
+        Assert.Equal("she67 both69", Text(r.SingerNotes(2, VoiceId.Harmony2)));
+        Assert.Equal(2, r.SingerPhrases(2, VoiceId.Harmony2).Count);
+
+        r.SwapSingers();
+        Assert.Equal("she67 both69", Text(r.SingerNotes(1, VoiceId.Harmony1)));
+        Assert.Equal(3, r.LineSinger(2));
+
+        // the user: both sing line 0 (she was not heard there: the main voice's notes), only he sings line 2
+        r = Make();
+        r.Singers!.SetSinger(0, 3);
+        r.Singers.SetSinger(2, 1);
+        Assert.Equal("he55 both57", Text(r.SingerNotes(1, VoiceId.Harmony1)));
+        Assert.Equal("he55 she67", Text(r.SingerNotes(2, VoiceId.Harmony2)));
+
+        // the same after closing and opening the window, swapped or not
+        var again = Make();
+        again.RestoreSingers(r.Singers.Lines);
+        Assert.Equal("he55 she67", Text(again.SingerNotes(2, VoiceId.Harmony2)));
+        var swapped = Make();
+        swapped.SwapSingers();
+        again = Make();
+        again.RestoreSingers(swapped.Singers!.Lines);
+        Assert.Equal("she67 both69", Text(again.SingerNotes(1, VoiceId.Harmony1)));
+        Assert.Empty(again.Singers!.Edited);
     }
 
     [Fact]
@@ -280,6 +335,65 @@ public class VocalAiTests
             File.Delete(work); File.Delete(json);
             if (File.Exists(work + ".bak")) File.Delete(work + ".bak");
         }
+    }
+
+    /// <summary>Songs from links without «Armonías (experimental)»: a duet with coros ends as one lead voice and nothing else.</summary>
+    [Fact]
+    public void Lead_only_writes_no_harmonies_whatever_the_lyrics_and_the_result_have()
+    {
+        Assert.False(new BatchOptions { Destination = "" }.Harmonies);
+        var dir = Path.Combine(Path.GetTempPath(), "mle_lead_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var mid = Path.Combine(dir, "notes.mid");
+        var json = Path.Combine(dir, "r.json");
+        File.WriteAllText(json, ParenJson);
+        SongProject.BuildEmptyMidi(120, 480, 60_000, "test").Write(mid);
+        try
+        {
+            ImportIntoSongTests.Sta(() =>
+            {
+                var vm = new MainViewModel();
+                Assert.True(vm.LoadMidiFile(mid, remember: false));
+                var ai = new VocalAiViewModel(vm, VoiceId.Main, checkEnvironment: false) { LyricsText = "V1: voy (oh oh)\nV2: ya\nV1+V2: fin" };
+                ai.SetSongVoices(duet: false, harmonies: false);
+                Assert.Equal("voy (oh oh)\nya\nfin", ai.LyricsText);
+                Assert.True(ai.IsArrSolo);
+                var r = VocalAiResult.Load(json);
+                ai.UseResult(r);
+                ai.ImportResult();
+                Assert.Equal(r.Notes.Count, vm.NotesOf(VoiceId.Main).Count);
+                Assert.All(new[] { VoiceId.Harmony1, VoiceId.Harmony2, VoiceId.Harmony3 }, v => Assert.Empty(vm.NotesOf(v)));
+                vm.ExportMidiTo(mid);
+
+                // marked as a duet: the lead keeps every line and each singer has theirs; no coros, nothing without words
+                vm = new MainViewModel();
+                Assert.True(vm.LoadMidiFile(mid, remember: false));
+                ai = new VocalAiViewModel(vm, VoiceId.Main, checkEnvironment: false) { LyricsText = "V1: voy (oh oh)\nV2: ya" };
+                ai.SetSongVoices(duet: true, harmonies: false);
+                Assert.Equal("V1: voy (oh oh)\nV2: ya", ai.LyricsText);
+                Assert.True(ai.IsArrDuetAlt);
+                r = VocalAiResult.Load(json);
+                ai.UseResult(r);
+                ai.ImportResult();
+                Assert.Equal(r.Notes.Count, vm.NotesOf(VoiceId.Main).Count);
+                Assert.Equal(r.Notes.Count, vm.NotesOf(VoiceId.Harmony1).Count + vm.NotesOf(VoiceId.Harmony2).Count);
+                Assert.NotEmpty(vm.NotesOf(VoiceId.Harmony2));
+                Assert.All(vm.NotesOf(VoiceId.Harmony2), n => Assert.NotEqual("", n.Text));
+                Assert.Empty(vm.NotesOf(VoiceId.Harmony3));
+
+                // the box starts as detected and the user has the last word
+                var song = new UrlSong { Info = new UrlSongInfo { Duet = true } };
+                Assert.True(song.Duet);
+                song.Duet = false;
+                Assert.False(song.Duet);
+                return 0;
+            });
+            var back = new MidiLyricService();
+            back.Load(mid);
+            Assert.All(back.GetAllVoiceVocalNotes(), n => Assert.Equal(VoiceId.Main, n.Voice));
+            Assert.All(back.GetPhrases(), p => Assert.Equal(VoiceId.Main, p.Voice));
+        }
+        finally { Directory.Delete(dir, true); }
     }
 
     [Fact]

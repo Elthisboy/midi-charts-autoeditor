@@ -13,6 +13,8 @@ The website is hosted on GitHub Pages. GitHub may log technical data about your 
 
 It doesn't ask for an account or send us your songs, charts or usage data. Settings and logs stay on your computer.
 
+Since 1.21.0, on startup it asks GitHub whether there is a new version and, if so, downloads it. GitHub receives your IP address and the program's name, nothing else. Turn it off in **Ayuda → Buscar actualizaciones al iniciar** (Check for updates on startup).
+
 If you install the AI, it connects to the services that host its components: Astral, PyPI, PyTorch, GitHub, Hugging Face and npm. Each one receives the normal data of a download, such as your IP address.
 
 If you create a song from a link, the program queries YouTube, Spotify, LRCLIB (lyrics) and iTunes (cover). They receive the link or the name of the song and your IP address.

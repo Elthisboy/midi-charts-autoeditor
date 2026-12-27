@@ -24,6 +24,7 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
     private string _links = "";
     private string _destination, _charter;
     private bool _drums = true, _bass = true, _guitar = true, _keys = true;
+    private bool _harmonies;           // experimental: always starts off
     private bool _starPower = true, _skipExisting = true, _keepWorkFiles;
     private bool _isBusy, _isResolving, _toolsReady, _engineReady, _installing;
     private string _stage = "", _currentSong = "", _summary = "", _envStatus = "", _eta = "";
@@ -37,16 +38,19 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
         ResolveCommand = new RelayCommand(() => _ = ResolveAsync(), () => !IsBusy && !_isResolving && _links.Trim().Length > 0 && _toolsReady);
         InstallCommand = new RelayCommand(() => _ = InstallAsync(), () => !IsBusy && !_installing && !_toolsReady && VocalAiEnvironment.IsInstalled);
         BrowseDestCommand = new RelayCommand(() => DestinationRequested?.Invoke(), () => !IsBusy);
-        ClearCommand = new RelayCommand(() => { Songs.Clear(); RaiseCounts(); }, () => Songs.Count > 0 && !IsBusy);
+        ClearCommand = new RelayCommand(() => { Current = null; Songs.Clear(); RaiseCounts(); }, () => Songs.Count > 0 && !IsBusy);
         SelectAllCommand = new RelayCommand(() => SetAll(true), () => Songs.Count > 0 && !IsBusy);
         SelectNoneCommand = new RelayCommand(() => SetAll(false), () => Songs.Count > 0 && !IsBusy);
         StartCommand = new RelayCommand(() => _ = RunAsync(), () => CanStart);
         CancelCommand = new RelayCommand(() => _cts?.Cancel(), () => IsBusy || _isResolving);
         OpenDestCommand = new RelayCommand(OpenDestination, () => Directory.Exists(_destination));
+        FindLyricsCommand = new RelayCommand(() => _ = FindLyricsAsync(), () => CanEditSong && _toolsReady && _current!.Title.Length > 0);
         _ = CheckAsync();
     }
 
     public event Action? DestinationRequested;
+    /// <summary>The run ended with songs whose lyrics were not found.</summary>
+    public event Action? LyricsNeeded;
 
     public ObservableCollection<UrlSong> Songs { get; } = [];
     public ICommand ResolveCommand { get; }
@@ -58,6 +62,7 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
     public ICommand StartCommand { get; }
     public ICommand CancelCommand { get; }
     public ICommand OpenDestCommand { get; }
+    public ICommand FindLyricsCommand { get; }
 
     /// <summary>One link per line: YouTube / YouTube Music videos or playlists, Spotify tracks, albums or playlists.</summary>
     public string Links { get => _links; set { _links = value; OnPropertyChanged(); Raise(); } }
@@ -70,6 +75,8 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
     public bool Bass { get => _bass; set { _bass = value; OnPropertyChanged(); } }
     public bool Guitar { get => _guitar; set { _guitar = value; OnPropertyChanged(); } }
     public bool Keys { get => _keys; set { _keys = value; OnPropertyChanged(); } }
+    /// <summary>Also the backing vocals as harmonies. Off unless asked: experimental.</summary>
+    public bool Harmonies { get => _harmonies; set { _harmonies = value; OnPropertyChanged(); } }
     public bool StarPower { get => _starPower; set { _starPower = value; OnPropertyChanged(); } }
     public bool SkipExisting { get => _skipExisting; set { _skipExisting = value; OnPropertyChanged(); } }
     public bool KeepWorkFiles { get => _keepWorkFiles; set { _keepWorkFiles = value; OnPropertyChanged(); } }
@@ -144,6 +151,7 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
             }
             Stage = added == 0 ? "No se encontraron canciones nuevas en esos enlaces." : $"{added} canciones añadidas a la lista.";
             Links = "";
+            Current ??= Songs.FirstOrDefault();
         }
         catch (OperationCanceledException) { Stage = "Cancelado."; }
         catch (Exception ex)
@@ -162,6 +170,55 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
     {
         foreach (var s in Songs) s.Selected = on;
         RaiseCounts();
+    }
+
+    // ── the names and the lyrics of the chosen song ───────────────────
+
+    private UrlSong? _current;
+    private bool _findingLyrics;
+
+    /// <summary>The song of the list whose names and lyrics are shown below it.</summary>
+    public UrlSong? Current
+    {
+        get => _current;
+        set
+        {
+            _current = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasCurrent));
+            Raise();
+        }
+    }
+    public bool HasCurrent => _current is not null;
+    public bool CanEditSong => _current is not null && !IsBusy && !_findingLyrics;
+
+    private async Task FindLyricsAsync()
+    {
+        if (_current is not { } song) return;
+        _findingLyrics = true;
+        Raise();
+        song.LyricsNote = "Buscando la letra en LRCLIB…";
+        try
+        {
+            var options = new BatchOptions { Destination = _destination };
+            var found = await VocalAiRunner.FindUrlLyricsAsync(song.Info, UrlSongRunner.DownloadDir(options, song), CancellationToken.None);
+            if (found.Plain.Trim().Length > 0)
+            {
+                song.Lyrics = found.Plain;
+                song.LyricsNote = found.Note.Length > 0 ? "Revisa la letra: " + found.Note + "." : "Letra encontrada en LRCLIB.";
+            }
+            else song.LyricsNote = (found.Note.Length > 0 ? found.Note : "LRCLIB no la tiene con ese artista y título") + ". Pega la letra abajo o marca «Solo instrumentos».";
+        }
+        catch (Exception ex)
+        {
+            song.LyricsNote = "No se pudo buscar: " + ex.Message;
+            AppLog.Error("url lyrics", ex);
+        }
+        finally
+        {
+            _findingLyrics = false;
+            Raise();
+        }
     }
 
     // ── running ───────────────────────────────────────────────────────
@@ -195,7 +252,7 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
             GenerateInstruments = _drums || _bass || _guitar || _keys,
             Drums = _drums, Bass = _bass, Guitar = _guitar, Keys = _keys,
             GuitarEngine = AppSettings.GuitarEngine, DrumEngine = AppSettings.DrumEngine, BassEngine = AppSettings.BassEngine,
-            StarPower = _starPower, SkipExisting = _skipExisting, KeepWorkFiles = _keepWorkFiles,
+            Harmonies = _harmonies, StarPower = _starPower, SkipExisting = _skipExisting, KeepWorkFiles = _keepWorkFiles,
             Charter = _charter,
         };
         var started = DateTime.Now;
@@ -235,9 +292,14 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
             Eta = "";
             _editor.LoadRecentSongs();
         }
-        int ok = reports.Count(r => r.Ok), skipped = reports.Count(r => r.Skipped), failed = reports.Count(r => !r.Ok && !r.Skipped);
+        var waiting = queue.Where(s => s.NeedsLyrics).ToList();
+        int ok = reports.Count(r => r.Ok), skipped = reports.Count(r => r.Skipped), failed = reports.Count(r => !r.Ok && !r.Skipped) - waiting.Count;
+        if (waiting.Count > 0) Current = waiting[0];
         Summary = (cancelled ? "Cancelado. " : "Terminado. ") + (ok == 1 ? "1 canción lista" : $"{ok} canciones listas") +
-                  (skipped > 0 ? $" · {skipped} ya estaban" : "") + (failed > 0 ? $" · {failed} con error" : "") + ".";
+                  (skipped > 0 ? $" · {skipped} ya estaban" : "") + (failed > 0 ? $" · {failed} con error" : "") + "." +
+                  (waiting.Count == 0 ? "" : waiting.Count == 1 ? $" ⚠ Falta la letra de «{waiting[0].Title}»: mira debajo de la lista."
+                                                                : $" ⚠ {waiting.Count} canciones esperan su letra: elígelas en la lista.");
+        if (waiting.Count > 0) LyricsNeeded?.Invoke();
         Stage = Summary;
         if (!cancelled) TotalProgress = 100;
     }
@@ -275,7 +337,8 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
     private void Raise()
     {
         OnPropertyChanged(nameof(CanStart));
-        foreach (var c in new[] { ResolveCommand, InstallCommand, BrowseDestCommand, ClearCommand, SelectAllCommand, SelectNoneCommand, StartCommand, CancelCommand, OpenDestCommand })
+        OnPropertyChanged(nameof(CanEditSong));
+        foreach (var c in new[] { ResolveCommand, InstallCommand, BrowseDestCommand, ClearCommand, SelectAllCommand, SelectNoneCommand, StartCommand, CancelCommand, OpenDestCommand, FindLyricsCommand })
             (c as RelayCommand)?.RaiseCanExecuteChanged();
     }
 

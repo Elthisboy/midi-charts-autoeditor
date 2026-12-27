@@ -38,6 +38,9 @@ SE DESCARGAN APARTE SI INSTALAS LA IA / DOWNLOADED SEPARATELY IF YOU INSTALL THE
     Con su modelo «mel_band_roformer_karaoke_aufr33_viperx», cuyos autores no publican una licencia: solo se
     descarga si generas armonías / with its "mel_band_roformer_karaoke_aufr33_viperx" model, whose authors state
     no licence: it is only downloaded if you generate harmonies.
+    Los duetos descargan «Chorus Male-Female BS-RoFormer», de Sucial: CC BY-NC-SA 4.0, solo uso no comercial /
+    duets download "Chorus Male-Female BS-RoFormer" by Sucial: CC BY-NC-SA 4.0, non-commercial use only.
+    https://huggingface.co/Sucial/Chorus_Male_Female_BS_Roformer
   yt-dlp: Unlicense. https://github.com/yt-dlp/yt-dlp  imageio-ffmpeg: BSD-2-Clause, con / with FFmpeg (GPL).
     Solo si creas canciones desde un enlace / only if you create songs from a link.
   wav2vec2 (facebook/wav2vec2-large-960h-lv60-self, jonatasgrosman/wav2vec2-large-xlsr-53-spanish): Apache-2.0

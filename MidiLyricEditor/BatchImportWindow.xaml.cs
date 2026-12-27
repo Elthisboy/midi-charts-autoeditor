@@ -34,6 +34,17 @@ public partial class BatchImportWindow : Window
             await _vm.AddFolderAsync(folder);
     }
 
+    private void OnOtherAudio(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not BatchSong song) return;
+        var dlg = new OpenFileDialog
+        {
+            Title = "Otro audio para " + song.Display,
+            Filter = "Audio|*.mp3;*.ogg;*.opus;*.wav;*.flac;*.m4a|Todos los archivos|*.*",
+        };
+        if (dlg.ShowDialog(this) == true) _vm.UseAudio(song, dlg.FileName);
+    }
+
     private void PickDestination()
     {
         var dlg = new OpenFolderDialog

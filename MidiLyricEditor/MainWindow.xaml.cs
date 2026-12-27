@@ -373,6 +373,23 @@ public partial class MainWindow : Window
             left == 0 ? ToastKind.Success : ToastKind.Error);
     }
 
+    private LibraryWindow? _library;
+
+    private void OnLibraryRequested()
+    {
+        if (DataContext is not MainViewModel vm) return;
+        if (_library is { IsLoaded: true }) { _library.Activate(); return; }
+        var start = vm.SongFolder is { } song && Directory.GetParent(song) is { } parent ? parent.FullName : "";
+        _library = new LibraryWindow(new LibraryViewModel(() => vm.SongFolder), start) { Owner = this };
+        _library.OpenSongRequested += folder =>
+        {
+            Activate();
+            vm.LoadFolder(folder);          // it asks about unsaved changes itself
+        };
+        _library.Closed += (_, _) => _library = null;
+        _library.Show();
+    }
+
     private void OnBatchUltraStarRequested()
     {
         if (_batch is { IsLoaded: true }) { _batch.Activate(); return; }
@@ -386,10 +403,10 @@ public partial class MainWindow : Window
     {
         PlaybackManager.Instance.StopAll();
         foreach (var window in Application.Current.Windows.OfType<Window>()
-                     .Where(w => !ReferenceEquals(w, this) && w is not UrlImportWindow and not BatchImportWindow).ToList())
+                     .Where(w => !ReferenceEquals(w, this) && w is not UrlImportWindow and not BatchImportWindow and not LibraryWindow).ToList())
             window.Close();
         return !Application.Current.Windows.OfType<Window>()
-            .Any(w => !ReferenceEquals(w, this) && w is not UrlImportWindow and not BatchImportWindow);
+            .Any(w => !ReferenceEquals(w, this) && w is not UrlImportWindow and not BatchImportWindow and not LibraryWindow);
     }
 
     private UrlImportWindow? _fromUrl;
@@ -718,6 +735,9 @@ public partial class MainWindow : Window
 
         Instrumentos generados: Expert sale de la transcripción; Hard, Medium y Easy se hacen con el
         mismo modelo que el botón «⇣ H/M/E desde X» (ver más abajo).
+        Si una pista ya trae dificultades pero le falta Expert, la ventana ofrece hacer solo lo que
+        falta: Expert sale del audio, siguiendo las notas y los colores de la dificultad más alta que
+        haya, y las que ya estaban no se tocan. Hace falta el audio de la canción.
 
         Audio de más calidad: Audio → «Sustituir el audio por otro de más calidad…». Elige el
         archivo nuevo (.ogg, .mp3, .wav, .flac o .m4a) y el programa compara las dos grabaciones
@@ -844,6 +864,7 @@ public partial class MainWindow : Window
         vm.ImportVocalMidiRequested            += OnImportVocalMidiRequested;
         vm.ImportUltraStarRequested            += OnImportUltraStarRequested;
         vm.BatchUltraStarRequested             += OnBatchUltraStarRequested;
+        vm.LibraryRequested                    += OnLibraryRequested;
         vm.FromUrlRequested                    += OnFromUrlRequested;
         vm.SongClosing                         += OnSongClosing;
         vm.CleanLibraryRequested               += OnCleanLibraryRequested;
@@ -880,6 +901,7 @@ public partial class MainWindow : Window
             vm.ImportVocalMidiRequested            -= OnImportVocalMidiRequested;
             vm.ImportUltraStarRequested            -= OnImportUltraStarRequested;
             vm.BatchUltraStarRequested             -= OnBatchUltraStarRequested;
+            vm.LibraryRequested                    -= OnLibraryRequested;
             vm.FromUrlRequested                    -= OnFromUrlRequested;
             vm.SongClosing                         -= OnSongClosing;
             vm.CleanLibraryRequested               -= OnCleanLibraryRequested;

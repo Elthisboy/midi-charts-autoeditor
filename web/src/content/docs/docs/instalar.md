@@ -37,5 +37,5 @@ gh attestation verify .\nombre-del-archivo.zip --repo Elthisboy/midi-charts-auto
 
 ## Actualizar o quitar
 
-- **Actualizar:** descomprime la versión nueva en otra carpeta. Para conservar los ajustes, copia la carpeta `data` de la anterior.
-- **Quitar:** borra la carpeta del programa. Si instalaste la IA, borra también `%LOCALAPPDATA%\MidiLyricEditor\ai`.
+- **Actualizar:** desde la 1.21.0 el programa se actualiza solo: descarga la versión nueva, comprueba su SHA-256 y la instala al cerrarlo. Tus ajustes se conservan. Desde una versión anterior, descomprime la versión nueva en otra carpeta. Para conservar los ajustes, copia la carpeta `data` de la anterior.
+- **Quitar:** borra la carpeta del programa. Si instalaste la IA, borra también `%LOCALAPPDATA%\MidiChartsAutoEditor\ai`.

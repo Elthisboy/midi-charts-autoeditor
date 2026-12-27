@@ -9,6 +9,67 @@ namespace MidiLyricEditor.Tests;
 
 public class UltraStarBatchTests
 {
+    [Fact]
+    public void The_voice_is_moved_only_when_the_measure_is_sure_and_the_error_is_real()
+    {
+        VoiceSync S(string json) => System.Text.Json.JsonSerializer.Deserialize<VoiceSync>(json)!;
+        Assert.Equal(-57.4, S("""{"offset_ms":-57.4,"margin":0.8,"sure":true,"windows":6,"off":[]}""").CorrectionMs);
+        Assert.Equal(0, S("""{"offset_ms":21,"margin":0.5,"sure":true,"windows":6,"off":[]}""").CorrectionMs);
+
+        var other = S("""{"offset_ms":9000,"margin":0.01,"sure":false,"windows":0,"off":[]}""");
+        Assert.Equal(0, other.CorrectionMs);
+        Assert.NotNull(other.Warning);
+
+        // one odd stretch is a sloppy verse; several are another version of the song
+        Assert.Null(S("""{"offset_ms":5,"sure":true,"windows":8,"off":[{"ms":1000,"offset_ms":200}]}""").Warning);
+        Assert.Contains("versión", S("""{"offset_ms":5,"sure":true,"windows":8,"off":[{"ms":61000,"offset_ms":600},{"ms":91000,"offset_ms":610}]}""").Warning);
+    }
+
+    [Fact]
+    public void Notes_moved_before_the_audio_are_cut_at_its_start()
+    {
+        var notes = new List<VocalNote> { new() { StartMs = -300, EndMs = -100 }, new() { StartMs = -40, EndMs = 160 }, new() { StartMs = 200, EndMs = 400 } };
+        var phrases = new List<VocalPhrase> { new() { StartMs = -300, EndMs = -50 }, new() { StartMs = -50, EndMs = 450 } };
+        UltraStarBatchRunner.TrimToStart(notes, phrases);
+        Assert.Equal([0.0, 200.0], notes.Select(n => n.StartMs));
+        Assert.Equal(0, Assert.Single(phrases).StartMs);
+    }
+
+    [Fact]
+    public void The_karaoke_grid_moves_with_the_voice_and_stays_at_the_start()
+    {
+        var song = UltraStarSong.Parse("#BPM:120\n#GAP:1100\n: 0 4 0 la\nE");      // a beat every 500 ms, the first one at 100
+        Assert.Equal(100, UltraStarBatchRunner.FirstBeat(song, 0), 3);
+        Assert.Equal(160, UltraStarBatchRunner.FirstBeat(song, 60), 3);
+        Assert.Equal(400, UltraStarBatchRunner.FirstBeat(song, -200), 3);
+        Assert.Equal(100, UltraStarBatchRunner.FirstBeat(song, 17_000), 3);
+    }
+
+    [Fact]
+    public void Nearly_empty_parts_are_pointed_out()
+    {
+        InstrumentTrack Part(InstrumentType t, int n)
+        {
+            var track = new InstrumentTrack(t);
+            for (int i = 0; i < n; i++) track.NotesByDifficulty[Difficulty.Expert].Add(new InstrumentNote { StartMs = i * 500 });
+            return track;
+        }
+        var found = UltraStarBatchRunner.ThinParts([Part(InstrumentType.Bass, 6), Part(InstrumentType.Guitar, 700)], 226_000).ToList();
+        Assert.StartsWith("bajo", Assert.Single(found));
+        Assert.Empty(UltraStarBatchRunner.ThinParts([Part(InstrumentType.Bass, 6)], 26_000));      // a jingle
+    }
+
+    [Fact]
+    public void Another_audio_forgets_the_quality_of_the_old_one()
+    {
+        var song = new BatchSong { Folder = "x", TxtPath = "x.txt", NoteCount = 5 };
+        Assert.False(song.CanConvert);
+        song.Audio = "mejor.flac";
+        Assert.True(song.CanConvert);
+        Assert.Null(song.Quality);
+        Assert.Contains("mejor.flac", song.Info);
+    }
+
     private const string Karaoke = """
         #TITLE:Doggy Style
         #ARTIST:31 Minutos

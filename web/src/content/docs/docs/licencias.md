@@ -29,6 +29,7 @@ Los modelos Fretformer 3 son del [proyecto Autochart](https://github.com/dvar0/a
 | [Beat This!](https://github.com/CPJKU/beat_this) | Detectar el pulso | MIT |
 | [Demucs](https://github.com/facebookresearch/demucs) | Separar pistas | MIT |
 | [yarg-lipsync](https://github.com/Pharylon/yarg-lipsync) | Movimiento de labios | MIT |
+| [Chorus Male-Female BS-RoFormer](https://huggingface.co/Sucial/Chorus_Male_Female_BS_Roformer) | Separar las voces de un dueto | CC BY-NC-SA 4.0 |
 | [MERT](https://huggingface.co/m-a-p/MERT-v1-95M) | Escuchar la canción para el modelo propio | CC BY-NC 4.0 |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Canciones desde un enlace | Unlicense |
 | CMUdict | Pronunciación inglesa | Licencia propia, incluida |

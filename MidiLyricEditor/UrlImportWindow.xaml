@@ -32,9 +32,15 @@
 
     <Grid Margin="14">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <!-- in a small window everything but the progress scrolls: the list and the lyrics never get squeezed out -->
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
+        <Grid MinHeight="{Binding ViewportHeight, ElementName=Scroller}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
@@ -60,7 +66,7 @@
                              IsEnabled="{Binding IsIdle}" AutomationProperties.Name="Enlaces" />
                 </DockPanel>
                 <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
-                           Text="Un enlace por línea: vídeos o listas de YouTube y YouTube Music, y canciones, álbumes o listas de Spotify. De Spotify solo se leen los nombres (su audio va cifrado): el audio se busca en YouTube. La letra sale de LRCLIB; se quitan las marcas como [Intro] o (Estrofa) y los paréntesis cantados quedan como coros. Descarga solo música que tengas derecho a usar." />
+                           Text="Un enlace por línea: vídeos o listas de YouTube y YouTube Music, y canciones, álbumes o listas de Spotify. De Spotify solo se leen los nombres (su audio va cifrado): el audio se busca en YouTube. La letra sale de LRCLIB; se quitan las marcas como [Intro] o (Estrofa) y los paréntesis cantados son coros: no van en la voz principal, y solo se escriben si marcas las armonías. Descarga solo música que tengas derecho a usar." />
                 <TextBlock Text="{Binding EnvStatus}" FontSize="11" Foreground="#FFC832" Margin="0,4,0,0" TextWrapping="Wrap" />
             </StackPanel>
         </Border>
@@ -76,14 +82,82 @@
                     </StackPanel>
                     <TextBlock Text="{Binding CountsLabel}" Foreground="{StaticResource Text.Fg}" FontSize="12" VerticalAlignment="Center" />
                 </DockPanel>
-                <DataGrid ItemsSource="{Binding Songs}" AutoGenerateColumns="False" HeadersVisibility="Column"
+                <!-- the names and the lyrics of the chosen song -->
+                <Grid x:Name="SongPanel" DockPanel.Dock="Bottom" Margin="0,8,0,0" IsEnabled="{Binding CanEditSong}"
+                      Visibility="{Binding HasCurrent, Converter={StaticResource BoolToVis}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="300" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.ColumnSpan="2" Text="{Binding Current.LyricsNote}" FontSize="12" Foreground="#FFC832" TextWrapping="Wrap" Margin="0,0,0,6"
+                               AutomationProperties.Name="AvisoLetraUrl">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Current.LyricsNote}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <StackPanel Grid.Row="1" Margin="0,0,10,0">
+                        <DockPanel Margin="0,0,0,4">
+                            <TextBlock Text="Artista:" Width="50" Foreground="{StaticResource Text.Dim}" VerticalAlignment="Center" />
+                            <TextBox Text="{Binding Current.Artist, UpdateSourceTrigger=LostFocus}" Style="{StaticResource TbTextBox}" AutomationProperties.Name="ArtistaUrl" />
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock Text="Título:" Width="50" Foreground="{StaticResource Text.Dim}" VerticalAlignment="Center" />
+                            <TextBox Text="{Binding Current.Title, UpdateSourceTrigger=LostFocus}" Style="{StaticResource TbTextBox}" AutomationProperties.Name="TituloUrl" />
+                        </DockPanel>
+                        <WrapPanel>
+                            <Button Content="Buscar la letra" Command="{Binding FindLyricsCommand}" Style="{StaticResource TbBtn}" Margin="0,0,10,0"
+                                    AutomationProperties.Name="BuscarLetraUrl" ToolTip="Busca la letra en LRCLIB con este artista y título" />
+                            <CheckBox Content="Solo instrumentos" IsChecked="{Binding Current.InstrumentsOnly}" VerticalAlignment="Center"
+                                      ToolTip="Crea la canción sin voces ni karaoke" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <Grid Grid.Row="1" Grid.Column="1">
+                        <TextBox x:Name="LyricsBox" VerticalAlignment="Top" Text="{Binding Current.Lyrics, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TbTextBox}" Height="92"
+                                 AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" AutomationProperties.Name="LetraUrl" />
+                        <TextBlock Text="Letra: vacía, se busca sola al crear la canción. También puedes pegarla aquí, una línea por frase."
+                                   IsHitTestVisible="False" Margin="10,8" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource Text.Faint}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=LyricsBox}" Value="">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </Grid>
+                <DataGrid ItemsSource="{Binding Songs}" SelectedItem="{Binding Current, Mode=TwoWay}" AutoGenerateColumns="False" HeadersVisibility="Column"
                           CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="False"
-                          GridLinesVisibility="Horizontal" SelectionMode="Single"
+                          GridLinesVisibility="Horizontal" SelectionMode="Single" MinHeight="120" MaxHeight="600"
                           Background="Transparent" BorderThickness="0" RowBackground="Transparent"
                           AutomationProperties.Name="ListaCancionesUrl">
                     <DataGrid.Columns>
                         <DataGridCheckBoxColumn Binding="{Binding Selected, UpdateSourceTrigger=PropertyChanged}" Width="36" Header="" />
                         <DataGridTextColumn Binding="{Binding Display}" Header="Canción" Width="*" IsReadOnly="True" />
+                        <DataGridTemplateColumn Width="64">
+                            <DataGridTemplateColumn.Header>
+                                <TextBlock Text="Dueto" ToolTip="Marcada: cantan dos personas, y cada una sale en su voz (V1 y V2); la principal lleva la letra completa. Se detecta por los artistas de la canción: cámbiala si no acierta." />
+                            </DataGridTemplateColumn.Header>
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding Duet, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding DuetHint}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="Dueto" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn Binding="{Binding DurationLabel}" Header="Duración" Width="70" IsReadOnly="True" />
                         <DataGridTextColumn Binding="{Binding SourceLabel}" Header="Origen" Width="130" IsReadOnly="True" />
                         <DataGridTextColumn Binding="{Binding Status}" Header="Estado" Width="110" IsReadOnly="True" />
@@ -104,7 +178,9 @@
                 </DockPanel>
                 <TextBlock Text="{Binding DestinationInfo}" Style="{StaticResource Hint}" Margin="0,0,0,8" />
                 <WrapPanel>
-                    <TextBlock Text="Voces con la letra (y coros como armonías) ·" Foreground="{StaticResource Text.Dim}" VerticalAlignment="Center" Margin="0,0,10,4" />
+                    <TextBlock Text="Voz principal con la letra ·" Foreground="{StaticResource Text.Dim}" VerticalAlignment="Center" Margin="0,0,10,4" />
+                    <CheckBox Content="Armonías (experimental)" IsChecked="{Binding Harmonies}" Margin="0,0,16,4" AutomationProperties.Name="ArmoniasUrl"
+                              ToolTip="Además de la voz principal, busca los coros (V2 y V3). Todavía acierta poco y puede tardar 1–2 min más por canción: revísalas después. Sin marcar, solo se hace la voz principal, y la de cada cantante en los duetos." />
                     <CheckBox Content="Batería" IsChecked="{Binding Drums}" Margin="0,0,10,4" />
                     <CheckBox Content="Bajo" IsChecked="{Binding Bass}" Margin="0,0,10,4" />
                     <CheckBox Content="Guitarra" IsChecked="{Binding Guitar}" Margin="0,0,10,4" />
@@ -122,8 +198,11 @@
             </StackPanel>
         </Border>
 
+        </Grid>
+        </ScrollViewer>
+
         <!-- 4. Progress -->
-        <Border Grid.Row="3" Style="{StaticResource Section}">
+        <Border Grid.Row="1" Style="{StaticResource Section}">
             <StackPanel>
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">

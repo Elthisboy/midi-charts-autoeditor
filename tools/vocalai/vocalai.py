@@ -27,6 +27,7 @@ already done):
 """
 from __future__ import annotations
 
+import random
 import argparse
 import re
 import hashlib
@@ -37,6 +38,9 @@ import sys
 import time
 import unicodedata
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import verify  # noqa: E402
 
 # ── environment ──────────────────────────────────────────────────────────
 
@@ -200,7 +204,7 @@ def separate_uvr(src: Path, out: Path, model_name: str, device: str):
     duration = y.shape[-1] / sr
     sep = Separator(log_level=logging.ERROR, model_file_dir=str(model_dir), output_dir=str(out.parent),
                     output_format="WAV", use_soundfile=True, output_single_stem="Vocals")
-    sep.load_model(model_name)
+    verify.separator_model(sep, model_name)
     result = {}
 
     def job():
@@ -242,6 +246,7 @@ def separate(src: Path, out: Path, model_name: str, device: str):
     from demucs.pretrained import get_model
     from demucs.apply import apply_model
 
+    verify.demucs_weights(model_name)
     model = vocals_only(get_model(model_name))
     model.to(device)
     model.eval()
@@ -269,6 +274,7 @@ def separate(src: Path, out: Path, model_name: str, device: str):
         a = pos
         b = min(total, pos + chunk)
         seg = wav[:, a:b]
+        random.seed(pos)                                    # its random shift: the same song gives the same result
         with torch.inference_mode():
             src_out = apply_model(model, seg[None], device=device, shifts=OPT_SEP["shifts"], split=True,
                                   overlap=OPT_SEP["overlap"], progress=False)[0]
@@ -934,7 +940,7 @@ def karaoke(src: Path, lead: Path, backing: Path, model: str, device: str):
 
     sep = Separator(log_level=logging.ERROR, model_file_dir=str(model_dir), output_dir=str(work),
                     output_format="WAV", use_soundfile=True)
-    sep.load_model(model)
+    verify.separator_model(sep, model)
     result = {}
 
     def job():
@@ -1129,16 +1135,20 @@ def lyric_parts(text: str) -> set:
 
 def singer_hints(text: str, duet: bool = False) -> dict:
     """line index → 1 / 2 from V1: / V2: prefixes. In a duet the marks say it too: a line of (…) words
-    is the second singer's, a line with plain words the first singer's ([ ] alone = both: no hint)."""
+    is the second singer's, a line with plain words the first singer's ([ ] alone = both: no hint). Without
+    any (…) line or prefix the lyrics do not tell the singers apart: no hints, their voices decide."""
     hints = {}
-    for i, line in enumerate(parse_lyrics(text)):
+    lines = parse_lyrics(text)
+    second = {"backing", "both", "over"}
+    marked = any(line.get("singer") or "backing" in line["part"] and set(line["part"]) <= second for line in lines)
+    for i, line in enumerate(lines):
         if line.get("singer") in (1, 2):
             hints[i] = line["singer"]
-        elif duet:
+        elif duet and marked:
             parts = set(line["part"])
             if "lead" in parts:
                 hints[i] = 1
-            elif "backing" in parts and parts <= {"backing", "both", "over"}:
+            elif "backing" in parts and parts <= second:
                 hints[i] = 2
     return hints
 
@@ -1210,8 +1220,11 @@ def emissions(model, processor, audio, device, chunk_s=20.0, ctx_s=3.0):
     return torch.cat(parts).numpy()
 
 
-def ctc_forced_align(logp, tokens, blank: int):
-    """Viterbi over the CTC trellis. Returns the state index per frame (odd = token)."""
+def ctc_forced_align(logp, tokens, blank: int, pull=None):
+    """
+    Viterbi over the CTC trellis. Returns the state index per frame (odd = token). pull = (expected frame of each
+    token, frames it may be away for free, cost per frame beyond them).
+    """
     import numpy as np
     T = logp.shape[0]
     n = len(tokens)
@@ -1219,6 +1232,9 @@ def ctc_forced_align(logp, tokens, blank: int):
     ext = np.full(S, blank, dtype=np.int64)
     ext[1::2] = tokens
     emit_lp = logp[:, ext]  # (T, S)
+    if pull is not None:
+        away = np.abs(np.arange(T, dtype=np.float32)[:, None] - np.asarray(pull[0], dtype=np.float32)[None])
+        emit_lp[:, 1::2] -= pull[2] * np.maximum(0.0, away - pull[1])
     skip_ok = np.zeros(S, dtype=bool)
     skip_ok[2:] = (ext[2:] != blank) & (ext[2:] != ext[:-2])
     NEG = np.float32(-1e30)
@@ -1263,8 +1279,9 @@ def align(src: Path, lyrics_text: str, lang: str, out: Path, device: str, model_
     if not lines:
         fail("La letra está vacía")
     progress("align", 0, "Cargando modelo de alineación…")
-    processor = Wav2Vec2Processor.from_pretrained(model_name)
-    model = Wav2Vec2ForCTC.from_pretrained(model_name).to(device).eval()
+    source = verify.hf_snapshot(model_name) if model_name in verify.HF else model_name    # --model: as given
+    processor = Wav2Vec2Processor.from_pretrained(source)
+    model = Wav2Vec2ForCTC.from_pretrained(source).to(device).eval()
     vocab = processor.tokenizer.get_vocab()
     blank = vocab.get("<blank>", processor.tokenizer.pad_token_id)   # MMS aligners have an explicit blank
     delimiter = getattr(processor.tokenizer, "word_delimiter_token", None)
@@ -1994,8 +2011,12 @@ def _merge_written(h: dict, written: list, written_phrases: list):
     h["stats"] = {"notes": len(merged), "with_text": with_text, "extra": len(merged) - with_text}
 
 
-def cmd_notes(args, f0=None, aligned=None, source=None, f0_backs=None, arrangement: str = "auto", poly=None, voices: int = 1):
+def cmd_notes(args, f0=None, aligned=None, source=None, f0_backs=None, arrangement: str = "auto", poly=None, voices: int = 1,
+              f0_lead=None, by_voice=False, pair=False):
+    """f0: the track the words were aligned on; f0_lead: the lead singer's stem when that is another one
+    (what the backing voices are compared with); by_voice: a duet whose ( ) words do not say who sings."""
     f0 = f0 or read_json(Path(args.f0))
+    f0_lead = f0_lead or f0
     aligned = aligned or read_json(Path(args.align))
     lang = aligned.get("lang", "en")
     duet_alt = arrangement == "duet-alt"
@@ -2004,6 +2025,17 @@ def cmd_notes(args, f0=None, aligned=None, source=None, f0_backs=None, arrangeme
         for li, line in enumerate(aligned["lines"]):
             if line.get("singer") in (1, 2):
                 line_singer[li] = line["singer"]
+    # who the lyrics say sings a word: its line's prefix, else ( ) = the second singer and plain = the first. When they
+    # do not tell the singers apart, 0 = the line's singer, as detect_singers hears it (−1 = the other one)
+    line_parts = [{w.get("part") or ("backing" if w.get("paren") else "lead") for w in line["words"]} for line in aligned["lines"]]
+    told = not by_voice and (bool(line_singer) or any("backing" in p and p <= {"backing", "both", "over"} for p in line_parts))
+
+    def singer_of(x):
+        if x["line"] in line_singer:
+            return line_singer[x["line"]]
+        if x.get("part") == "backing":
+            return 2 if not by_voice else -1 if "lead" in line_parts[x["line"]] else 0
+        return 1 if told and x.get("part") != "both" else 0
     if duet_alt:
         # each singer's words are their own stream (they overlap when both sing at once)
         notes, phrases = build_notes(f0, aligned, lang, which="lead")
@@ -2023,8 +2055,7 @@ def cmd_notes(args, f0=None, aligned=None, source=None, f0_backs=None, arrangeme
         if x.get("part") == "both":
             x["both"] = True
         if duet_alt:
-            # who sings it: the line's prefix, else ( ) = the second singer, plain = the first
-            x["singer"] = line_singer.get(x["line"], 2 if x.get("part") == "backing" else (0 if x.get("part") == "both" else 1))
+            x["singer"] = singer_of(x)
     parts_used = {w.get("part") or ("backing" if w.get("paren") else "lead") for line in aligned["lines"] for w in line["words"] if w.get("chars")}
     if duet_alt and f0_backs:
         # words re-aligned on the backing stem sing there: their pitch too; the other ( ) words take the
@@ -2074,7 +2105,7 @@ def cmd_notes(args, f0=None, aligned=None, source=None, f0_backs=None, arrangeme
         import numpy as np
         duet = arrangement in ("duet-alt", "duet-harm")
         hp = {"cover": 0.25} if arrangement == "duet-harm" else None
-        hv, coverage = build_harmony_poly(f0, f0_backs[0], notes, poly, voices_out=max(1, voices - 1), p=hp, duet=duet)
+        hv, coverage = build_harmony_poly(f0_lead, f0_backs[0], notes, poly, voices_out=max(1, voices - 1), p=hp, duet=duet)
         for k, hnotes in enumerate(hv):
             with_text = sum(1 for x in hnotes if x["text"])
             detected = len(hnotes) >= 8 and (coverage >= 0.02 or k > 0)
@@ -2103,7 +2134,7 @@ def cmd_notes(args, f0=None, aligned=None, source=None, f0_backs=None, arrangeme
     elif f0_backs:
         import numpy as np
         for f0_back in f0_backs:
-            hnotes, coverage = build_harmony(f0, f0_back, notes)
+            hnotes, coverage = build_harmony(f0_lead, f0_back, notes)
             for x in hnotes:
                 x["part"] = "auto"
             with_text = sum(1 for x in hnotes if x["text"])
@@ -2124,7 +2155,7 @@ def cmd_notes(args, f0=None, aligned=None, source=None, f0_backs=None, arrangeme
                 "notes": [], "phrases": [], "stats": {"notes": 0, "with_text": 0, "extra": 0}}
 
     # written second voice: (…) coros, [both] with its own pitch, {over} — all pitched on the backing stem
-    second_parts = [p for p in (("both",) if duet_alt else ("backing", "both", "over")) if p in parts_used]
+    second_parts = [p for p in (() if pair else ("both",) if duet_alt else ("backing", "both", "over")) if p in parts_used]
     if second_parts:
         f0_2 = f0_backs[0] if f0_backs else f0
         written, wphr = [], []
@@ -2143,7 +2174,7 @@ def cmd_notes(args, f0=None, aligned=None, source=None, f0_backs=None, arrangeme
         data["stats"]["paren_notes"] = harmonies[0]["paren_notes"]
         data["stats"]["written_notes"] = len(written)
     # written third voice: {3: …} / <…>, and [both] words on the third stem when there is one
-    third_parts = [p for p in ("over3",) if p in parts_used] + (["both"] if "both" in parts_used and (len(f0_backs or []) >= 2 or (poly is not None and voices >= 3)) else [])
+    third_parts = [p for p in ("over3",) if p in parts_used] + (["both"] if "both" in parts_used and not pair and (len(f0_backs or []) >= 2 or (poly is not None and voices >= 3)) else [])
     if third_parts:
         f0_3 = f0_backs[1] if f0_backs and len(f0_backs) >= 2 else (f0_backs[0] if f0_backs else f0)
         written, wphr = [], []
@@ -2192,7 +2223,9 @@ def _singer_embeddings(y, sr: int, segs: list, device: str):
         from speechbrain.utils.fetching import LocalStrategy
         savedir = Path(os.environ.get("HF_HOME", str(Path.home() / ".cache" / "huggingface"))) / "speechbrain-ecapa"
         dev = "cuda:0" if device.startswith("cuda") else "cpu"
-        enc = EncoderClassifier.from_hparams(source="speechbrain/spkrec-ecapa-voxceleb", savedir=str(savedir),
+        # a local snapshot: speechbrain's own fetching of the weights takes no revision
+        snap = verify.hf_snapshot("speechbrain/spkrec-ecapa-voxceleb")
+        enc = EncoderClassifier.from_hparams(source=snap, overrides={"pretrained_path": snap}, savedir=str(savedir),
                                              run_opts={"device": dev}, local_strategy=LocalStrategy.COPY)
         out = []
         with torch.no_grad():
@@ -2347,9 +2380,212 @@ def detect_singers(lead_path: Path, phrases: list, device: str, f0: dict | None 
     return result
 
 
+# ── a man and a woman: each singer from their own stem (duet.py) ──
+
+def hear_pair(vocals: Path, work: Path, device: str, pitch_model: str = "full") -> dict | None:
+    """The man's stem and the woman's with their pitch, or None when the song is not sung by a man and a woman."""
+    import duet
+    male, female = work / "male.wav", work / "female.wav"
+    manifest, sig = work / "male.json", f"{file_sig(vocals)}|{duet.GENDER_MODEL}"
+    if male.exists() and female.exists() and manifest.exists() and read_json(manifest).get("sig") == sig:
+        progress("karaoke", 100, "Hombre y mujer ya separados (caché)")
+    else:
+        progress("karaoke", 0, "Cargando el modelo que separa hombre y mujer…")
+        duet.split_voices(vocals, male, female, Path(os.environ.get("MLE_UVR_DIR") or (AI_ROOT / "uvr")), lambda p, m: progress("karaoke", p, m))
+        write_json(manifest, {"sig": sig})
+        progress("karaoke", 100, "Hombre y mujer separados")
+        if device.startswith("cuda"):
+            import torch
+            torch.cuda.empty_cache()
+    f0 = {}
+    for name, wav in (("male", male), ("female", female)):
+        out = work / f"f0_{name}.json"
+        cmd_pitch(argparse.Namespace(inp=str(wav), out=str(out), model=pitch_model, device=device))
+        f0[name] = read_json(out)
+    progress("singers", 0, "Escuchando quién canta…")
+    listen = lambda: duet.Heard(duet.load16(vocals), duet.load16(male), duet.load16(female), f0["male"], f0["female"],
+                                lambda segs: _singer_embeddings(None, SR_MODEL, segs, device)[0])
+    heard = listen()
+    spans = duet.crossed(heard) if heard.is_pair() else []
+    if spans:                                               # copies: the separation stays as it came for the next time
+        import shutil
+        fixed = work / "man_x.wav", work / "woman_x.wav"
+        for a, b in zip((male, female), fixed):
+            shutil.copyfile(a, b)
+        import copy
+        before = heard, male, female, copy.deepcopy(f0)
+        male, female = fixed
+        duet.uncross(spans, male, female, f0)
+        heard = listen()
+        if not heard.is_pair() or heard.similarity > before[0].similarity + 0.02:    # exchanged, they sound more like each other: they were right
+            heard, male, female, f0 = before
+    if not heard.is_pair():
+        progress("singers", 100, f"No parecen un hombre y una mujer (parecido {heard.similarity:.2f})")
+        return None
+    return {"heard": heard, "stems": {duet.MAN: male, duet.WOMAN: female}, "f0": {duet.MAN: f0["male"], duet.WOMAN: f0["female"]}}
+
+
+def main_with_own(data: dict, voices: list, n_lines: int, extra: dict):
+    """V0 of a duet: the words of one singer alone as heard on their stem, and what the lyrics did not say, where they fit."""
+    key = lambda x: (x["line"], x["word"])
+    of: dict = {}
+    for v in voices:
+        for x in v["notes"]:
+            of.setdefault(key(x), []).append((v["singer"], x))
+    free = lambda notes, rest: all(min(x["end"], y["end"]) - max(x["start"], y["start"]) < 0.03 for x in notes for y in rest)
+    for k in {key(x) for x in data["notes"]}:
+        got = of.get(k, [])
+        if not got or len({n for n, _ in got}) != 1:
+            continue
+        notes, rest = [dict(x) for _, x in got], [y for y in data["notes"] if key(y) != k]
+        a, b = min(x["start"] for x in notes), max(x["end"] for x in notes)
+        before = [y for y in data["notes"] if key(y) == k]
+        # the same neighbours before and after, and nobody under it
+        if free(notes, rest) and sum(y["start"] < a for y in rest) == sum(y["start"] < before[0]["start"] for y in rest):
+            data["notes"] = sorted(rest + notes, key=lambda x: x["start"])
+    for one in sorted(set(extra.values())):
+        notes = [dict(x) for k in sorted(extra) if extra[k] == one for _, x in of.get(k, [])]
+        if notes and free(notes, data["notes"]):
+            data["notes"] = sorted(data["notes"] + notes, key=lambda x: x["start"])
+    # the phrases hold their notes; a new line has one of its own where it does not fall inside another
+    span: dict = {}
+    for x in data["notes"]:
+        a, b = span.get(x["line"], (x["start"], x["end"]))
+        span[x["line"]] = (min(a, x["start"]), max(b, x["end"]))
+    text = {p["line"]: p["text"] for p in data["phrases"]}
+    phrases: list = []
+    for li, (a, b) in sorted(span.items(), key=lambda z: z[1][0]):
+        words = " ".join(x["text"] for x in data["notes"] if x["line"] == li and x["text"] != "+").replace("- ", "")
+        if phrases and a < phrases[-1]["end"] - 0.06 and li >= n_lines:
+            continue
+        if phrases:
+            phrases[-1]["end"] = round(min(phrases[-1]["end"], a), 3)
+        phrases.append({"start": round(max(0.0, a - 0.05, phrases[-1]["end"] if phrases else 0.0), 3), "end": round(b + 0.05, 3), "line": li, "text": text.get(li, words)})
+    data["phrases"] = [p for p in phrases if p["end"] > p["start"]]
+    data["stats"]["notes"], data["stats"]["phrases"] = len(data["notes"]), len(data["phrases"])
+
+
+def duet_voices(data: dict, aligned: dict, pair: dict, vocals: Path, f0_all: dict, work: Path, device: str, engine: str, hints: dict | None = None):
+    """
+    data["duet"]: the notes and phrases of each singer, heard on their own stem: the words they sing alone and
+    the ones both sing, each with their own pitch. Also data["singers"] (who has each line), as detect_singers.
+    """
+    import copy
+    import duet
+    import duet_words
+    twice = duet_words.doubled(aligned, data["notes"])
+    if twice:
+        aligned = copy.deepcopy(aligned)
+        for li, wi in twice:
+            aligned["lines"][li]["words"][wi]["chars"] = []
+        data["notes"] = [x for x in data["notes"] if (x["line"], x["word"]) not in twice]
+    told = {}
+    for x in data["notes"]:
+        if x.get("both"):
+            told[(x["line"], x["word"])] = 3
+        elif x.get("singer") in (1, 2):
+            told[(x["line"], x["word"])] = x["singer"]
+    who, sure, first = duet.who_sings(pair["heard"], data["notes"], told)
+    held = duet.held_through(pair["heard"], data["notes"], who)
+    duet.loose_joins(data["notes"], who)
+    lent = duet.together(pair["heard"], data["notes"], who, told)
+    import duet_said
+    said: dict = {duet.MAN: {}, duet.WOMAN: {}}
+
+    def read(stems: dict):
+        """Who says what by its letters, on these stems. → whether something changed"""
+        was = dict(who)
+        try:
+            reader = duet_words.Reader({g: duet.load16(p) for g, p in stems.items()}, aligned["model"], device)
+            for g, placed in duet_said.share_out(pair["heard"], reader, aligned, who, told).items():
+                said[g].update({k: duet_said.together_letters(x) for k, x in placed.items()})
+        except Exception as e:  # noqa: BLE001
+            emit(stage="warn", pct=0, msg=f"No se pudo leer quién dice cada palabra ({e}); se queda como estaba")
+        return was != who
+
+    read(pair["stems"])
+    for turn in range(2):
+        masks = duet.alone(duet.words_of(data["notes"]), who, pair["heard"].n)
+        for g, a, b in held:                                    # the other one does not sing alone there
+            masks[1 - g][int(a / duet.HOP):int(b / duet.HOP)] = False
+        over = duet.handed_over(pair["heard"], data["notes"], who) + duet.strays(pair["heard"], data["notes"], who)
+        # where they answer each other over the other's words, each stem as it came: the times of the whole voice are not theirs
+        cross = duet_said.crossing(said, aligned, who)
+        over = [z for z in over if not any(z[1] < b and a < z[2] for a, b in cross)]
+        for a, b in cross:
+            for o in masks:
+                masks[o][int(a / duet.HOP):int(b / duet.HOP)] = False
+        for g, a, b, _ in over:
+            for o in masks:
+                masks[o][int(a / duet.HOP):int(b / duet.HOP)] = o == g
+        for g, z in duet.still_sounding(pair["heard"], masks, who, duet.words_of(data["notes"]), f0_all).items():
+            masks[g][:len(z)] &= ~z
+        stems, f0 = duet.own_stems(vocals, pair["stems"], pair["f0"], f0_all, masks, work, over, pair["heard"],
+                                   duet.said_alone(duet.words_of(data["notes"]), who, pair["heard"].n), lent)
+        if turn or not read(stems):                         # and again without what leaks from one stem into the other
+            break
+    f0 = {g: duet.bridge_f0(x) for g, x in f0.items()}
+    lost: list = []
+    masks = {g: masks[g][:len(lent[g])] | lent[g][:len(masks[g])] for g in masks}
+    try:
+        own = duet_words.own_words(duet.heard_alone(pair["heard"], f0_all, masks), data, aligned, who, {g: duet.load16(p) for g, p in stems.items()},
+                                   data["lang"], device, pair["heard"], over, said, lost)
+    except Exception as e:  # noqa: BLE001
+        emit(stage="warn", pct=0, msg=f"No se pudo leer la letra en la voz de cada uno ({e}); se queda donde estaba")
+        own = {g: {**aligned, "lines": [{**line, "words": [{**w, "part": "lead", "paren": False} if who.get((li, wi)) in (g, duet.BOTH) else {**w, "chars": []}
+                                                           for wi, w in enumerate(line["words"])]} for li, line in enumerate(aligned["lines"])]} for g in (duet.MAN, duet.WOMAN)}
+    for g, a, b, m0, m1 in lost:
+        duet.fill(f0[g], a, b, m0, m1)
+    not_theirs = duet.unleak(pair["heard"], f0, own, who)
+    for g in stems:
+        quiet = [(a, b) for o, a, b, p in not_theirs if o == g and p is None]
+        if quiet:
+            duet.mute(stems[g], quiet)
+    for g, a, b in duet.hidden(pair["heard"], own, who):
+        duet.lift(stems[g], pair["stems"][g], f0[g], pair["f0"][g], a, b)
+    voices = []
+    for number in (1, 2):
+        g = first[number]
+        notes, phrases = build_notes(f0[g], own[g], data["lang"], which="lead")
+        one = {"notes": notes, "phrases": phrases, "stats": {}}
+        if engine == "charter" and notes:
+            folder = work / ("duet_man" if g == duet.MAN else "duet_woman")
+            folder.mkdir(exist_ok=True)
+            one = charter_refine(one, stems[g], folder, device, None)
+            duet.one_octave(one["notes"], f0[g])
+        duet.their_pitch(one["notes"], [z[1:] for z in not_theirs if z[0] == g], f0[g])
+        duet.stray_pitch(one["notes"], f0[g])
+        for x in one["notes"]:
+            x["part"], x["singer"] = "both" if who[(x["line"], x["word"])] == duet.BOTH else "lead", number
+        voices.append({"singer": number, "who": "man" if g == duet.MAN else "woman", "notes": one["notes"], "phrases": phrases})
+    duet.cut_tails({first[v["singer"]]: v["notes"] for v in voices}, who)
+    duet.same_start({first[v["singer"]]: v["notes"] for v in voices})
+    duet.same_end({first[v["singer"]]: v["notes"] for v in voices}, who, f0)
+    main_with_own(data, voices, len(aligned["lines"]), {(li, wi): w["extra"] for li, line in enumerate(own[duet.MAN]["lines"]) for wi, w in enumerate(line["words"]) if w.get("extra")})
+    data["duet"] = voices
+    number_of = {first[1]: 1, first[2]: 2}
+    lines, conf, both_lines = {}, {}, []
+    for li in sorted({k[0] for k in who}):
+        ks = [k for k in who if k[0] == li]
+        n = {c: sum(who[k] == c for k in ks) for c in (duet.MAN, duet.WOMAN, duet.BOTH)}
+        solo = duet.MAN if n[duet.MAN] > n[duet.WOMAN] else duet.WOMAN if n[duet.WOMAN] > n[duet.MAN] else first[1]
+        lines[li] = 3 if n[duet.BOTH] * 2 > len(ks) else number_of[solo]
+        conf[li] = round(float(np.mean([sure.get(k, 0.5) for k in ks])), 2)
+        if lines[li] == 3:
+            both_lines.append(li)
+    for x in data["notes"]:
+        c = who.get((x["line"], x["word"]))
+        if c is not None:
+            x["singer"] = 3 if c == duet.BOTH else number_of[c]
+    counts = [sum(1 for v in lines.values() if v == k) for k in (1, 2)]
+    data["singers"] = {"two_singers": True, "inter_similarity": round(pair["heard"].similarity, 3), "model": "duet", "lines": lines,
+                       "confidence": conf, "counts": counts, "both": both_lines, "forced": False}
+    progress("singers", 100, f"Hombre y mujer: {counts[0]} + {counts[1]} frases, {len(both_lines)} de los dos")
+
+
 # ── run (everything) ─────────────────────────────────────────────────────
 
-def charter_refine(data: dict, vocals: Path, work: Path, device: str, hints: dict | None = None) -> dict:
+def charter_refine(data: dict, vocals: Path, work: Path, device: str, hints: dict | None = None, recut: bool = True) -> dict:
     """
     Same job as SOME, with the own vocal model (vocal_charter.py, trained on the official PART VOCALS
     of the library): it hears the stem and writes the melody as a charter does. Cached per stem.
@@ -2357,21 +2593,28 @@ def charter_refine(data: dict, vocals: Path, work: Path, device: str, hints: dic
     import vocal_charter
     import vocal_some
     import hashlib
-    cache = work / "charter_notes.json"
+    cache, cache_p = work / "charter_notes.json", work / "charter_probs.npz"
     sylls = vocal_charter.syllables_of(data["notes"])          # where the lyrics put each syllable
     import hints as hn
     sig = (f"{file_sig(vocals)}|{vocal_charter.model_sig()}|"
            f"{hashlib.sha1(json.dumps(sylls).encode()).hexdigest()[:16]}|{hn.sig(hints)}")
-    if cache.exists() and read_json(cache).get("sig") == sig:
+    probs: list = []
+    if cache.exists() and cache_p.exists() and read_json(cache).get("sig") == sig:
         heard = read_json(cache)["notes"]
+        with np.load(cache_p) as z:
+            probs = [z["P"].astype(np.float32), z["O"].astype(np.float32)]
         progress("notes", 96, "Notas del modelo propio (caché)")
     else:
         progress("notes", 92, "Escuchando la melodía nota a nota (modelo propio)…")
-        heard = vocal_charter.transcribe(vocals, device, sylls, hints if hn.any_hint(hints) else None)
+        heard = vocal_charter.transcribe(vocals, device, sylls, hints if hn.any_hint(hints) else None, probs)
+        cache.unlink(missing_ok=True)
+        np.savez_compressed(cache_p, P=probs[0].astype(np.float16), O=probs[1].astype(np.float16))
         write_json(cache, {"sig": sig, "notes": heard})
     before = len(data["notes"])
     data["notes"] = vocal_some.refine_with_some(data["notes"], [n for n in heard if not n.get("talky")], split=True)
     moved = snap_onsets(data, heard)
+    if recut:
+        data["notes"] = vocal_charter.recut(data["notes"], *probs)
     data["stats"]["notes"] = len(data["notes"])
     data["stats"]["charter"] = {"heard": len(heard), "added": len(data["notes"]) - before, "snapped": moved}
     progress("notes", 100, f"Melodía afinada con el modelo propio: {len(data['notes']) - before} notas de melisma añadidas")
@@ -2580,7 +2823,16 @@ def cmd_run(args):
         HARM["cover"], HARM["db"] = 0.3, -32.0
     f0_backs = []
     backing2 = None
-    if voices >= 2:
+    mixed = full_vocals
+    by_voice = (getattr(args, "singers", "auto") or "auto") == "voice"
+    # a man and a woman: each one has a stem of their own, and the backing vocals are only split off when wanted
+    pair = None
+    if arrangement == "duet-alt" and not marks & {"over", "over3"}:
+        try:
+            pair = hear_pair(full_vocals, work, device, args.pitch_model)
+        except Exception as e:  # noqa: BLE001
+            emit(stage="warn", pct=0, msg=f"No se pudo separar la voz del hombre y la de la mujer ({e}); el dueto se reparte como antes")
+    if voices >= 2 and not (pair and by_voice):
         lead, backing = work / "lead.wav", work / "backing.wav"
         cmd_karaoke(argparse.Namespace(inp=str(vocals), lead=str(lead), backing=str(backing),
                                        model=args.karaoke_model, device=device))
@@ -2617,9 +2869,14 @@ def cmd_run(args):
             except Exception as e:  # noqa: BLE001
                 emit(stage="warn", pct=0, msg=f"No se pudo separar la tercera voz ({e}); se estima por saliencia")
                 f0_backs = [f0_backs[0], pitch_second_voice(backing, f0_backs[0], f0b2_path)]
-        mixed = vocals
-        vocals = lead   # the lead singer alone aligns and pitches better than the mixed stem
-    f0_path = work / ("f0_lead.json" if voices >= 2 else "f0.json")
+        vocals = lead
+    # The words and the melody are looked for in the whole vocal track: the separator hands sung-together
+    # choruses to the backing stem, and there the lead stem has nothing to find. 12 other songs with
+    # harmonies, with recut: lead onsets F1 0.69 → 0.74, melody 0.65 → 0.74, V2 0.17 → 0.20, V3 0.08 → 0.13
+    # (worst song: V2 −0.04). Two singers taking turns and
+    # words with marks keep the stem of each voice.
+    melody = full_vocals if pair or voices >= 2 and arrangement != "duet-alt" and not marks else vocals
+    f0_path = work / ("f0_lead.json" if vocals != full_vocals else "f0.json")
     cmd_pitch(argparse.Namespace(inp=str(vocals), out=str(f0_path), model=args.pitch_model, device=device))
     if args.align_json:
         align_path = Path(args.align_json)
@@ -2627,7 +2884,7 @@ def cmd_run(args):
             fail(f"No existe la alineación: {align_path}")
         progress("align", 100, "Tiempos de la letra tomados del chart")
     else:
-        align_src, align_name = vocals, ("align_lead.json" if voices >= 2 else "align.json")
+        align_src, align_name = melody, ("align_lead.json" if melody != full_vocals else "align.json")
         main_parts = None
         if voices >= 2 and marks:
             # the plain words, [both] and (…) coros follow each other in time: one pass on the mixed stem;
@@ -2658,7 +2915,7 @@ def cmd_run(args):
             merged = merge_aligned(read_json(align_path), *extras)
             align_path = work / "align_merged.json"
             write_json(align_path, merged)
-        if arrangement == "duet-alt" and voices >= 2:
+        if arrangement == "duet-alt" and not pair:
             # two singers at once: the words the sequential pass had to cram in are re-aligned on each
             # stem inside their line's window; the placement that scores best (and fits) wins
             main_aligned = read_json(align_path)
@@ -2677,21 +2934,27 @@ def cmd_run(args):
                 write_json(align_path, main_aligned)
                 progress("align", 100, f"Dueto: {n_rep} de {len(segs)} tramos recolocados")
     out = Path(args.out) if args.out else work / "vocalai.json"
-    data = cmd_notes(argparse.Namespace(f0=str(f0_path), align=str(align_path), out=str(out)), source=source,
-                     f0_backs=f0_backs, arrangement=arrangement, poly=poly, voices=voices)
+    f0_melody = f0_path
+    if vocals != full_vocals and melody == full_vocals:
+        f0_melody = work / "f0.json"
+        cmd_pitch(argparse.Namespace(inp=str(melody), out=str(f0_melody), model=args.pitch_model, device=device))
+    data = cmd_notes(argparse.Namespace(f0=str(f0_melody), align=str(align_path), out=str(out)), source=source,
+                     f0_backs=f0_backs, arrangement=arrangement, poly=poly, voices=voices, f0_lead=read_json(f0_path),
+                     by_voice=by_voice, pair=pair is not None)
     data["audio"] = str(audio)      # what it was made from (learning from the user's corrections reads it)
     write_json(out, data)
     engine = notes_engine(args)
     if engine == "charter":
         try:
-            data = charter_refine(data, vocals, work, device, hints)
+            # with marks or two singers taking turns the words overlap and come from several stems
+            data = charter_refine(data, melody, work, device, hints, recut=not marks and (pair is not None or arrangement != "duet-alt"))
             write_json(out, data)
         except Exception as e:  # noqa: BLE001
             emit(stage="warn", pct=0, msg=f"El modelo propio no pudo afinar las notas ({e}); se usa SOME")
             engine = "some"
     if engine == "some":
         try:
-            data = some_refine(data, vocals, work, device)
+            data = some_refine(data, melody, work, device)
             write_json(out, data)
         except Exception as e:  # noqa: BLE001
             emit(stage="warn", pct=0, msg=f"SOME no pudo afinar las notas ({e}); se quedan las de CREPE")
@@ -2710,15 +2973,18 @@ def cmd_run(args):
                 write_json(out, data)
         except Exception as e:  # noqa: BLE001
             emit(stage="warn", pct=0, msg=f"El modelo de armonías no pudo correr ({e}); se quedan las del análisis polifónico")
+    if pair:
+        duet_voices(data, read_json(align_path), pair, full_vocals, read_json(f0_melody), work, device, engine, hints)
+        write_json(out, data)
     singers_mode = getattr(args, "singers", "auto") or "auto"
     if arrangement == "duet-alt":
         singers_mode = "force"
     elif arrangement in ("solo", "duet-harm", "trio", "coros"):
         singers_mode = "off"
-    if voices >= 2 and singers_mode != "off":
+    if voices >= 2 and singers_mode != "off" and not pair:
         try:
             data["singers"] = detect_singers(vocals, data["phrases"], device, f0=read_json(f0_path),
-                                             hints=singer_hints(lyrics_text, duet=arrangement == "duet-alt"), force=singers_mode == "force")
+                                             hints=singer_hints(lyrics_text, duet=arrangement == "duet-alt" and not by_voice), force=singers_mode == "force")
             write_json(out, data)
         except Exception as e:  # noqa: BLE001
             emit(stage="warn", pct=0, msg=f"No se pudo comprobar si cantan dos personas: {e}")
@@ -2737,20 +3003,40 @@ def cmd_url(args):
                 __import__(mod)
             except Exception:  # noqa: BLE001
                 missing.append(mod)
-        emit(done=True, ok=not missing, missing=missing)
+        version = ""
+        if "yt_dlp" not in missing:
+            from yt_dlp.version import __version__ as version
+        emit(done=True, ok=not missing, missing=missing, version=version)
         return
     import fromurl
+
+    def outdated(e):
+        """The editor updates yt-dlp and calls again with --last-try."""
+        emit(error=str(e), outdated=True)
+        sys.exit(1)
     if args.resolve:
         songs = []
         for u in args.resolve.replace(";", " ").split():
             try:
-                songs += fromurl.resolve(u)
+                songs += fromurl.resolve(u, args.last_try)
             except Exception as e:  # noqa: BLE001
+                if not args.last_try and fromurl.looks_outdated(e):
+                    outdated(e)
                 emit(stage="warn", pct=0, msg=f"{u}: {type(e).__name__}: {e}")
-        emit(done=True, songs=songs)
+        emit(done=True, songs=fromurl.mark_duets(songs))
+        return
+    if args.lyrics:
+        song = read_json(Path(args.lyrics))
+        emit(done=True, **fromurl.find_lyrics(song, Path(args.out) / "song.ogg" if args.out else None, manual=True))
         return
     song = read_json(Path(args.song))
-    emit(done=True, **fromurl.fetch(song, Path(args.out), progress))
+    try:
+        got = fromurl.fetch(song, Path(args.out), progress, args.last_try)
+    except Exception as e:  # noqa: BLE001
+        if not args.last_try and fromurl.looks_outdated(e):
+            outdated(e)
+        raise
+    emit(done=True, **got)
 
 
 # ── learn (from the user's corrections of the generated vocals) ──
@@ -2811,7 +3097,12 @@ def beat_this_beats(src: Path, device: str):
     import numpy as np
     from beat_this.inference import Audio2Beats
     y, sr = load_audio(src, 22050, mono=True)
-    model = Audio2Beats(checkpoint_path="final0", device=device, dbn=False)
+    import torch
+    from beat_this.inference import CHECKPOINT_URL
+    ckpt = Path(torch.hub.get_dir()) / "checkpoints" / "beat_this-final0.ckpt"
+    if not ckpt.exists():
+        verify.fetch(f"{CHECKPOINT_URL}/final0.ckpt", ckpt, verify.SHA256[ckpt.name])
+    model = Audio2Beats(checkpoint_path=str(ckpt), device=device, dbn=False)
     beats, downbeats = model(np.asarray(y, dtype=np.float64), sr)
     return np.asarray(beats, dtype=float), np.asarray(downbeats, dtype=float)
 
@@ -2881,6 +3172,25 @@ def cmd_tempo(args):
     emit(done=True, **out)
 
 
+def cmd_sync(args):
+    """Where written notes (a karaoke's) fall against the voice of this audio (vocal_sync.py)."""
+    import vocal_sync
+    audio, work = Path(args.inp), Path(args.workdir)
+    if not audio.exists():
+        fail(f"No existe el audio: {audio}")
+    notes = json.loads(Path(args.notes).read_text(encoding="utf-8-sig"))
+    work.mkdir(parents=True, exist_ok=True)
+    device = pick_device(args.device)
+    vocals = audio
+    if not args.is_vocals:
+        vocals = work / "vocals.wav"
+        cmd_separate(argparse.Namespace(inp=str(audio), out=str(vocals), model=args.sep_model, device=device))
+    progress("sync", 50, "Comparando las notas con la voz…")
+    out = vocal_sync.run(vocals, notes, device)
+    progress("sync", 100, "Notas comparadas con la voz")
+    emit(done=True, **out)
+
+
 # ── main ─────────────────────────────────────────────────────────────────
 
 def main(argv=None):
@@ -2931,11 +3241,21 @@ def main(argv=None):
     p.add_argument("--engine", default="auto", choices=["auto", "beat_this", "librosa"])
     p.add_argument("--device", default="auto")
 
+    p = sub.add_parser("sync", help="how far written notes are from the voice of an audio")
+    p.add_argument("--in", dest="inp", required=True)
+    p.add_argument("--notes", required=True, help="json [[start ms, end ms, midi], …]")
+    p.add_argument("--workdir", required=True)
+    p.add_argument("--is-vocals", action="store_true", help="the audio is already the voice alone")
+    p.add_argument("--sep-model", default="htdemucs_ft")
+    p.add_argument("--device", default="auto")
+
     p = sub.add_parser("url", help="songs from YouTube / YouTube Music / Spotify links")
     p.add_argument("--check", action="store_true", help="are yt-dlp and ffmpeg installed")
     p.add_argument("--resolve", default="", help="links (one per line): the songs they hold")
     p.add_argument("--song", default="", help="a song (json from --resolve) to download with its lyrics and cover")
+    p.add_argument("--lyrics", default="", help="a song (json) whose lyrics the user is looking for; --out: where its audio is, if downloaded")
     p.add_argument("--out", default="")
+    p.add_argument("--last-try", action="store_true", help="do not ask for a newer yt-dlp: do what can be done with this one")
     p = sub.add_parser("learn", help="learn from the user's corrections of the generated vocals")
     p.add_argument("--roots", default="", help="the editor's song data folders, separated by ;")
     p.add_argument("--status", action="store_true")
@@ -2965,7 +3285,8 @@ def main(argv=None):
     p.add_argument("--voices", type=int, default=1, help="1 = lead only, 2 = + one harmony, 3 = + two harmonies")
     p.add_argument("--arrangement", default="auto", choices=["auto", "solo", "coros", "duet-alt", "duet-harm", "trio"],
                    help="what the voices are: auto | solo | coros (1 singer + backing) | duet-alt (two singers taking turns) | duet-harm (two at once) | trio")
-    p.add_argument("--singers", default="auto", choices=["auto", "force", "off"], help="duet detection: auto | force two singers | off")
+    p.add_argument("--singers", default="auto", choices=["auto", "force", "off", "voice"],
+                   help="duet detection: auto | force two singers | off | voice (with duet-alt: ( ) are coros, not the second singer)")
     p.add_argument("--harmony-mode", default="poly", choices=["poly", "legacy"],
                    help="poly = Basic Pitch on the backing stem (V2 = upper voice, V3 = lower); legacy = CREPE + second karaoke pass")
     p.add_argument("--karaoke-model", default=KARAOKE_MODEL)
@@ -2974,7 +3295,7 @@ def main(argv=None):
     try:
         {"check": cmd_check, "separate": cmd_separate, "pitch": cmd_pitch, "align": cmd_align,
          "notes": cmd_notes, "karaoke": cmd_karaoke, "convert": cmd_convert, "tempo": cmd_tempo, "run": cmd_run,
-         "learn": cmd_learn, "url": cmd_url}[args.cmd](args)
+         "learn": cmd_learn, "url": cmd_url, "sync": cmd_sync}[args.cmd](args)
     except SystemExit:
         raise
     except KeyboardInterrupt:

@@ -29,6 +29,8 @@ Abre **IA → Generar la voz con IA…** (`Ctrl+Shift+G`).
 
 En **¿Qué voces hay en la canción?** elige si canta una persona, si hay coros o si es un dueto. En la letra, pon los coros entre paréntesis; **Marcas ⓘ** explica las demás marcas.
 
+En un dueto de un hombre y una mujer, cada uno sale con su letra y su propio tono. La primera vez se descarga un modelo de 527 MB. Revisa quién canta cada frase: si falla, márcalo en la letra y genera otra vez. Si cantan dos hombres o dos mujeres, o sus voces se parecen mucho, el resultado es peor.
+
 Las armonías fallan más que la voz principal: compáralas con la grabación y corrígelas en [Armonías](../armonias/).
 
 ## Aprender de tus correcciones

@@ -34,7 +34,7 @@ VOCAL_STEMS = ("vocals.ogg", "vocals_1.ogg", "vocals.opus", "vocals.wav", "vocal
 
 def default_roots() -> list[Path]:
     appdata = os.environ.get("APPDATA")
-    return [Path(appdata) / "MidiLyricEditor" / "canciones"] if appdata else []
+    return [Path(appdata) / n / "canciones" for n in ("MidiLyricEditor", "MidiChartsAutoEditor")] if appdata else []
 
 
 # ── finding the corrected songs ───────────────────────────────────────────────

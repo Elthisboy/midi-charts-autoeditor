@@ -116,7 +116,7 @@ def _bar_start(sigs: list[tuple[float, float]], q: float) -> float:
 
 
 def features(onsets: list[dict], beat_of, ms_of, sigs) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """onsets: [{t, end (ms), lanes (sorted), hopo, toms}] in time order."""
+    """onsets: [{t, end (ms), lanes (sorted), hopo, strum, toms}] in time order (hopo / strum = forced by a marker)."""
     n = len(onsets)
     beats = np.array([_snap(beat_of(o["t"])) for o in onsets])
     x = np.zeros((n, NF), np.float32)
@@ -144,6 +144,7 @@ def features(onsets: list[dict], beat_of, ms_of, sigs) -> tuple[np.ndarray, np.n
         x[i, f + 2] = math.log2(max(gn, 1 / 64)) / 4
         x[i, f + 3] = math.log2(sus) / 3 if sus > 1 / 3 else -1.5
         x[i, f + 4] = bool(o.get("hopo"))
+        x[i, f + 5] = bool(o.get("strum"))
         x[i, f + 7] = bool(auto)
         x[i, f + 11] = mpb / 1000.0
         x[i, f + 12] = dens / 16

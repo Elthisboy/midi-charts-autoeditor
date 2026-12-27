@@ -29,6 +29,7 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
     private bool _guitar = true;
     private bool _keys;
     private bool _starPower = true;
+    private bool _completeExpert = true;
     private bool _structure = true;
     private bool _writeSections = true;
     private bool _guitarFill = true;
@@ -108,7 +109,7 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
     {
         OnPropertyChanged(name);
         OnPropertyChanged(name + "On");
-        OnPropertyChanged(nameof(ReplaceInfo)); OnPropertyChanged(nameof(HasExistingNotes));
+        ExistingChanged();
         OnPropertyChanged(nameof(GenerateHint));
         Raise();
     }
@@ -168,12 +169,12 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
     public string GuitarEngineHint => GuitarEngines.Options.First(o => o.Key == _guitarEngine).Hint;
 
     /// <summary>The own charter model runs (MERT, ≈ 380 MB the first time).</summary>
-    private bool UsesCharter => (_drums && _drumEngine == DrumEngines.Charter) || (_bass && _bassEngine is not (BassEngines.Ours or BassEngines.Fretformer3))
+    private bool UsesCharter => (_drums && (_drumEngine is DrumEngines.Charter or DrumEngines.Fusion)) || (_bass && _bassEngine is not (BassEngines.Ours or BassEngines.Fretformer3))
                                 || (_guitar && _guitarEngine == GuitarEngines.Charter);
 
     /// <summary>Fretformer 3 (Autochart) writes a part, or the guitar's chords.</summary>
     private bool UsesFretformer3 => (_guitar && GuitarEngines.UsesFretformer(_guitarEngine)) || (_drums && DrumEngines.UsesFretformer(_drumEngine))
-                                    || (_bass && _bassEngine == BassEngines.Fretformer3);
+                                    || (_bass && BassEngines.UsesFretformer(_bassEngine));
 
     // ── MuScriptor: Hugging Face account and weights ─────────────────
 
@@ -304,6 +305,38 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
     public string GuitarInfo => StemInfo(_guitarStems, "se separa de la mezcla con Demucs (6 pistas; menos limpio que una pista propia).");
     public string KeysInfo => StemInfo(_keysStems, "se separa de la mezcla con Demucs (pista «piano»; si no hay teclado saldrán notas de otros instrumentos).");
 
+    // ── tracks that came without Expert ───────────────────────────────
+
+    private InstrumentTrack? TrackOf(InstrumentType t) => _main.InstrumentTracks.FirstOrDefault(x => x.Instrument == t);
+
+    /// <summary>Ticked tracks with notes on lower difficulties only.</summary>
+    private List<InstrumentTrack> WithoutExpert =>
+        new[] { (_drums, InstrumentType.Drums), (_bass, InstrumentType.Bass), (_guitar, InstrumentType.Guitar), (_keys, InstrumentType.Keys) }
+            .Where(p => p.Item1).Select(p => TrackOf(p.Item2)).OfType<InstrumentTrack>().Where(t => ExpertFromLower.GuideOf(t) is not null).ToList();
+
+    public bool HasTracksWithoutExpert => WithoutExpert.Count > 0;
+
+    /// <summary>Only write the difficulties those tracks lack, following the ones they have (<see cref="ExpertFromLower"/>).</summary>
+    public bool CompleteExpert { get => _completeExpert; set { _completeExpert = value; ExistingChanged(); } }
+
+    private bool Completes(InstrumentTrack t) => _completeExpert && ExpertFromLower.GuideOf(t) is not null;
+
+    public string CompleteExpertLabel
+    {
+        get
+        {
+            var names = WithoutExpert.Select(t => t.Name).ToList();
+            var list = names.Count < 2 ? string.Concat(names) : string.Join(", ", names.SkipLast(1)) + " y " + names[^1];
+            return $"Hacer solo las dificultades que faltan (Expert incluida) en {list}, sin tocar las que ya hay";
+        }
+    }
+
+    private void ExistingChanged()
+    {
+        OnPropertyChanged(nameof(CompleteExpert)); OnPropertyChanged(nameof(HasTracksWithoutExpert)); OnPropertyChanged(nameof(CompleteExpertLabel));
+        OnPropertyChanged(nameof(ReplaceInfo)); OnPropertyChanged(nameof(HasExistingNotes));
+    }
+
     public string ReplaceInfo
     {
         get
@@ -312,7 +345,8 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
             foreach (var (on, t) in new[] { (_drums, InstrumentType.Drums), (_bass, InstrumentType.Bass), (_guitar, InstrumentType.Guitar), (_keys, InstrumentType.Keys) })
             {
                 if (!on) continue;
-                var track = _main.InstrumentTracks.FirstOrDefault(x => x.Instrument == t);
+                var track = TrackOf(t);
+                if (track is not null && Completes(track)) continue;      // nothing it has is touched
                 int n = track?.NotesByDifficulty.Values.Sum(c => c.Count) ?? 0;
                 if (n > 0) parts.Add($"{track!.Name} ({n} notas en todas las dificultades)");
             }
@@ -571,10 +605,18 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
         if (_result is null) return;
         var grid = _main.BuildTempoGrid();
         int total = 0;
+        var keepPhrases = new HashSet<InstrumentType>();
         foreach (var (on, t) in new[] { (_drums, InstrumentType.Drums), (_bass, InstrumentType.Bass), (_guitar, InstrumentType.Guitar), (_keys, InstrumentType.Keys) })
         {
             if (!on || _result.For(t) is null) continue;
             var notes = ChartAiImporter.Build(_result, t, grid);
+            if (TrackOf(t) is { } track && Completes(track))
+            {
+                var guide = ExpertFromLower.GuideOf(track);
+                notes = ExpertFromLower.Complete(track, notes[Difficulty.Expert], grid);
+                if (track.PhrasesOf(PhraseKind.StarPower).Any()) keepPhrases.Add(t);
+                AppendLog($"{track.Name}: Expert hecha desde el audio siguiendo {guide}; escritas {string.Join(", ", notes.Keys.OrderDescending())}, las demás no se tocan.");
+            }
             total += _main.ImportInstrumentNotes(t, notes);
         }
         AppendLog($"{total} notas importadas.");
@@ -588,8 +630,8 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
         {
             var done = new List<InstrumentType>();
             foreach (var (on, t) in new[] { (_drums, InstrumentType.Drums), (_bass, InstrumentType.Bass), (_guitar, InstrumentType.Guitar), (_keys, InstrumentType.Keys) })
-                if (on && _result.For(t) is not null) done.Add(t);
-            AppendLog(_main.AutoStarPower(vocals: false, instruments: true, only: done, guitarSolos: manual));
+                if (on && _result.For(t) is not null && !keepPhrases.Contains(t)) done.Add(t);
+            if (done.Count > 0) AppendLog(_main.AutoStarPower(vocals: false, instruments: true, only: done, guitarSolos: manual));
         }
         else if (manual.Count > 0 && _guitar && _result.For(InstrumentType.Guitar) is not null)
             AppendLog($"{_main.SetSolos(InstrumentType.Guitar, manual)} solos de guitarra marcados.");

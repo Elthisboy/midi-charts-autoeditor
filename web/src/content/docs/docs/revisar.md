@@ -12,4 +12,10 @@ Haz doble clic en un aviso para ir a ese punto. Algunos se pueden arreglar con u
 
 La revisión de instrumentos busca notas repetidas, acordes imposibles, sostenidos que se pisan, dificultades vacías y Star Power sin notas.
 
+## Una colección entera
+
+En la pantalla de inicio, **Analizar una carpeta de canciones** revisa todas las canciones de una carpeta. Tú eliges qué arreglar.
+
+## Antes de compartir
+
 Que no haya avisos no significa que el chart suene bien. Reprodúcelo entero antes de compartirlo.

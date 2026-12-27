@@ -11,9 +11,11 @@ public static class Edition
 #if PUBLIC_EDITION
     public static bool IsPublic => true;
     public static string AppName => "Midi Charts AutoEditor";
+    public static string FolderName => "MidiChartsAutoEditor";
 #else
     public static bool IsPublic => false;
     public static string AppName => "MIDI Lyric Editor";
+    public static string FolderName => "MidiLyricEditor";
 #endif
 
     /// <summary>The help text; the public edition's leaves out MuScriptor and says where its source is.</summary>

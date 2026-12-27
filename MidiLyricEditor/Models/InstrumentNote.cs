@@ -41,11 +41,20 @@ public class InstrumentNote : INotifyPropertyChanged
     public bool IsHopo
     {
         get => _isHopo;
-        set { _isHopo = value; OnPropertyChanged(); }
+        set { _isHopo = value; if (value) IsStrum = false; OnPropertyChanged(); }
     }
 
     /// <summary>HOPO state as loaded from the file; used to detect user changes on save.</summary>
     public bool SourceHopo { get; set; }
+
+    /// <summary>
+    /// Forced strum (MIDI marker base + 6): so close to the note before that the game would make it a
+    /// HOPO by itself, but it has to be strummed. A note that <see cref="IsHopo"/> is never one.
+    /// </summary>
+    public bool IsStrum { get; set; }
+
+    /// <summary>Strum state as loaded from the file; the markers are only rewritten when a note changed.</summary>
+    public bool SourceStrum { get; set; }
 
     /// <summary>
     /// Pro drums: the yellow / blue / green pad (lanes 2–4) is a tom instead of a cymbal
@@ -116,6 +125,8 @@ public class InstrumentNote : INotifyPropertyChanged
         Lane       = Lane,
         IsHopo     = IsHopo,
         SourceHopo = SourceHopo,
+        IsStrum    = IsStrum,
+        SourceStrum = SourceStrum,
         IsTom      = IsTom,
         SourceTom  = SourceTom,
         IsGhost    = IsGhost,

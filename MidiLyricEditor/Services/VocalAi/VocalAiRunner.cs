@@ -55,6 +55,8 @@ public sealed class VocalAiRequest
     public int Voices { get; init; } = 1;
     /// <summary>auto | solo | coros | duet-alt | duet-harm | trio — what the voices are (see <see cref="VocalArrangement"/>).</summary>
     public string Arrangement { get; init; } = "auto";
+    /// <summary>A duet whose lyrics come from the web: ( ) are backing vocals there, not the second singer's lines.</summary>
+    public bool SingersByVoice { get; init; }
     /// <summary>«// rango: …», «// V2: arriba» lines for the generator (<see cref="VocalHints"/>), read after the lyrics.</summary>
     public string Hints { get; init; } = "";
 }
@@ -168,6 +170,32 @@ public static class VocalAiRunner
             throw new InvalidOperationException(lastError ?? $"La separación terminó con código {code}");
     }
 
+    /// <summary>
+    /// How far written notes (a karaoke's) are from the voice of <paramref name="audio"/>: separates the voice
+    /// unless it already is one, and slides the notes over what the own vocal model hears (vocal_sync.py).
+    /// </summary>
+    public static async Task<VoiceSync> SyncAsync(string audio, bool isVocals, IEnumerable<VocalNote> notes, string workDir,
+                                                  IProgress<VocalAiProgress>? progress, CancellationToken ct)
+    {
+        Directory.CreateDirectory(workDir);
+        var json = Path.Combine(workDir, "sync_notes.json");
+        await File.WriteAllTextAsync(json, JsonSerializer.Serialize(
+            notes.OrderBy(n => n.StartMs).Select(n => new[] { Math.Round(n.StartMs, 1), Math.Round(n.EndMs, 1), n.MidiPitch })), ct);
+        VoiceSync? result = null;
+        string? lastError = null;
+        int code = await VocalAiEnvironment.RunAsync(VocalAiEnvironment.PythonExe,
+            $"\"{VocalAiEnvironment.ScriptPath}\" sync --in \"{audio}\" --notes \"{json}\" --workdir \"{workDir}\"" + (isVocals ? " --is-vocals" : ""), null, ct,
+            onStdout: line =>
+            {
+                if (!TryParse(line, out var doc)) return;
+                if (doc.RootElement.TryGetProperty("done", out _)) result = JsonSerializer.Deserialize<VoiceSync>(line, JsonOpts);
+                else if (doc.RootElement.TryGetProperty("error", out var err)) lastError = err.GetString();
+                else if (doc.RootElement.TryGetProperty("stage", out _) && progress is not null)
+                    progress.Report(JsonSerializer.Deserialize<VocalAiProgress>(line, JsonOpts)!);
+            });
+        return result ?? throw new InvalidOperationException(lastError ?? $"La comprobación de la voz terminó con código {code}");
+    }
+
     /// <summary>Runs the whole pipeline; returns the parsed <c>vocalai.json</c>.</summary>
     public static async Task<VocalAiResult> RunAsync(VocalAiRequest req, IProgress<VocalAiProgress> progress,
                                                      IProgress<string> log, CancellationToken ct)
@@ -189,6 +217,7 @@ public static class VocalAiRunner
         }
         if (req.Voices >= 2) args += $" --voices {Math.Clamp(req.Voices, 2, 3)}";
         if (req.Arrangement is { Length: > 0 } and not "auto") args += $" --arrangement {req.Arrangement}";
+        if (req.SingersByVoice) args += " --singers voice";
         var hintsPath = Path.Combine(req.WorkDir, "hints.txt");
         if (req.Hints.Trim().Length > 0)
         {
@@ -226,6 +255,7 @@ public static class VocalAiRunner
     {
         JsonElement? result = null;
         string? lastError = null;
+        bool outdated = false;
         int code = await VocalAiEnvironment.RunAsync(VocalAiEnvironment.PythonExe,
             $"\"{VocalAiEnvironment.ScriptPath}\" url {args}", log, ct,
             onStdout: line =>
@@ -233,7 +263,11 @@ public static class VocalAiRunner
                 if (!TryParse(line, out var doc)) { log?.Report(line); return; }
                 var root = doc.RootElement;
                 if (root.TryGetProperty("done", out _)) result = root.Clone();
-                else if (root.TryGetProperty("error", out var err)) lastError = err.GetString();
+                else if (root.TryGetProperty("error", out var err))
+                {
+                    lastError = err.GetString();
+                    outdated = root.TryGetProperty("outdated", out var o) && o.ValueKind == JsonValueKind.True;
+                }
                 else if (root.TryGetProperty("stage", out var st))
                 {
                     var msg = root.TryGetProperty("msg", out var m) ? m.GetString() ?? "" : "";
@@ -241,8 +275,18 @@ public static class VocalAiRunner
                     else progress?.Report(new VocalAiProgress(st.GetString() ?? "", root.TryGetProperty("pct", out var p) ? p.GetDouble() : 0, msg));
                 }
             });
+        if (result is null && outdated) throw new DownloaderOutdatedException(lastError ?? "yt-dlp está desactualizado");
         return result ?? throw new InvalidOperationException(lastError ?? $"El descargador terminó con código {code}");
     }
+
+    private static readonly DownloaderRetry Retry = new(VocalAiEnvironment.UpdateDownloaderAsync, DownloaderVersionAsync);
+
+    /// <summary>A call that goes to YouTube: when it turns away an old yt-dlp, updates it and tries once more.</summary>
+    private static Task<JsonElement> YouTubeCallAsync(string args, IProgress<VocalAiProgress>? progress, IProgress<string>? log, CancellationToken ct)
+        => Retry.RunAsync(lastTry => UrlCallAsync(lastTry ? args + " --last-try" : args, progress, log, ct), progress, log, ct);
+
+    private static async Task<string> DownloaderVersionAsync(CancellationToken ct)
+        => (await UrlCallAsync("--check", null, null, ct)).TryGetProperty("version", out var v) ? v.GetString() ?? "" : "";
 
     /// <summary>yt-dlp and ffmpeg are in the AI environment.</summary>
     public static async Task<bool> UrlToolsReadyAsync(CancellationToken ct)
@@ -256,7 +300,7 @@ public static class VocalAiRunner
     public static async Task<List<UrlSongInfo>> ResolveUrlsAsync(IEnumerable<string> urls, IProgress<string>? log, CancellationToken ct)
     {
         var list = string.Join(" ", urls.Select(u => u.Trim()).Where(u => u.Length > 0).Select(u => u.Replace("\"", "")));
-        var r = await UrlCallAsync($"--resolve \"{list}\"", null, log, ct);
+        var r = await YouTubeCallAsync($"--resolve \"{list}\"", null, log, ct);
         return JsonSerializer.Deserialize<List<UrlSongInfo>>(r.GetProperty("songs").GetRawText(), JsonOpts) ?? [];
     }
 
@@ -267,8 +311,24 @@ public static class VocalAiRunner
         Directory.CreateDirectory(outDir);
         var json = Path.Combine(outDir, "song-request.json");
         await File.WriteAllTextAsync(json, JsonSerializer.Serialize(song), ct);
-        var r = await UrlCallAsync($"--song \"{json}\" --out \"{outDir}\"", progress, log, ct);
+        var r = await YouTubeCallAsync($"--song \"{json}\" --out \"{outDir}\"", progress, log, ct);
         return JsonSerializer.Deserialize<UrlSongInfo>(r.GetRawText(), JsonOpts) ?? song;
+    }
+
+    /// <summary>
+    /// The user looks for the lyrics of one song (LRCLIB). <paramref name="outDir"/>: where its audio is, if it was downloaded.
+    /// Plain is empty when there are none; a doubtful result comes with its note.
+    /// </summary>
+    public static async Task<UrlLyrics> FindUrlLyricsAsync(UrlSongInfo song, string outDir, CancellationToken ct)
+    {
+        var json = Path.Combine(Path.GetTempPath(), "mle_lyrics_" + Guid.NewGuid().ToString("N") + ".json");
+        await File.WriteAllTextAsync(json, JsonSerializer.Serialize(song), ct);
+        try
+        {
+            var r = await UrlCallAsync($"--lyrics \"{json}\" --out \"{outDir}\"", null, null, ct);
+            return JsonSerializer.Deserialize<UrlLyrics>(r.GetRawText(), JsonOpts) ?? new UrlLyrics();
+        }
+        finally { File.Delete(json); }
     }
 
     // ── learning from the user's corrections ──────────────────────────
@@ -420,6 +480,40 @@ public static class VocalAiRunner
     }
 }
 
+/// <summary>Written notes against the voice of an audio (vocal_sync.py).</summary>
+public sealed class VoiceSync
+{
+    /// <summary>Under this the offset is left alone: the measure itself can be that far off.</summary>
+    public const double MinCorrectionMs = 30;
+
+    /// <summary>What to add to the notes.</summary>
+    [JsonPropertyName("offset_ms")] public double OffsetMs { get; set; }
+    /// <summary>How much better that offset is than any other (0.27 or more on the right voice, 0.02 on another song's).</summary>
+    [JsonPropertyName("margin")] public double Margin { get; set; }
+    /// <summary>The notes are the ones sung in this audio.</summary>
+    [JsonPropertyName("sure")] public bool Sure { get; set; }
+    /// <summary>Stretches of 30 s that could be checked on their own, and the ones that ask for another offset.</summary>
+    [JsonPropertyName("windows")] public int Windows { get; set; }
+    [JsonPropertyName("off")] public List<OffStretch> Off { get; set; } = [];
+
+    public sealed class OffStretch
+    {
+        [JsonPropertyName("ms")] public double Ms { get; set; }
+        [JsonPropertyName("offset_ms")] public double OffsetMs { get; set; }
+    }
+
+    /// <summary>Several stretches ask for another offset: another version of the song, one offset cannot fix it.</summary>
+    public bool Drifts => Sure && Off.Count >= 2 && Off.Count >= 0.25 * Windows;
+    /// <summary>What to add to the notes, or 0 when they are fine or nothing can be said.</summary>
+    public double CorrectionMs => Sure && Math.Abs(OffsetMs) >= MinCorrectionMs ? OffsetMs : 0;
+
+    /// <summary>What the user should look at, or null.</summary>
+    public string? Warning =>
+        !Sure ? "no se reconoce la voz del karaoke en el audio: puede ser otra canción, otra versión o un instrumental"
+        : Drifts ? $"la voz se descuadra desde {MidiLyricService.FormatMs(Off[0].Ms)}: el audio parece otra versión de la canción"
+        : null;
+}
+
 public sealed class TempoEstimate
 {
     [JsonPropertyName("bpm")] public double Bpm { get; set; }
@@ -509,8 +603,10 @@ public sealed class VocalAiSingers
 {
     [JsonPropertyName("two_singers")] public bool TwoSingers { get; set; }
     [JsonPropertyName("inter_similarity")] public double InterSimilarity { get; set; }
-    /// <summary>Lyric line index → 1 (first singer) or 2 (second singer).</summary>
+    /// <summary>Lyric line index → 1 (first singer), 2 (second singer) or 3 (both).</summary>
     [JsonPropertyName("lines")] public Dictionary<string, int> Lines { get; set; } = [];
+    /// <summary>The lines the user gave to another singer than the detector.</summary>
+    [JsonIgnore] public HashSet<int> Edited { get; } = [];
     /// <summary>Lyric line index → 0..1, how clearly the line belongs to its singer.</summary>
     [JsonPropertyName("confidence")] public Dictionary<string, double> Confidence { get; set; } = [];
     [JsonPropertyName("counts")] public List<int> Counts { get; set; } = [];
@@ -520,9 +616,20 @@ public sealed class VocalAiSingers
     public double ConfidenceOf(int line) => Confidence.TryGetValue(line.ToString(), out var c) ? c : 1.0;
     public void SetSinger(int line, int singer)
     {
+        if (SingerOf(line) != singer) Edited.Add(line);
         Lines[line.ToString()] = singer;
         Counts = [Lines.Values.Count(v => v == 1), Lines.Values.Count(v => v == 2)];
     }
+}
+
+/// <summary>One singer of a man + woman duet, heard on their own stem: what they sing alone and what both sing, at their own pitch.</summary>
+public sealed class VocalAiDuetVoice
+{
+    [JsonPropertyName("singer")] public int Singer { get; set; }
+    /// <summary>man · woman.</summary>
+    [JsonPropertyName("who")] public string Who { get; set; } = "";
+    [JsonPropertyName("notes")] public List<VocalAiNote> Notes { get; set; } = [];
+    [JsonPropertyName("phrases")] public List<VocalAiPhrase> Phrases { get; set; } = [];
 }
 
 public sealed class VocalAiResult
@@ -536,19 +643,83 @@ public sealed class VocalAiResult
     /// <summary>Backing-vocal lines, higher first (→ V2, then V3); empty without harmony detection.</summary>
     [JsonPropertyName("harmonies")] public List<VocalAiHarmony> Harmonies { get; set; } = [];
     [JsonPropertyName("singers")] public VocalAiSingers? Singers { get; set; }
+    /// <summary>A man and a woman: the voice of each one. Empty in any other song.</summary>
+    [JsonPropertyName("duet")] public List<VocalAiDuetVoice> Duet { get; set; } = [];
+
+    /// <summary>
+    /// A singer's own notes in a man + woman duet. The lines the user moved to this singer come from their stem when
+    /// they were heard there too, else from the main voice.
+    /// </summary>
+    private List<VocalAiNote> DuetNotes(int singer)
+    {
+        var own = Duet.First(v => v.Singer == singer).Notes;
+        if (Singers is not { Edited.Count: > 0 } s) return own;
+        var notes = own.Where(n => !s.Edited.Contains(n.Line)).ToList();
+        foreach (var line in s.Edited.Where(l => s.SingerOf(l) == singer || s.SingerOf(l) == 3))
+        {
+            var heard = own.Where(n => n.Line == line).ToList();
+            var written = Notes.Where(n => n.Line == line).ToList();
+            notes.AddRange(heard.Count(n => n.Text != "+") >= 0.8 * written.Count(n => n.Text != "+") ? heard : written);
+        }
+        return notes.OrderBy(n => n.Start).ToList();
+    }
+
+    /// <summary>Singer A becomes B and B becomes A.</summary>
+    public void SwapSingers()
+    {
+        if (Singers is not { } s) return;
+        foreach (var key in s.Lines.Keys.ToList()) if (s.Lines[key] is 1 or 2) s.Lines[key] = 3 - s.Lines[key];
+        s.Counts = [s.Lines.Values.Count(v => v == 1), s.Lines.Values.Count(v => v == 2)];
+        if (Duet.Count == 0) return;
+        foreach (var v in Duet) v.Singer = 3 - v.Singer;
+        foreach (var n in Notes) if (n.Singer is 1 or 2) n.Singer = 3 - n.Singer;
+    }
+
+    /// <summary>The singers of a previous session, with the user's changes.</summary>
+    public void RestoreSingers(IReadOnlyDictionary<string, int> saved)
+    {
+        if (Singers is not { } s) return;
+        var solo = saved.Where(kv => kv.Value is 1 or 2 && s.Lines.GetValueOrDefault(kv.Key) is 1 or 2).ToList();
+        if (Duet.Count > 0 && solo.Count(kv => s.Lines[kv.Key] != kv.Value) * 2 > solo.Count) SwapSingers();
+        foreach (var (k, v) in saved) if (int.TryParse(k, out var line)) s.SetSinger(line, v);
+    }
 
     /// <summary>Who sings a lyric line of a duet (the detector's or the user's answer; 1 without one).</summary>
     public int LineSinger(int line) => Singers?.SingerOf(line) ?? 1;
-    /// <summary>Who sings a note of a duet: its own tag (( ) words, { } words = the other one of the line's singer), else the line's singer.</summary>
-    public int SingerOfNote(VocalAiNote n) => n.Singer > 0 ? n.Singer : n.Singer == -1 ? 3 - LineSinger(n.Line) : LineSinger(n.Line);
+    /// <summary>Who sings a note of a duet: its own tag (( ) words, { } words = the other one of the line's singer), else the line's singer (3 = both).</summary>
+    public int SingerOfNote(VocalAiNote n) => n.Singer > 0 ? n.Singer : n.Singer == -1 ? LineSinger(n.Line) == 2 ? 1 : 2 : LineSinger(n.Line);
     /// <summary>The lead notes / phrases of one singer of a duet ([both] words belong to every singer).</summary>
     public List<VocalNote> SingerNotes(int singer, VoiceId voice) =>
-        Convert(Notes.Where(n => n.IsBoth || SingerOfNote(n) == singer).ToList(), voice);
+        Duet.Count == 2 ? Convert(DuetNotes(singer), voice) :
+        Convert(Notes.Where(n => Sings(n, singer)).ToList(), voice);
+    private bool Sings(VocalAiNote n, int singer) => n.IsBoth || SingerOfNote(n) is var s && (s == singer || s == 3);
     public List<VocalPhrase> SingerPhrases(int singer, VoiceId voice)
     {
-        var lines = Notes.Where(n => n.IsBoth || SingerOfNote(n) == singer).Select(n => n.Line).ToHashSet();
-        return Convert(Phrases.Where(p => lines.Contains(p.Line)).ToList(), voice);
+        if (Duet.Count != 2)
+        {
+            var lines = Notes.Where(n => Sings(n, singer)).Select(n => n.Line).ToHashSet();
+            return Convert(Phrases.Where(p => lines.Contains(p.Line)).ToList(), voice);
+        }
+        // around what this singer sings of the line, which may be only its end
+        var phrases = new List<VocalAiPhrase>();
+        double before = 0;
+        foreach (var g in DuetNotes(singer).GroupBy(n => n.Line).OrderBy(g => g.Min(n => n.Start)))
+        {
+            double start = g.Min(n => n.Start), end = g.Max(n => n.End);
+            if (phrases.Count > 0) phrases[^1].End = Math.Min(phrases[^1].End, start);
+            phrases.Add(new() { Line = g.Key, Start = Math.Min(start, Math.Max(before, start - 0.05)), End = end + 0.05 });
+            before = phrases[^1].End;
+        }
+        return Convert(phrases, voice);
     }
+    /// <summary>Takes the ( ) and { } words out of the lead lines (a duet writes them there, with their singer).</summary>
+    public void DropBacking()
+    {
+        if (Notes.RemoveAll(n => n.Part is "backing" or "over" or "over3") == 0) return;
+        var left = Notes.Select(n => n.Line).ToHashSet();
+        Phrases.RemoveAll(p => !left.Contains(p.Line));
+    }
+
     /// <summary>Who is singing lead at a time of a duet (the note there, else the nearest within 300 ms); 0 = nobody.</summary>
     public int SingerAt(double startS)
     {
@@ -643,6 +814,12 @@ public sealed class UrlSongInfo
 {
     [JsonPropertyName("title")] public string Title { get; set; } = "";
     [JsonPropertyName("artist")] public string Artist { get; set; } = "";
+    /// <summary>Other names seen in the link (channel, credits, the film): they help to find the lyrics.</summary>
+    [JsonPropertyName("alt_artists")] public List<string> AltArtists { get; set; } = [];
+    /// <summary>The user corrected the artist or the title: they are not changed again.</summary>
+    [JsonPropertyName("edited")] public bool Edited { get; set; }
+    /// <summary>The lyrics are not looked for: the user gave them, or wants only the instruments.</summary>
+    [JsonPropertyName("skip_lyrics")] public bool SkipLyrics { get; set; }
     [JsonPropertyName("album")] public string Album { get; set; } = "";
     [JsonPropertyName("year")] public string Year { get; set; } = "";
     [JsonPropertyName("genre")] public string Genre { get; set; } = "";
@@ -652,6 +829,10 @@ public sealed class UrlSongInfo
     [JsonPropertyName("query")] public string Query { get; set; } = "";
     [JsonPropertyName("thumbnail")] public string Thumbnail { get; set; } = "";
     [JsonPropertyName("source")] public string Source { get; set; } = "";
+    /// <summary>Two different artists sing it, by its credits (the list's «Dueto» box starts from here).</summary>
+    [JsonPropertyName("duet")] public bool Duet { get; set; }
+    /// <summary>Who sings, as credited; may be empty.</summary>
+    [JsonPropertyName("singers")] public string Singers { get; set; } = "";
     // after downloading
     [JsonPropertyName("audio")] public string Audio { get; set; } = "";
     [JsonPropertyName("cover")] public string Cover { get; set; } = "";
@@ -659,4 +840,13 @@ public sealed class UrlSongInfo
     [JsonPropertyName("synced")] public bool HasSyncedLyrics { get; set; }
     /// <summary>Where the lyrics came from: lrclib, youtube-subs (written by people) or youtube-auto (YouTube's automatic captions).</summary>
     [JsonPropertyName("lyrics_source")] public string LyricsSource { get; set; } = "";
+    /// <summary>What to know about the lyrics found, or what LRCLIB has that is not surely this song.</summary>
+    [JsonPropertyName("lyrics_note")] public string LyricsNote { get; set; } = "";
+}
+
+/// <summary>The lyrics found for a song of the link list.</summary>
+public sealed class UrlLyrics
+{
+    [JsonPropertyName("plain")] public string Plain { get; set; } = "";
+    [JsonPropertyName("note")] public string Note { get; set; } = "";
 }

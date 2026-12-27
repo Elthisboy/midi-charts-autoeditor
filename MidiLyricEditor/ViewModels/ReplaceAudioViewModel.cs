@@ -22,6 +22,9 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
     private bool _fixSpeed;
     private int _quality = 1;
     private AudioAlignResult? _align;
+    private double _measuredOffsetMs;
+    private bool _acceptRisk;
+    private AudioQualityReport? _oldQuality, _newQuality;
     private bool _isBusy;
     private bool _isDetecting;
     private string _status = "Elige el audio nuevo: puede ser .ogg, .mp3, .wav, .flac o .m4a.";
@@ -99,6 +102,8 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
         // a file the game already plays is copied as it is (no loss): moving the chart is then better
         _moveChart = _newAudio is not null && Playable(_newAudio);
         _align = null;
+        _newQuality = null;
+        _acceptRisk = false;
         _offsetMs = 0;
         _fixSpeed = false;
         RaiseAll();
@@ -123,6 +128,8 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(OffsetLabel));
             OnPropertyChanged(nameof(ModeInfo));
             OnPropertyChanged(nameof(Warning));
+            OnPropertyChanged(nameof(NeedsConfirm));
+            Raise();
         }
     }
 
@@ -130,9 +137,49 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
 
     public string AlignInfo => _align is null
         ? "Pulsa «Detectar» para comparar las dos grabaciones."
+        : _align.Kind == RecordingKind.Different ? SongAudioEditor.Mismatch(_align.Kind)
+        : _align.Kind == RecordingKind.Edited ? SongAudioEditor.Mismatch(_align.Kind) + " " + SectionsText
         : Math.Abs(_align.OffsetMs) < 10
             ? $"Las dos empiezan igual ({_align.ConfidenceLabel}). No hace falta mover nada."
             : $"El audio nuevo empieza {Math.Abs(_align.OffsetMs) / 1000.0:0.###} s {(_align.OffsetMs > 0 ? "más tarde" : "más pronto")} ({_align.ConfidenceLabel}).";
+
+    /// <summary>Which stretches line up and where, for a recording with something cut or added.</summary>
+    private string SectionsText => string.Join("; ", (_align?.Sections ?? []).Select(s =>
+        $"de {MidiLyricService.FormatMs(Math.Max(0, s.FromMs))} a {MidiLyricService.FormatMs(s.ToMs)}, {s.LagMs / 1000.0:+0.##;-0.##;0} s")) + ".";
+
+    // ── quality ───────────────────────────────────────────────────────
+
+    /// <summary>The new file against the current one: better, the same or worse, and in what.</summary>
+    public string QualityInfo
+    {
+        get
+        {
+            if (_newQuality is not { } q) return _newAudio is null ? "" : "Revisando la calidad…";
+            var facts = new List<string>();
+            if (q.Kbps > 0) facts.Add($"{q.Kbps} kbps");
+            facts.Add(q.CutoffHz is { } c ? $"agudos hasta {c / 1000:0.#} kHz" : "agudos completos");
+            facts.AddRange(q.Problems);
+            facts.AddRange(q.Notes);
+            string verdict = _oldQuality is not { } old ? ""
+                : old.WorseIn(q) is { Count: > 0 } worse ? "⚠ Peor que el actual: " + string.Join(", ", worse) + ". "
+                : q.WorseIn(old).Count > 0 ? "✓ Mejor que el actual. " : "Calidad parecida a la del actual. ";
+            return verdict + "(" + string.Join(" · ", facts) + ")";
+        }
+    }
+
+    public bool IsWorse => _newQuality is { } q && (q.IsBad || _oldQuality?.WorseIn(q).Count > 0);
+
+    /// <summary>The recordings do not match, or the shift was changed by hand: only on the user's word.</summary>
+    public bool NeedsConfirm => _align is { } a && (a.Kind is RecordingKind.Different or RecordingKind.Edited
+        || a.Kind == RecordingKind.Same && (Math.Abs(_offsetMs - _measuredOffsetMs) > SyncCheck.MaxErrorMs
+                                            || HasDrift && !_fixSpeed && Math.Abs(a.DriftPercent) / 100 * a.ReferenceMs > SyncCheck.MaxErrorMs));
+
+    /// <summary>«Sustituir de todas formas».</summary>
+    public bool AcceptRisk
+    {
+        get => _acceptRisk;
+        set { _acceptRisk = value; OnPropertyChanged(); Raise(); }
+    }
 
     public bool HasDrift => _align?.HasDrift == true;
 
@@ -144,7 +191,14 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
     public bool FixSpeed
     {
         get => _fixSpeed && HasDrift;
-        set { _fixSpeed = value; OnPropertyChanged(); OnPropertyChanged(nameof(ModeInfo)); }
+        set
+        {
+            _fixSpeed = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ModeInfo));
+            OnPropertyChanged(nameof(NeedsConfirm));
+            Raise();
+        }
     }
 
     public bool IsDetecting { get => _isDetecting; private set { _isDetecting = value; OnPropertyChanged(); Raise(); } }
@@ -158,11 +212,27 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
         {
             var reference = _main.LoadedAudioPaths.ToList();
             var candidate = _newAudio;
-            var result = await Task.Run(() => AudioAlign.Estimate(reference, candidate));
+            var (result, was, now) = await Task.Run(() =>
+            {
+                // of several stems, the biggest file speaks for the quality of the set
+                var main = reference.Where(File.Exists).OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault();
+                return (AudioAlign.Estimate(reference, candidate),
+                        _oldQuality ?? (main is null ? null : AudioQuality.Analyze(main)),
+                        AudioQuality.Analyze(candidate));
+            });
+            if (candidate != _newAudio) return;             // another file was chosen meanwhile
+            (_oldQuality, _newQuality) = (was, now);
             _align = result;
+            _acceptRisk = false;
             OffsetMs = result.OffsetMs;
+            _measuredOffsetMs = _offsetMs;
+            // a big change of speed also changes the pitch: playing the audio back at its old speed fixes both
+            if (Math.Abs(result.DriftPercent) >= 1) MoveChart = false;
             _fixSpeed = result.HasDrift;
-            Status = result.Confidence < 0.2
+            Status = result.Kind is RecordingKind.Different or RecordingKind.Edited
+                ? "Las dos grabaciones no cuadran enteras: elige otro archivo o confirma que lo quieres igualmente."
+                : result.Kind == RecordingKind.Same ? "Comparación hecha: las dos grabaciones cuadran de principio a fin."
+                : result.Confidence < 0.2
                 ? "El resultado es poco fiable: repróducelo y ajusta los milisegundos a mano si hace falta."
                 : "Comparación hecha.";
         }
@@ -216,7 +286,9 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
         get
         {
             if (_newAudio is null) return "";
-            bool copy = _moveChart && Playable(_newAudio) && !(FixSpeed && HasDrift);
+            bool copy = _moveChart && Playable(_newAudio);
+            if (copy && FixSpeed && HasDrift)
+                return $"Se copia tal cual (sin recodificar) y el chart se mueve {_offsetMs:+0;-0;0} ms y ajusta su tempo ({_align!.DriftPercent:+0.###;-0.###} %) para seguirlo.";
             if (copy)
                 return Math.Abs(_offsetMs) < 0.5
                     ? "Se copia tal cual, sin recodificar: calidad idéntica al archivo original."
@@ -228,7 +300,7 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
         }
     }
 
-    public bool NeedsQuality => _newAudio is not null && !(_moveChart && Playable(_newAudio) && !(FixSpeed && HasDrift));
+    public bool NeedsQuality => _newAudio is not null && !(_moveChart && Playable(_newAudio));
 
     public int Quality
     {
@@ -270,7 +342,7 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
     public string Log { get => _log; private set { _log = value; OnPropertyChanged(); } }
 
-    public bool CanApply => _newAudio is not null && !_isBusy && !_isDetecting && _main.SongFolder is not null;
+    public bool CanApply => _newAudio is not null && !_isBusy && !_isDetecting && _main.SongFolder is not null && (!NeedsConfirm || _acceptRisk);
 
     private async Task ApplyAsync()
     {
@@ -293,6 +365,7 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
                 Speed = FixSpeed ? _align!.SpeedFix : 1.0,
                 Quality = QualityValue,
                 Lossless = Lossless,
+                Force = _acceptRisk,
             }, new Progress<string>(Append));
 
             _main.ReloadSongFromDisk();
@@ -328,6 +401,7 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
             nameof(HasNew), nameof(NewName), nameof(NewInfo), nameof(OffsetMs), nameof(OffsetLabel), nameof(AlignInfo),
             nameof(HasDrift), nameof(DriftInfo), nameof(FixSpeed), nameof(MoveChart), nameof(AdjustAudio), nameof(ModeIndex),
             nameof(ModeInfo), nameof(NeedsQuality), nameof(Warning), nameof(CurrentInfo), nameof(CurrentExtra),
+            nameof(QualityInfo), nameof(IsWorse), nameof(NeedsConfirm), nameof(AcceptRisk),
         })
             OnPropertyChanged(name);
         Raise();

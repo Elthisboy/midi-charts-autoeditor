@@ -179,6 +179,56 @@ def generate_parts(mix_wav: Path, ai_root: Path, progress, parts: list[str], dif
         clean_cache(base)
 
 
+DEAF_S = 2.5            # the models miss what sounds this close to the start of the file
+OPENING_S, QUIET_S = 25.0, 3.0
+
+
+def first_sound(y, sr: int) -> float:
+    """Seconds to the first thing that is heard (25 dB under the loudest of the opening)."""
+    import numpy as np
+    hop = max(1, sr // 50)
+    m = np.abs(y).mean(axis=1) if y.ndim > 1 else np.abs(y)
+    level = np.sqrt(np.add.reduceat(m ** 2, np.arange(0, len(m), hop)) / hop)
+    top = float(level.max(initial=0.0))
+    return float(np.argmax(level > top * 10 ** (-25 / 20)) * hop / sr) if top > 1e-4 else 1e9
+
+
+def opening(mix_wav: Path, ai_root: Path, progress, rows: dict) -> dict:
+    """
+    What each part plays before the first note Fretformer wrote, when the song sounds from the very start: a chord at
+    0.3 s is lost because nothing comes before it. The first seconds are heard again with silence in front, and only
+    the notes before the first one are taken (with silence before the whole song it writes far fewer notes).
+    Changes rows; {part: how many attacks}.
+    """
+    import numpy as np
+    import soundfile as sf
+    with sf.SoundFile(str(mix_wav)) as f:
+        sr = f.samplerate
+        y = f.read(int(OPENING_S * sr), dtype="float32", always_2d=True)
+    t0 = first_sound(y, sr)
+    late = [p for p, r in rows.items() if p != "errors" and r and t0 < DEAF_S and min(x["t"] for x in r) > t0 * 1000 + 400]
+    if not late:
+        return {}
+    folder = Path(tempfile.mkdtemp(prefix="mle_opening_"))
+    try:
+        wav = folder / "opening.wav"
+        sf.write(str(wav), np.concatenate([np.zeros((int(QUIET_S * sr), y.shape[1]), np.float32), y]), sr)
+        res = generate_parts(wav, ai_root, progress, late)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    out = {}
+    for p in late:
+        first = min(x["t"] for x in rows[p])
+        early = [{**x, "t": x["t"] - QUIET_S * 1000} for x in res.get(p) or []]
+        early = [x for x in early if 0 <= x["t"] < min(first - 100, (t0 + DEAF_S) * 1000)]
+        for x in early:                                     # it does not ring over the first note there was
+            x["len"] = min(x["len"], max(0, first - 60 - x["t"]))
+        if early:
+            rows[p] = early + rows[p]
+            out[p] = len({x["t"] for x in early})
+    return out
+
+
 def generate(mix_wav: Path, ai_root: Path, progress, difficulty: str = "expert") -> Path:
     """The guitar as a .chart (kept for callers that read the file)."""
     rows = generate_parts(mix_wav, ai_root, progress, ["guitar"], difficulty)
@@ -240,9 +290,32 @@ def _timing(text: str):
     return blocks, ms
 
 
+NATURAL_HOPO = 65 / 192          # beats: a single note this close to another colour is a HOPO by itself in a .chart
+
+
+def play_states(onsets: dict[int, set], res: int, forced: set, taps: set) -> dict[int, dict]:
+    """How the game plays each tick of a .chart. «N 5» does not mean HOPO: it turns the natural state
+    around, so on a note that already was a HOPO it asks for a strum. {tick: {hopo, tap, strum, force}}:
+    strum = it would be a HOPO by itself but the chart wants it strummed; force = a HOPO only because
+    of its marker (what the markers of a .mid say, and what the reducer was trained on)."""
+    out, prev = {}, None
+    shown = lambda lanes: {0 if l == 7 else l for l in lanes}    # open notes go to green
+    for tick in sorted(onsets):
+        lanes = onsets[tick]
+        natural = (prev is not None and len(lanes) == 1 and lanes != onsets[prev]
+                   and tick - prev <= NATURAL_HOPO * res)
+        tap = tick in taps
+        hopo = natural != (tick in forced) or tap
+        if natural and hopo and not tap and shown(lanes) == shown(onsets[prev]):
+            hopo = False                                         # open → green ends up as the same colour twice
+        out[tick] = {"hopo": hopo, "tap": tap, "strum": natural and not hopo, "force": hopo and not natural}
+        prev = tick
+    return out
+
+
 def read_chart(path: Path, track: str = "ExpertSingle") -> list[dict]:
-    """Notes of one track in ms: [{t, len, lane, hopo, tap}] (open notes go to green). A json written
-    by generate() reads back as it was."""
+    """Notes of one track in ms: [{t, len, lane, hopo, tap, strum, force}] (open notes go to green; the
+    flags are play_states'). A json written by generate() reads back as it was."""
     if path.suffix == ".json":
         return json.loads(path.read_text(encoding="utf-8"))
     blocks, ms = _timing(path.read_text(encoding="utf-8-sig", errors="replace"))
@@ -257,12 +330,17 @@ def read_chart(path: Path, track: str = "ExpertSingle") -> list[dict]:
         elif lane == 6:
             taps.add(tick)
         elif lane <= 4 or lane == 7:
-            notes.append((tick, 0 if lane == 7 else lane, ln))
+            notes.append((tick, lane, ln))
+    onsets: dict[int, set] = {}
+    for tick, lane, _ in notes:
+        onsets.setdefault(tick, set()).add(lane)
+    m = re.search(r"Resolution\s*=\s*(\d+)", blocks.get("Song", ""))
+    states = play_states(onsets, int(m.group(1)) if m else 192, forced, taps)
     out = []
-    for tick, lane, ln in sorted(set(notes)):
+    for tick, lane, ln in sorted({(t, 0 if l == 7 else l, ln) for t, l, ln in notes}):
         t = ms(tick)
         out.append({"t": round(t, 1), "len": round(ms(tick + ln) - t, 1) if ln else 0.0, "lane": lane,
-                    "hopo": tick in forced, "tap": tick in taps})
+                    **states[tick]})
     return out
 
 

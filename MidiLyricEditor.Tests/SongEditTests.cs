@@ -253,6 +253,23 @@ public class SongEditTests
         Assert.False(align.HasDrift);
     }
 
+    /// <summary>The Vorbis encoder overflows on a sound that dies away to almost nothing.</summary>
+    [Fact]
+    public void AudioThatFadesToAlmostNothingIsStillWritten()
+    {
+        var dir = TempDir();
+        var source = Path.Combine(dir, "a.wav");
+        using (var w = new WaveFileWriter(source, WaveFormat.CreateIeeeFloatWaveFormat(44100, 2)))
+            for (int i = 0; i < 44100 * 6; i++)
+            {
+                float g = (float)Math.Pow(10, -i / 44100.0 * 3);        // 60 dB less every second
+                w.WriteSample(g * (float)Math.Sin(i * 0.05));
+                w.WriteSample(-g * (float)Math.Sin(i * 0.05));
+            }
+        var r = AudioEdit.Run(new AudioEditOptions { Source = source, Destination = Path.Combine(dir, "a.ogg"), FadeInMs = 0 });
+        Assert.InRange(r.DurationMs, 5950, 6100);
+    }
+
     [Fact]
     public void FindsNoOffsetBetweenTheSameRecording()
     {

@@ -39,7 +39,7 @@ public sealed class NewProjectViewModel : INotifyPropertyChanged
 
         // A song opened inside the UltraStar installation cannot be written to: put it in Música.
         bool writable = SongProject.IsWritable(folder);
-        _root = writable ? folder : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "MidiLyricEditor");
+        _root = writable ? folder : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), Services.Edition.FolderName);
         if (!writable) _subfolder = true;
 
         // A karaoke .txt next to the audio: its voice can be the start of the chart.

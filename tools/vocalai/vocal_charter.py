@@ -75,7 +75,7 @@ def features(y: np.ndarray, rmvpe) -> np.ndarray:
 
 def load_rmvpe(dev: str):
     from rmvpe import RmvpePitch, ensure_weights
-    ai = Path(os.environ.get("LOCALAPPDATA", "")) / "MidiLyricEditor" / "ai"
+    ai = Path(os.environ.get("MLE_AI_DIR") or Path(os.environ.get("LOCALAPPDATA", "")) / "MidiLyricEditor" / "ai")
     return RmvpePitch(ensure_weights(Path(os.environ.get("MLE_RMVPE_DIR") or (ai / "rmvpe"))), dev)
 
 
@@ -368,9 +368,105 @@ def apply_hints(P: np.ndarray, hints: dict | None, use_range: bool = True) -> np
     return P
 
 
-def transcribe(wav: Path, device: str, sylls: list | None = None, hints: dict | None = None) -> list[dict]:
+CUT_COST = 3.5            # what one more note inside a word has to win
+CUT_ONSET = 2.0           # weight of the onsets heard (log odds)
+CUT_FLOOR = 0.02          # a frame's pitch probability never counts for less
+CUT_MIN = 3               # frames of the shortest note
+CUT_EXTRA = 5             # notes a word may have over its syllables
+CUT_MAX = 1200            # frames of the longest word looked at (24 s)
+
+
+def best_cut(P: np.ndarray, O: np.ndarray, sylls: int) -> list[tuple[int, int, int]] | None:
+    """
+    The notes [(first frame, end frame, midi)] that explain these frames best: each note is worth the
+    log-probability of its pitch while the voice sounds, each cut the onset heard there less CUT_COST.
+    At least one note per syllable. None when they do not fit.
+    """
+    n, sylls = len(P), max(1, sylls)
+    if n < CUT_MIN * sylls or n > CUT_MAX:
+        return None
+    sung = P[:, 1:TALKY]
+    logp = np.log(np.maximum(sung / np.maximum(sung.sum(axis=1, keepdims=True), 1e-6), CUT_FLOOR)) * (1.0 - P[:, :1])
+    acc = np.vstack([np.zeros(sung.shape[1]), np.cumsum(logp, axis=0)])
+    worth = np.full((n + 1, n + 1), -1e9)
+    for j in range(CUT_MIN, n + 1):
+        worth[:j - CUT_MIN + 1, j] = (acc[j] - acc[:j - CUT_MIN + 1]).max(axis=1)
+    on = np.clip(O[:, 0], 0.02, 0.98)
+    start = CUT_ONSET * np.log(on / (1 - on)) - CUT_COST
+    kmax = min(sylls + CUT_EXTRA, n // CUT_MIN)
+    best = np.full((kmax + 1, n + 1), -1e9)
+    back = np.zeros((kmax + 1, n + 1), int)
+    best[1] = worth[0]
+    for k in range(2, kmax + 1):
+        x = (best[k - 1][:n] + start)[:, None] + worth[:n]
+        back[k], best[k] = x.argmax(axis=0), x.max(axis=0)
+    k = max(range(sylls, kmax + 1), key=lambda q: best[q, n])
+    if best[k, n] < -1e8:
+        return None
+    cuts = [n]
+    for q in range(k, 1, -1):
+        cuts.append(int(back[q, cuts[-1]]))
+    cuts.append(0)
+    cuts.reverse()
+    return [(a, b, int((acc[b] - acc[a]).argmax()) + LO) for a, b in zip(cuts, cuts[1:])]
+
+
+def recut(notes: list[dict], P: np.ndarray, O: np.ndarray) -> list[dict]:
+    """
+    Every word sung again on the notes that explain best what was heard (best_cut), between the start and
+    the end the word already has: no more slides nobody sings, and the pitch changes where the voice
+    changes. The syllables keep their text on the note that starts nearest to them. Bench (8 songs, from
+    the mix): onsets F1 0.808 → 0.826, notes 0.653 → 0.680, melody 0.768 → 0.784;
+    10 songs never looked at while tuning: 0.676 → 0.707, 0.552 → 0.582, 0.745 → 0.761.
+    """
+    notes = sorted(notes, key=lambda x: x["start"])
+    words: list[list[dict]] = []
+    for x in notes:
+        slide = str(x.get("text", "")).startswith("+")
+        same = words and (x.get("line"), x.get("word")) == (words[-1][0].get("line"), words[-1][0].get("word"))
+        if words and (slide or (same and x.get("word", -1) not in (None, -1))):
+            words[-1].append(x)
+        else:
+            words.append([x])
+    out: list[dict] = []
+    for i, word in enumerate(words):
+        a, b = float(word[0]["start"]), float(word[-1]["end"])
+        if i + 1 < len(words):
+            b = min(b, float(words[i + 1][0]["start"]))
+        if len({(x.get("line"), x.get("word")) for x in word}) > 1:
+            out.extend(word)                # a slide of another word: two singers at once, leave it
+            continue
+        sylls = [x for x in word if not str(x.get("text", "")).startswith("+")]
+        i0, i1 = int(round(a / FRAME_S)), min(len(P), int(round(b / FRAME_S)))
+        cut = best_cut(P[i0:i1], O[i0:i1], len(sylls)) if sylls and i1 > i0 else None
+        if not cut:
+            out.extend(word)
+            continue
+        starts = [a] + [(i0 + c[0]) * FRAME_S for c in cut[1:]]
+        ends = starts[1:] + [b]
+        # each syllable on the free note nearest to where it was, in order
+        at, k = {0: 0}, 0
+        for s in range(1, len(sylls)):
+            last = len(cut) - (len(sylls) - s)
+            k = min(range(k + 1, last + 1), key=lambda c: abs(starts[c] - float(sylls[s]["start"])))
+            at[k] = s
+        cur = sylls[0]
+        for c, (s0, e0) in enumerate(zip(starts, ends)):
+            if c in at:
+                cur = sylls[at[c]]
+            m = dict(cur)
+            m["start"], m["end"], m["midi"] = round(s0, 3), round(e0, 3), cut[c][2]
+            if c not in at:
+                m["text"] = "+"
+            out.append(m)
+    return out
+
+
+def transcribe(wav: Path, device: str, sylls: list | None = None, hints: dict | None = None,
+               probs: list | None = None) -> list[dict]:
     """The melody of a vocal stem, note by note (same format as SOME). sylls: the aligned syllables (s),
-    for the models that use them; hints: the user's key and range (hints.py)."""
+    for the models that use them; hints: the user's key and range (hints.py); probs: gets [P, O], what
+    recut needs."""
     nets, meta = load(device)
     th = meta.get("thresholds", {})
     if os.environ.get("MLE_VOCAL_TH"):                   # "voiced,onset" (bench)
@@ -378,4 +474,7 @@ def transcribe(wav: Path, device: str, sylls: list | None = None, hints: dict | 
         th = {"voiced": v, "onset": o}
     x = features(load16(wav), load_rmvpe(device))
     P, O = predict_ensemble(x, nets, device, sylls)
-    return decode(apply_hints(P, hints), O, th.get("voiced", 0.5), th.get("onset", 0.5))
+    P = apply_hints(P, hints)
+    if probs is not None:
+        probs[:] = [P, O]
+    return decode(P, O, th.get("voiced", 0.5), th.get("onset", 0.5))

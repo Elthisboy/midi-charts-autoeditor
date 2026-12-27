@@ -60,6 +60,10 @@
         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <TextBlock Text="{Binding ReplaceInfo}" Style="{StaticResource Hint}" Foreground="#E0A040" Margin="0,0,0,6"
                        Visibility="{Binding HasExistingNotes, Converter={StaticResource BoolToVis}}" />
+            <CheckBox Content="{Binding CompleteExpertLabel}" IsChecked="{Binding CompleteExpert}" Margin="0,0,0,6"
+                      Foreground="{StaticResource Text.Fg}" AutomationProperties.Name="CompletarExpert"
+                      Visibility="{Binding HasTracksWithoutExpert, Converter={StaticResource BoolToVis}}"
+                      ToolTip="La pista tiene notas pero no Expert. La IA escucha la canción y escribe Expert alrededor de las notas de la dificultad más alta que ya hay, con sus colores. Las dificultades que falten se hacen desde ese Expert. Sin marcar, se reemplaza la pista entera." />
             <CheckBox Content="Al importar, seguir con «Generar voz con IA»" IsChecked="{Binding ThenVoice}" Margin="0,0,0,6"
                       Foreground="{StaticResource Text.Fg}" AutomationProperties.Name="SeguirConVoz"
                       ToolTip="Es lo que hace «Generación rápida» desde la ventana principal (Ctrl+Shift+Q): instrumentos y después la voz" />
@@ -207,7 +211,7 @@
                                 </DockPanel>
                                 <TextBlock Text="{Binding GuitarEngineHint}" Style="{StaticResource Hint}" Margin="0,4,0,0" />
                                 <CheckBox Content="Guitarra arcade: nunca compases vacíos mientras la banda toca" IsChecked="{Binding GuitarFill}" Style="{StaticResource Opt}" AutomationProperties.Name="GuitarFill"
-                                          ToolTip="Como en Guitar Hero: una sola guitarra que hace de rítmica, solista y de otros instrumentos (teclado si no hay pista de teclado, vientos, cuerdas, acordeón…). Primero el riff (sea de quien sea), luego la guitarra; cuando la guitarra deja de tocar, lo toma quien esté tocando. El bajo solo rellena cuando no suena ningún instrumento melódico. Con Fretformer 3 o el modelo propio no hace falta: dejan los silencios donde los dejan los charts oficiales" />
+                                          ToolTip="Como en Guitar Hero: una sola guitarra que hace de rítmica, solista y de otros instrumentos (teclado si no hay pista de teclado, vientos, cuerdas, acordeón…). Primero el riff (sea de quien sea), luego la guitarra; cuando la guitarra deja de tocar, lo toma quien esté tocando. El bajo solo rellena cuando no suena ningún instrumento melódico. Con Fretformer 3: si está marcada y no se genera teclado, la guitarra toca también su riff; sin marcar, o si se genera el teclado, calla donde calla la guitarra. Con el modelo propio no hace falta: ya deja esos silencios" />
                                 <DockPanel Margin="0,6,0,0">
                                     <TextBlock Text="Solos:" Style="{StaticResource Label}" />
                                     <TextBox Text="{Binding Solos, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TbTextBox}" VerticalAlignment="Center" AutomationProperties.Name="Solos"

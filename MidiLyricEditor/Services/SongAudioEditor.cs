@@ -1,5 +1,6 @@
 using System.IO;
 using Melanchall.DryWetMidi.Core;
+using Melanchall.DryWetMidi.Interaction;
 
 namespace MidiLyricEditor.Services;
 
@@ -21,8 +22,17 @@ public sealed class ReplaceAudioOptions
     /// </summary>
     public bool MoveChart { get; init; }
 
-    /// <summary>Speed correction for a master that runs at another speed (1 = none).</summary>
+    /// <summary>
+    /// How much faster than normal the new audio has to be played to run like the old one (1 = the same
+    /// speed). Moving the chart, its tempo follows the new audio instead and the file is left alone.
+    /// </summary>
     public double Speed { get; init; } = 1.0;
+
+    /// <summary>
+    /// The user saw the warning and wants it anyway: a recording that does not match, or a shift that
+    /// is not the one measured. Without it nothing is replaced in those cases.
+    /// </summary>
+    public bool Force { get; init; }
 
     public float Quality { get; init; } = AudioEdit.MaxQuality;
 
@@ -61,18 +71,34 @@ public sealed class SongEditReport
     public string BackupFolder { get; set; } = "";
     public SongTimeEditReport? Chart { get; set; }
 
+    /// <summary>How the chart sits on the new audio, measured before anything is replaced (null = could not be measured).</summary>
+    public SyncCheck? Sync { get; set; }
+
     public string Summary
     {
         get
         {
             var parts = new List<string> { $"{Fmt(OldLengthMs)} → {Fmt(NewLengthMs)}" };
             if (Chart is { } chart && chart.Text != "sin cambios") parts.Add(chart.Text);
+            if (Sync is { } sync) parts.Add(sync.Text);
             if (BackupFolder.Length > 0) parts.Add($"copia en {BackupFolder}");
             return string.Join("  ·  ", parts);
         }
     }
 
     public static string Fmt(double ms) => $"{(int)(ms / 60000)}:{(int)(ms / 1000) % 60:00}";
+}
+
+/// <summary>Chart against audio after the change: how far each third of the song is from where it was (ms; + = the chart is late).</summary>
+public sealed record SyncCheck(double StartMs, double MiddleMs, double EndMs)
+{
+    /// <summary>Beyond this the notes are felt off the music.</summary>
+    public const double MaxErrorMs = 30;
+    public double Worst => new[] { StartMs, MiddleMs, EndMs }.Max(Math.Abs);
+    public bool Ok => Worst <= MaxErrorMs;
+    public string Text => Ok
+        ? $"sincronía comprobada (error máximo {Worst:0} ms)"
+        : $"desincronizado: {StartMs:+0;-0;0} ms al principio, {MiddleMs:+0;-0;0} ms en medio, {EndMs:+0;-0;0} ms al final";
 }
 
 /// <summary>
@@ -180,7 +206,26 @@ public static class SongAudioEditor
 
         var old = SongAudio(o.Folder);
         var report = new SongEditReport { OldLengthMs = old.Select(a => AudioEdit.TryDurationMs(a) ?? 0).DefaultIfEmpty(0).Max() };
-        bool untouched = o.MoveChart && Math.Abs(o.Speed - 1.0) < 1e-6 && Playable(o.NewAudio);
+        bool untouched = o.MoveChart && Playable(o.NewAudio);
+
+        // the edited chart first, in memory: it is what gets checked against the new audio
+        var before = MidiFile.Read(o.MidiPath, MidiLyricService.ReadingSettings);
+        var file = MidiFile.Read(o.MidiPath, MidiLyricService.ReadingSettings);
+        if (o.MoveChart)
+        {
+            if (Math.Abs(o.OffsetMs) > 0.5)
+            {
+                // exact milliseconds, not bars: the chart has to land on the new recording
+                report.Chart = SongTimeEdit.Apply(file, new SongTimeEditOptions { CutStartMs = -o.OffsetMs, SnapToBar = false });
+                log?.Report($"Chart movido {o.OffsetMs:+0;-0} ms");
+            }
+            if (Math.Abs(o.Speed - 1.0) > 1e-7 && HasNotes(file))
+            {
+                // the song starts at OffsetMs now; from there on every moment comes Speed times later
+                ChartResync.Apply(file, t => (o.Speed - 1.0) * (t - o.OffsetMs), []);
+                log?.Report($"Tempo del chart ajustado a la grabación nueva ({(o.Speed - 1) * 100:+0.###;-0.###} %)");
+            }
+        }
 
         var work = PrepareWork(o.Folder);
         double newLength;
@@ -202,35 +247,125 @@ public static class SongAudioEditor
                 {
                     Source = o.NewAudio,
                     Destination = target,
-                    StartMs = o.MoveChart ? 0 : o.OffsetMs,
+                    StartMs = o.MoveChart ? 0 : o.OffsetMs / o.Speed,      // the cut happens after the speed change
                     FadeInMs = o.MoveChart || o.OffsetMs <= 1 ? 0 : 15,
-                    Speed = o.Speed,
+                    Speed = o.MoveChart ? 1.0 : o.Speed,
                     Quality = o.Quality,
                 }, null, ct);
                 newLength = result.DurationMs;
                 report.Lines.Add($"{Path.GetFileName(target)} · {SongEditReport.Fmt(result.DurationMs)} · {result.Bytes / 1048576.0:0.0} MB · {result.SampleRate / 1000.0:0.#} kHz");
             }
 
-            moved = SwapIn(o.Folder, old, work, report, log);
+            if (old.Count > 0)
+            {
+                log?.Report("Comprobando la sincronía…");
+                var (kind, sync) = CheckSync(old, target, before, file, ct);
+                report.Sync = sync;
+                if (sync is not null) log?.Report(sync.Text);
+                else log?.Report(kind == RecordingKind.Unknown ? "La sincronía no se puede medir en un audio tan corto." : Mismatch(kind));
+                if (!o.Force && kind is RecordingKind.Different or RecordingKind.Edited)
+                    throw new InvalidOperationException(Mismatch(kind) + " No se ha cambiado nada.");
+                if (!o.Force && sync is { Ok: false })
+                    throw new InvalidOperationException($"El chart quedaría {sync.Text}. No se ha cambiado nada: pulsa «Detectar de nuevo» o marca «Sustituir de todas formas».");
+            }
+
+            byte[] midiBefore = File.ReadAllBytes(o.MidiPath);
+            var oldChart = Path.Combine(Path.GetTempPath(), $"mle-antes-{Guid.NewGuid():N}.mid");
+            var swap = new Swap(o.Folder);
+            try
+            {
+                File.WriteAllBytes(oldChart, midiBefore);
+                moved = SwapIn(o.Folder, old, work, report, log, swap);
+                FinishChart(file, o.MidiPath, newLength);
+                SongData.RecordAudioChange(o.Folder, moved, oldChart);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("replace audio: se restaura", ex);
+                swap.Undo();
+                File.WriteAllBytes(o.MidiPath, midiBefore);
+                throw;
+            }
+            finally { try { File.Delete(oldChart); } catch { /* a temp file */ } }
         }
         finally { TryDelete(work); }
-        SongData.RecordAudioChange(o.Folder, moved, o.MidiPath);
 
-        var file = MidiFile.Read(o.MidiPath, MidiLyricService.ReadingSettings);
-        if (o.MoveChart && Math.Abs(o.OffsetMs) > 0.5)
-        {
-            // exact milliseconds, not bars: the chart has to land on the new recording
-            report.Chart = SongTimeEdit.Apply(file, new SongTimeEditOptions { CutStartMs = -o.OffsetMs, SnapToBar = false });
-            log?.Report($"Chart movido {o.OffsetMs:+0;-0} ms");
-        }
-        FinishChart(file, o.MidiPath, newLength);
         UpdateIni(o.Folder, newLength, o.MoveChart ? o.OffsetMs : 0);
         report.NewLengthMs = newLength;
         log?.Report($"Listo: {report.Summary}");
         return report;
     }
 
+    /// <summary>What to tell the user when the two recordings do not line up as a whole.</summary>
+    public static string Mismatch(RecordingKind kind) => kind switch
+    {
+        RecordingKind.Edited => "La grabación nueva tiene partes cortadas o añadidas: ningún desfase único la cuadra entera.",
+        RecordingKind.Different => "La grabación nueva no coincide con la actual: parece otra versión (directo, remezcla…) u otra canción.",
+        _ => "",
+    };
+
+    private static bool HasNotes(MidiFile file) => file.GetTrackChunks().Any(t => t.Events.OfType<NoteOnEvent>().Any(n => n.Velocity > 0));
+
+    /// <summary>
+    /// Where every note of the old chart went, against where the same music went from the old audio to
+    /// the new one. Measured on the finished files, so it also catches a mistake in the edit itself.
+    /// </summary>
+    internal static (RecordingKind, SyncCheck?) CheckSync(IReadOnlyList<string> oldAudio, string newAudio, MidiFile before, MidiFile after, CancellationToken ct = default)
+    {
+        var match = RecordingMatch.Compare(AudioAlign.Envelope(oldAudio), AudioAlign.Envelope([newAudio]), ct);
+        if (match.Kind != RecordingKind.Same) return (match.Kind, null);
+        var a = NoteTimes(before);
+        var b = NoteTimes(after);
+        // notes only ever get lost at the front, so the two lists are paired from the end
+        int n = Math.Min(a.Count, b.Count);
+        if (n < 3) return (match.Kind, null);
+        var errors = a.TakeLast(n).Zip(b.TakeLast(n), (x, y) => (At: x, Error: y - match.At(x))).ToList();
+        double Part(int k)
+        {
+            var v = errors.Skip(k * n / 3).Take(Math.Max(1, (k + 1) * n / 3 - k * n / 3)).Select(e => e.Error).ToList();
+            return k switch { 0 => v[0], 2 => v[^1], _ => v[v.Count / 2] };
+        }
+        return (match.Kind, new SyncCheck(Part(0), Part(1), Part(2)));
+    }
+
+    /// <summary>Times of every note of the chart's parts, in order.</summary>
+    private static List<double> NoteTimes(MidiFile file)
+    {
+        var map = file.GetTempoMap();
+        var ticks = new List<long>();
+        foreach (var track in file.GetTrackChunks())
+        {
+            var name = track.Events.OfType<SequenceTrackNameEvent>().FirstOrDefault()?.Text ?? "";
+            if (!name.StartsWith("PART", StringComparison.OrdinalIgnoreCase) && !name.StartsWith("HARM", StringComparison.OrdinalIgnoreCase)) continue;
+            long at = 0;
+            foreach (var e in track.Events)
+            {
+                at += e.DeltaTime;
+                if (e is NoteOnEvent on && on.Velocity > 0 && (int)on.NoteNumber is >= 36 and <= 102) ticks.Add(at);
+            }
+        }
+        ticks.Sort();
+        return ticks.Select(t => MidiTime.TicksToMs(map, t)).ToList();
+    }
+
     // ── Shared steps ──────────────────────────────────────────────────
+
+    /// <summary>The files moved while replacing, so a failure halfway puts every one back.</summary>
+    private sealed class Swap(string folder)
+    {
+        private readonly List<(string From, string To)> _moves = [];
+        public void Move(string from, string to) { File.Move(from, to); _moves.Add((from, to)); }
+        public void Undo()
+        {
+            foreach (var (from, to) in Enumerable.Reverse(_moves))
+                try
+                {
+                    if (from.StartsWith(folder, StringComparison.OrdinalIgnoreCase)) File.Move(to, from, overwrite: true);
+                    else File.Delete(to);                       // a new file: it came from the work folder
+                }
+                catch (Exception ex) { AppLog.Write($"audio edit: no se pudo restaurar {from}: {ex.Message}"); }
+        }
+    }
 
     /// <summary>The game plays these as they are; anything else has to be re-encoded.</summary>
     private static bool Playable(string path) =>
@@ -254,27 +389,28 @@ public static class SongAudioEditor
     /// notes.mid this editor just rewrote, and it no longer matches the audio.
     /// </summary>
     /// <returns>Where the replaced audio files ended up.</returns>
-    private static List<string> SwapIn(string folder, IReadOnlyList<string> replaced, string work, SongEditReport report, IProgress<string>? log)
+    private static List<string> SwapIn(string folder, IReadOnlyList<string> replaced, string work, SongEditReport report, IProgress<string>? log, Swap? swap = null)
     {
+        swap ??= new Swap(folder);
         var backup = SongData.AudioBackupDir(folder);
         Directory.CreateDirectory(backup);
         var kept = new List<string>();
         foreach (var source in replaced)
         {
             var target = FreeName(backup, Path.GetFileName(source));
-            File.Move(source, target);
+            swap.Move(source, target);
             kept.Add(target);
         }
         foreach (var chart in Directory.GetFiles(folder, "*.chart"))
         {
-            File.Move(chart, FreeName(backup, Path.GetFileName(chart)));
+            swap.Move(chart, FreeName(backup, Path.GetFileName(chart)));
             report.Lines.Add($"{Path.GetFileName(chart)} movido a {BackupFolder} (el juego habría leído ese en vez del notes.mid)");
         }
         foreach (var made in Directory.GetFiles(work))
         {
             var target = Path.Combine(folder, Path.GetFileName(made));
             if (File.Exists(target)) File.Delete(target);
-            File.Move(made, target);
+            swap.Move(made, target);
             log?.Report($"{Path.GetFileName(target)} en su sitio");
         }
         report.BackupFolder = BackupFolder;

@@ -9,12 +9,18 @@ using MidiLyricEditor.Services.VocalAi;
 namespace MidiLyricEditor.ViewModels;
 
 /// <summary>One song of the link list: what was found and how its conversion went.</summary>
-public sealed class UrlSong : INotifyPropertyChanged
+public sealed partial class UrlSong : INotifyPropertyChanged
 {
     private bool _selected = true;
     private string _status = "";
+    private bool? _duet;
 
     public required UrlSongInfo Info { get; init; }
+    /// <summary>Two singers: each one gets a voice of their own (V1, V2). Starts as detected; the user has the last word.</summary>
+    public bool Duet { get => _duet ?? Info.Duet; set { _duet = value; OnPropertyChanged(); } }
+    public string DuetHint => (Info.Singers.Length > 0 ? $"Artistas: {Info.Singers}.\n" : "") +
+        (Info.Duet ? "Detectada como dueto. Desmárcala si en realidad canta una sola persona."
+                   : "No parece un dueto. Márcala si cantan dos personas por turnos.");
     public bool Selected { get => _selected; set { _selected = value; OnPropertyChanged(); } }
     public string Status { get => _status; set { _status = value; OnPropertyChanged(); } }
 
@@ -30,11 +36,15 @@ public sealed class UrlSong : INotifyPropertyChanged
 /// <summary>
 /// Songs from links, start to end: download the audio, the cover and the lyrics (LRCLIB), create the project
 /// on the beat of the audio, generate the voice with the AI from the lyrics (the same import as the window:
-/// lead, backing vocals in brackets as harmonies, duets), the instruments with the AI, star power, and export
+/// lead; each singer apart in the songs marked as duets, backing vocals only when asked), the instruments with the AI, star power, and export
 /// the finished folder. Nothing of the editor's open song is touched: each song is built off-screen.
 /// </summary>
 public sealed class UrlSongRunner(MainViewModel editor)
 {
+    /// <summary>Downloads a song with its lyrics and cover (the tests put their own).</summary>
+    public Func<UrlSongInfo, string, IProgress<VocalAiProgress>?, IProgress<string>?, CancellationToken, Task<UrlSongInfo>> Fetch { get; init; }
+        = VocalAiRunner.FetchUrlSongAsync;
+
     public async Task<List<BatchSongReport>> RunAsync(IReadOnlyList<UrlSong> songs, BatchOptions o, IProgress<BatchStep> step,
                                                       IProgress<string> log, CancellationToken ct)
     {
@@ -62,7 +72,8 @@ public sealed class UrlSongRunner(MainViewModel editor)
                     continue;
                 }
                 song.Status = "Convirtiendo…";
-                await ConvertAsync(song, o, dest, work, report, (text, pct) => step.Report(new BatchStep(index, songs.Count, song.Display, text, pct)), log, ct);
+                bool made = await ConvertAsync(song, o, dest, work, report, (text, pct) => step.Report(new BatchStep(index, songs.Count, song.Display, text, pct)), log, ct);
+                if (!made) continue;          // no lyrics: it waits for the user, the others go on
                 report.Ok = true;
                 song.Status = report.Message.Length > 0 ? "Lista ⚠" : "Lista";
                 log.Report($"OK {song.Display}: {report.VocalNotes} notas de voz" +
@@ -101,7 +112,8 @@ public sealed class UrlSongRunner(MainViewModel editor)
         return reports;
     }
 
-    private async Task ConvertAsync(UrlSong song, BatchOptions o, string dest, string work, BatchSongReport report,
+    /// <summary>False: nothing was made, because the lyrics were not found and the user has to say what to do.</summary>
+    private async Task<bool> ConvertAsync(UrlSong song, BatchOptions o, string dest, string work, BatchSongReport report,
                                     Action<string, double> stage, IProgress<string> log, CancellationToken ct)
     {
         if (Directory.Exists(work)) UltraStarBatchRunner.TryDelete(work);
@@ -111,7 +123,7 @@ public sealed class UrlSongRunner(MainViewModel editor)
         // ── 1. audio, cover and lyrics ────────────────────────────────
         stage("Descargando…", 1);
         var fetchProgress = new Progress<VocalAiProgress>(p => stage(p.Message, 1 + 0.11 * Math.Clamp(p.Pct, 0, 100)));
-        var info = await VocalAiRunner.FetchUrlSongAsync(song.Info, dl, fetchProgress, log, ct);
+        var info = await Fetch(song.Request(), dl, fetchProgress, log, ct);
         var audio = Path.Combine(dl, "song.ogg");
         if (!File.Exists(audio)) throw new InvalidOperationException("no se pudo descargar el audio");
         var title = info.Title.Length > 0 ? info.Title : song.Info.Title;
@@ -119,26 +131,38 @@ public sealed class UrlSongRunner(MainViewModel editor)
 
         string lyrics = "", lang = "en";
         var lyricsPath = Path.Combine(dl, "lyrics.txt");
-        if (File.Exists(lyricsPath))
+        bool given = song.Lyrics.Trim().Length > 0;
+        if (!song.InstrumentsOnly && (given || (info.HasLyrics && File.Exists(lyricsPath))))
         {
-            var raw = await File.ReadAllTextAsync(lyricsPath, ct);
+            var raw = given ? song.Lyrics : await File.ReadAllTextAsync(lyricsPath, ct);
+            if (LrcFile.LooksLikeLrc(raw)) raw = LrcFile.ToPlainLyrics(raw);
             lang = LyricsCheck.DetectLanguage(raw) ?? "en";
             // «[Intro]», «(Estrofa)», «[Coro x2]» go; «(oh oh)» stays: backing vocals
             lyrics = LyricsFixer.Fix(raw, lang, stripHeaders: true).Text;
-            var from = info.LyricsSource switch
+            var from = given ? "revisada en la lista" : info.LyricsSource switch
             {
                 "youtube-subs" => "de los subtítulos del vídeo",
                 "youtube-auto" => "de los subtítulos automáticos del vídeo",
                 _ => "de LRCLIB",
             };
             log.Report($"   Letra {from}: {lyrics.Split('\n').Count(l => l.Trim().Length > 0)} líneas ({(lang == "es" ? "español" : "inglés")})");
-            if (info.LyricsSource == "youtube-auto")
+            if (!given && info.LyricsSource == "youtube-auto")
                 report.Message = "letra de los subtítulos automáticos de YouTube: conviene revisarla";
+            else if (!given && info.LyricsNote.Length > 0)
+                report.Message = info.LyricsNote;
         }
-        else
+        if (lyrics.Trim().Length == 0)
         {
-            log.Report("   ⚠ Ni LRCLIB ni los subtítulos del vídeo tienen la letra: la canción sale solo con instrumentos.");
-            report.Message = "sin letra (sin voces)";
+            if (!song.InstrumentsOnly)
+            {
+                // minutes of work for a song without karaoke is not what was asked for: the user decides first
+                song.AskForLyrics(info.LyricsNote);
+                report.Message = "falta la letra";
+                log.Report($"⚠ {song.Display}: ni LRCLIB ni los subtítulos del vídeo tienen la letra" +
+                           (info.LyricsNote.Length > 0 ? $" ({info.LyricsNote})" : "") + ". No se ha creado: queda en la lista esperando la letra.");
+                return false;
+            }
+            log.Report("   Solo instrumentos, sin voces.");
         }
 
         // ── 2. the project, on the beat of the audio ──────────────────
@@ -197,9 +221,10 @@ public sealed class UrlSongRunner(MainViewModel editor)
                                           audio: (songAudio, false))
             {
                 LyricsText = lyrics,
-                Arrangement = VocalArrangement.Auto,
             };
             if (lang == "es") ai.IsSpanish = true; else ai.IsEnglish = true;
+            bool duet = song.Duet;
+            ai.SetSongVoices(duet, o.Harmonies);
             ai.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName is nameof(VocalAiViewModel.Progress) or nameof(VocalAiViewModel.StageText))
@@ -209,6 +234,7 @@ public sealed class UrlSongRunner(MainViewModel editor)
             ct.ThrowIfCancellationRequested();
             if (!ai.HasResult) throw new InvalidOperationException("las voces: " + ai.StageText);
             ai.ImportResult();
+            if (duet) log.Report($"   Dueto: V1 {vm.NotesOf(VoiceId.Harmony1).Count} notas, V2 {vm.NotesOf(VoiceId.Harmony2).Count} notas");
             ai.Closed();
             vm.ExportMidiTo(project.MidiPath);
         }
@@ -237,8 +263,9 @@ public sealed class UrlSongRunner(MainViewModel editor)
         report.Folder = UltraStarBatchRunner.ExportSong(service, work, dest, o, tracks, notes, totalMs);
         if (!o.KeepWorkFiles) UltraStarBatchRunner.TryDelete(dl);
         stage("Lista", 100);
+        return true;
     }
 
     public static string DownloadDir(BatchOptions o, UrlSong song) =>
-        Path.Combine(o.Destination, UltraStarBatchRunner.WorkFolderName, "_descargas", song.FolderName);
+        Path.Combine(o.Destination, UltraStarBatchRunner.WorkFolderName, "_descargas", song.DownloadName);
 }

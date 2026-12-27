@@ -411,6 +411,7 @@
                                                 <TextBlock DockPanel.Dock="Left" Text="{Binding TimeLabel}" Foreground="{StaticResource Text.Dim}" FontSize="11" Width="34" VerticalAlignment="Center" />
                                                 <RadioButton DockPanel.Dock="Left" Content="A" IsChecked="{Binding IsA}" GroupName="{Binding GroupName}" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{StaticResource Text.Fg}" />
                                                 <RadioButton DockPanel.Dock="Left" Content="B" IsChecked="{Binding IsB}" GroupName="{Binding GroupName}" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{StaticResource Text.Fg}" />
+                                                <RadioButton DockPanel.Dock="Left" Content="AB" IsChecked="{Binding IsBoth}" GroupName="{Binding GroupName}" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{StaticResource Text.Fg}" ToolTip="La cantan los dos" />
                                                 <TextBlock DockPanel.Dock="Left" Text="{Binding UncertainMark}" Foreground="#E0A040" FontWeight="Bold" Width="10" VerticalAlignment="Center" ToolTip="El detector no estaba seguro de esta línea" />
                                                 <TextBlock Text="{Binding Text}" Foreground="{StaticResource Text.Fg}" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text}" />
                                             </DockPanel>

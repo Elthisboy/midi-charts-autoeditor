@@ -117,6 +117,20 @@ public class UltraStarParseTests
     }
 
     [Fact]
+    public void Relative_files_count_each_line_from_the_previous_break()
+    {
+        var relative = UltraStarSong.Parse("#BPM:120\n#GAP:500\n#RELATIVE:yes\n: 0 4 0 uno\n: 4 2 0  dos\n- 7 10\n: 0 4 0 tres\n- 6 8\n: 2 4 0 cuatro\nE");
+        var absolute = UltraStarSong.Parse("#BPM:120\n#GAP:500\n: 0 4 0 uno\n: 4 2 0  dos\n- 7\n: 10 4 0 tres\n- 16\n: 20 4 0 cuatro\nE");
+        Assert.True(relative.Relative);
+        Assert.Equal(absolute.Notes.Select(n => n.Beat), relative.Notes.Select(n => n.Beat));
+        Assert.Equal(absolute.Lines.Select(l => l.BreakBeat), relative.Lines.Select(l => l.BreakBeat));
+
+        // the second number of a break means nothing in a normal file
+        var plain = UltraStarSong.Parse("#BPM:120\n#GAP:0\n#RELATIVE:no\n: 0 4 0 uno\n- 7 10\n: 12 4 0 dos\nE");
+        Assert.Equal(12, plain.Notes[1].Beat);
+    }
+
+    [Fact]
     public void Duet_files_keep_each_singer_apart()
     {
         var song = UltraStarSong.Parse("""

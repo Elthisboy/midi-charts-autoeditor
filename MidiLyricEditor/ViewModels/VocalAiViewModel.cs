@@ -154,11 +154,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
             if (Norm(File.ReadAllText(txt)) != Norm(_lyricsText)) return;
             var r = VocalAiResult.Load(json);
             var when = File.GetLastWriteTime(json);
-            if (r.Singers is { } s && _savedSingers.Count > 0 && _savedTicks == File.GetLastWriteTimeUtc(json).Ticks)
-            {
-                foreach (var (k, v) in _savedSingers) s.Lines[k] = v;
-                s.Counts = [s.Lines.Values.Count(v => v == 1), s.Lines.Values.Count(v => v == 2)];
-            }
+            if (_savedSingers.Count > 0 && _savedTicks == File.GetLastWriteTimeUtc(json).Ticks) r.RestoreSingers(_savedSingers);
             UseResult(r);
             StageText = $"Resultado anterior ({when:dd/MM HH:mm}) con esta misma letra: revísalo abajo e impórtalo, o vuelve a generar.";
         }
@@ -184,6 +180,24 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(HasParenLyrics)); OnPropertyChanged(nameof(ShowParenChoice)); OnPropertyChanged(nameof(ParenHint)); OnPropertyChanged(nameof(ReplaceInfo)); OnPropertyChanged(nameof(HasExistingNotes));
         Raise();
     }
+
+    /// <summary>
+    /// The voices of a song made from a link, with its lyrics already set. A duet: V0 has every line, V1 and V2 each
+    /// singer's. Not a duet: the lines of every singer («V2: …») are the lead's. Without harmonies nothing else is
+    /// written: no (coros), no second voice heard under the lead.
+    /// </summary>
+    public void SetSongVoices(bool duet, bool harmonies)
+    {
+        if (!duet) LyricsText = LyricsMarks.SetLinePrefix(LyricsText, 0, LyricsText.Length, "").Text;
+        Arrangement = duet ? VocalArrangement.DuetAlt : harmonies ? VocalArrangement.Coros : VocalArrangement.Solo;
+        _singersByVoice = duet;
+        _writtenOnly = !harmonies;
+        if (harmonies) return;
+        CopyLeadToV1 = false;
+        Scope = ImportScope.Lead;
+    }
+    private bool _singersByVoice;
+    private bool _writtenOnly;      // a duet without harmonies: what is only heard in the backing is left out
 
     /// <summary>Runs the import of the current result (what the «Importar» button does).</summary>
     public void ImportResult() => Import();
@@ -802,7 +816,9 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
 
     public bool HasSingersResult => _result?.Singers is { TwoSingers: true };
     public string SingersInfo => _result?.Singers is { TwoSingers: true } s
-        ? $"Se detectaron dos cantantes en la voz principal ({s.Counts.ElementAtOrDefault(0)} + {s.Counts.ElementAtOrDefault(1)} frases, similitud {s.InterSimilarity:0.00})."
+        ? _result.Duet.Count == 2
+        ? $"Un hombre y una mujer: {(_result.Duet.First(v => v.Singer == 1).Who == "man" ? "él es A y ella B" : "ella es A y él B")} ({s.Counts.ElementAtOrDefault(0)} + {s.Counts.ElementAtOrDefault(1)} frases, {s.Lines.Values.Count(v => v == 3)} de los dos)."
+        : $"Se detectaron dos cantantes en la voz principal ({s.Counts.ElementAtOrDefault(0)} + {s.Counts.ElementAtOrDefault(1)} frases, similitud {s.InterSimilarity:0.00})."
         : "";
     /// <summary>Duet layout: V1 = first singer's lines, V2 = second singer's lines, backing → V3.</summary>
     public bool SplitSingers { get => _splitSingers; set { _splitSingers = value; OnPropertyChanged(); OnPropertyChanged(nameof(ImportPlan)); OnPropertyChanged(nameof(ShowSingerLines)); OnPropertyChanged(nameof(ParenHint)); OnPropertyChanged(nameof(ReplaceInfo)); OnPropertyChanged(nameof(HasExistingNotes)); } }
@@ -812,7 +828,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     public bool ShowSingerLines => HasSingersResult && _splitSingers;
     public ICommand SwapSingersCommand { get; }
     public string SingerLinesHint => _result?.Singers is { } s
-        ? $"Marca A o B en cada línea si el reparto está mal ({s.Counts.ElementAtOrDefault(0)} A · {s.Counts.ElementAtOrDefault(1)} B). Las líneas con «?» son dudosas: escúchalas con ▶."
+        ? $"Marca A, B o los dos (AB) en cada línea si el reparto está mal ({s.Counts.ElementAtOrDefault(0)} A · {s.Counts.ElementAtOrDefault(1)} B). Las líneas con «?» son dudosas: escúchalas con ▶."
         : "";
 
     private void BuildSingerLines()
@@ -833,8 +849,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     private void SwapSingers()
     {
         if (_result?.Singers is not { } s) return;
-        foreach (var key in s.Lines.Keys.ToList()) s.Lines[key] = 3 - s.Lines[key];
-        s.Counts = [s.Lines.Values.Count(v => v == 1), s.Lines.Values.Count(v => v == 2)];
+        _result.SwapSingers();
         foreach (var row in SingerLines) row.RefreshFromResult(s.SingerOf(row.Line));
         OnPropertyChanged(nameof(ImportPlan)); OnPropertyChanged(nameof(SingersInfo)); OnPropertyChanged(nameof(SingerLinesHint));
     }
@@ -919,9 +934,11 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
                 if (bothA.Count > 0) Put(VoiceId.Harmony1, VocalAiResult.Convert(bothA, VoiceId.Harmony1), []);
                 // what the analysis hears in the backing while A sings is B joining in (→ V2), while B sings
                 // it is A (→ V1); with nobody on lead it is the coros (→ V3)
-                var auto = harms[0].Notes.Where(n => !n.IsWritten).ToList();
-                var joinB = auto.Where(n => _result.SingerAt(n.Start) == 1).ToList();
-                var joinA = auto.Where(n => _result.SingerAt(n.Start) == 2).ToList();
+                var auto = harms[0].Notes.Where(n => !n.IsWritten && !_writtenOnly).ToList();
+                // (a man + woman duet already has both voices, each from its own stem: only the coros are new)
+                bool own = _result.Duet.Count == 2;
+                var joinB = own ? [] : auto.Where(n => _result.SingerAt(n.Start) == 1).ToList();
+                var joinA = own ? [] : auto.Where(n => _result.SingerAt(n.Start) == 2).ToList();
                 var coros = auto.Where(n => _result.SingerAt(n.Start) == 0).ToList();
                 if (joinB.Count > 0)
                 {
@@ -996,7 +1013,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
                 AudioPath = _audio.Value.Path, IsVocals = _audio.Value.IsVocals,
                 LyricsText = LyricsText, Lang = _lang, WorkDir = _workDir,
                 TimedAlignJson = _useChartTiming && _chart is not null ? VocalAiRunner.ChartTimedAlignment(_chart, _lang) : null,
-                Voices = _voices, Arrangement = _arrangement.Flag(),
+                Voices = _voices, Arrangement = _arrangement.Flag(), SingersByVoice = _singersByVoice,
                 Hints = VocalHints.Lines(HintRange, _hintV2, _hintV3),
             };
             // stage weights → one bar (Demucs and each karaoke split are the slow parts); a stage
@@ -1056,6 +1073,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     private void Import()
     {
         if (_result is null) return;
+        if (_writtenOnly) _result.DropBacking();
         _main.PausePlayback();
         _main.SetGuideNotes(null);
         bool span = OnlySelection;
@@ -1141,19 +1159,20 @@ public sealed class SingerLineViewModel : INotifyPropertyChanged
 
     public bool IsA { get => _singer == 1; set { if (value) Set(1); } }
     public bool IsB { get => _singer == 2; set { if (value) Set(2); } }
+    public bool IsBoth { get => _singer == 3; set { if (value) Set(3); } }
 
     private void Set(int singer)
     {
         if (_singer == singer) return;
         _singer = singer;
         _owner.SetSinger(Line, singer);
-        OnPropertyChanged(nameof(IsA)); OnPropertyChanged(nameof(IsB));
+        OnPropertyChanged(nameof(IsA)); OnPropertyChanged(nameof(IsB)); OnPropertyChanged(nameof(IsBoth));
     }
 
     internal void RefreshFromResult(int singer)
     {
         _singer = singer;
-        OnPropertyChanged(nameof(IsA)); OnPropertyChanged(nameof(IsB));
+        OnPropertyChanged(nameof(IsA)); OnPropertyChanged(nameof(IsB)); OnPropertyChanged(nameof(IsBoth));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

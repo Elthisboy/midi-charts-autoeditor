@@ -47,6 +47,7 @@ public static class InstrumentMidiParser
     private static bool HasForcing(InstrumentType t) => t != InstrumentType.Drums;
 
     private const int ForceHopoOffset  = 5;
+    private const int ForceStrumOffset = 6;
     private const int GhostVelocity    = 1;
     private const int NormalVelocity   = 100;
     private const int TomMarkerBase    = 110;   // 110 = yellow (lane 2), 111 = blue (3), 112 = green (4)
@@ -91,10 +92,15 @@ public static class InstrumentMidiParser
 
             // Force-HOPO regions per difficulty
             var hopoRegions = new Dictionary<Difficulty, List<(long s, long e)>>();
+            var strumRegions = new Dictionary<Difficulty, List<(long s, long e)>>();
             if (HasForcing(inst))
                 foreach (var (b, d) in DiffBases)
+                {
                     hopoRegions[d] = notes.Where(n => n.NoteNumber == b + ForceHopoOffset)
                                           .Select(n => (n.Time, n.EndTime)).ToList();
+                    strumRegions[d] = notes.Where(n => n.NoteNumber == b + ForceStrumOffset)
+                                           .Select(n => (n.Time, n.EndTime)).ToList();
+                }
 
             // Pro-drums tom markers (global across difficulties), per lane
             var tomRegions = new Dictionary<int, List<(long s, long e)>>();
@@ -136,6 +142,8 @@ public static class InstrumentMidiParser
 
                 bool hopo = hopoRegions.TryGetValue(diff.Value, out var regs)
                             && regs.Any(r => note.Time >= r.s && note.Time < r.e);
+                bool strum = !hopo && strumRegions.TryGetValue(diff.Value, out var strums)
+                             && strums.Any(r => note.Time >= r.s && note.Time < r.e);
                 bool tom = tomRegions.TryGetValue(lane, out var toms)
                            && toms.Any(r => note.Time >= r.s && (note.Time < r.e || note.Time == r.s));
 
@@ -146,6 +154,8 @@ public static class InstrumentMidiParser
                     Lane       = lane,
                     IsHopo     = hopo,
                     SourceHopo = hopo,
+                    IsStrum    = strum,
+                    SourceStrum = strum,
                     IsTom      = tom,
                     SourceTom  = tom,
                     IsGhost    = inst == InstrumentType.Drums && note.Velocity <= GhostVelocity,
@@ -209,6 +219,8 @@ public static class InstrumentMidiParser
         // actually changed a HOPO flag; otherwise the original markers are kept as-is.
         var regenHopo = DiffBases.ToDictionary(x => x.Diff,
             x => forcing && track.NotesByDifficulty[x.Diff].Any(n => n.IsHopo != n.SourceHopo));
+        var regenStrum = DiffBases.ToDictionary(x => x.Diff,
+            x => forcing && track.NotesByDifficulty[x.Diff].Any(n => n.IsStrum != n.SourceStrum));
         // Tom markers apply to every difficulty at once: rewrite them all if any drum note changed.
         bool regenTom = inst == InstrumentType.Drums &&
                         track.NotesByDifficulty.Values.Any(c => c.Any(n => n.IsTom != n.SourceTom || (n.IsTom && n.SourceStartTick < 0)));
@@ -224,6 +236,7 @@ public static class InstrumentMidiParser
                 int off = num - b;
                 if (off >= 0 && off <= maxLane) return true;
                 if (forcing && off == ForceHopoOffset && regenHopo[d]) return true;
+                if (forcing && off == ForceStrumOffset && regenStrum[d]) return true;
             }
             return false;
         }
@@ -270,11 +283,13 @@ public static class InstrumentMidiParser
 
             }
 
-            if (forcing && regenHopo[d])
+            foreach (var (regen, offset, marked) in new (bool, int, Func<InstrumentNote, bool>)[]
+                     { (regenHopo[d], ForceHopoOffset, n => n.IsHopo), (regenStrum[d], ForceStrumOffset, n => n.IsStrum) })
             {
+                if (!regen) continue;
                 // One marker per distinct start tick (chords share a marker); span to note end.
-                var hp = (SevenBitNumber)(b + ForceHopoOffset);
-                foreach (var g in notes.Where(n => n.IsHopo).GroupBy(n => Ticks(n.StartMs)))
+                var hp = (SevenBitNumber)(b + offset);
+                foreach (var g in notes.Where(marked).GroupBy(n => Ticks(n.StartMs)))
                 {
                     long s = g.Key;
                     long e = Math.Max(s + 1, g.Max(n => Ticks(n.EndMs)));

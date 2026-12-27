@@ -3,6 +3,18 @@ title: "Novedades"
 description: "Cambios de cada versión publicada."
 ---
 
+## 1.21.0
+
+- **Duetos de un hombre y una mujer:** cada uno sale con su letra y su propio tono, también cuando cantan a la vez o se responden. Revisa quién canta cada frase. El primer dueto descarga un modelo de 527 MB.
+- **El programa se actualiza solo.** Puedes desactivarlo en **Ayuda**. Si tienes una versión anterior, instala la 1.21.0 a mano.
+- **Canciones desde un enlace:** encuentran más letras, avisan si falta la letra y salen con el nombre limpio. Si YouTube rechaza la descarga, el programa actualiza yt-dlp y lo intenta otra vez.
+- **Guitarra:** ya no se pierde el primer acorde de las canciones que empiezan de golpe, y las marcas HOPO siguen las reglas del juego.
+- **Bajo y batería:** más precisos.
+- **Analizar una carpeta de canciones:** revisa la colección entera y arregla lo que elijas. Está en la pantalla de inicio.
+- **UltraStar y voces:** el karaoke se coloca sobre la voz del audio, y cada palabra se reparte mejor en sus notas.
+- **Ajustes e IA** se guardan ahora en carpetas llamadas `MidiChartsAutoEditor`. Antes era `MidiLyricEditor`. Si ya tenías la IA, sigue en su sitio.
+- **La IA se vuelve a instalar** la primera vez, por seguridad: unos 2,8 GB. Los modelos descargados se comprueban con SHA-256.
+
 ## 1.20.3
 
 - Los modelos de IA propios van incluidos: instrumentos, voz, armonías y dificultades.

@@ -202,7 +202,7 @@ public static class AudioEdit
     /// <summary>Tells the resampler a different sample rate than the source really has: a speed change.</summary>
     private sealed class SpoofRate(ISampleProvider source, int rate) : ISampleProvider
     {
-        public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(Math.Max(MinRate, rate), source.WaveFormat.Channels);
+        public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(Math.Max(1, rate), source.WaveFormat.Channels);
         public int Read(float[] buffer, int offset, int count) => source.Read(buffer, offset, count);
     }
 
@@ -242,6 +242,7 @@ public static class AudioEdit
         private float[][] _planar;
         private readonly int _tailFrames;
         private bool _closed;
+        private uint _noise = 1;
 
         public OggSink(string path, int rate, int channels, float quality)
         {
@@ -277,7 +278,14 @@ public static class AudioEdit
                 // A decoded lossy file overshoots ±1 (a loud master can reach 1,25): asking the
                 // encoder to store that makes it overshoot far more — peaks of 1,7 that the game
                 // clips into distortion. What a sound card would play is what gets encoded.
-                for (int f = 0; f < frames; f++) lane[f] = Math.Clamp(interleaved[f * _channels + c], -1f, 1f);
+                for (int f = 0; f < frames; f++) 
+                {
+                    float v = Math.Clamp(interleaved[f * _channels + c], -1f, 1f);
+                    // the encoder divides by the energy of the block and overflows on sound that is almost
+                    // nothing (a stem that has just gone quiet): 100 dB down, below a CD's last bit, keeps it going
+                    _noise = _noise * 1664525 + 1013904223;
+                    lane[f] = (float.IsFinite(v) ? v : 0f) + ((_noise >> 16) - 32768f) * 3e-10f;
+                }
             }
             _state.WriteData(_planar, frames);
             Drain();

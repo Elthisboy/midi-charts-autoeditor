@@ -64,7 +64,9 @@ public class ExportTests
 
             Assert.Throws<InvalidOperationException>(() => SongExporter.Export(src, new ExportOptions { DestinationFolder = src, Ini = ini }, _ => { }));
             Assert.Equal("31 Minutos - Diente Blanco", SongExporter.SuggestFolderName("31 Minutos", "Diente Blanco"));
-            Assert.Equal("A_B", SongExporter.SuggestFolderName("", "A/B"));
+            Assert.Equal("A-B", SongExporter.SuggestFolderName("", "A/B"));
+            Assert.Equal("Santana - One - Two", SongExporter.SuggestFolderName("Santana", "One / Two"));
+            Assert.Equal("X - Qué - 'Sí'", SongExporter.SuggestFolderName("X", "Qué?: \"Sí\""));
         }
         finally { Directory.Delete(root, true); }
     }

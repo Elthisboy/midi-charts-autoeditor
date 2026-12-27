@@ -94,6 +94,16 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="" Width="100" IsReadOnly="True">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button Content="Otro audio…" Click="OnOtherAudio" Style="{StaticResource TbBtn}" Padding="6,1" FontSize="11"
+                                        IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                        AutomationProperties.Name="OtroAudio"
+                                        ToolTip="Usar una copia mejor de la misma canción. Al convertir se busca la voz en ella y el karaoke se coloca encima, aunque empiece hasta 30 s antes o después. Tu carpeta de UltraStar no se toca" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                     <DataGridTextColumn Binding="{Binding Status}" Header="Estado" Width="90" IsReadOnly="True" />
                 </DataGrid.Columns>
             </DataGrid>
@@ -142,6 +152,9 @@
                     <CheckBox Content="Rejilla que sigue el pulso del audio" IsChecked="{Binding BeatGrid}" Margin="0,0,16,4"
                               AutomationProperties.Name="BeatGrid"
                               ToolTip="Beat This! escucha cada tiempo y dónde empieza cada compás, y el mapa de tempo los sigue aunque la canción acelere o frene. El BPM del karaoke es solo una unidad de tiempo para la letra: con él solo un 5–8 % de los compases caen en su sitio, con el pulso del audio un 79 %. La voz del karaoke queda exactamente igual (se coloca por tiempo)" />
+                    <CheckBox Content="Ajustar la voz al audio" IsChecked="{Binding SyncVoice}" Margin="0,0,16,4"
+                              AutomationProperties.Name="AjustarVoz"
+                              ToolTip="Separa la voz, la compara con las notas del karaoke y las mueve si van adelantadas o atrasadas 30 ms o más. Avisa si el audio es otra versión o no es la canción. Suma de medio minuto a unos minutos por canción, según lo ocupada que esté la tarjeta gráfica, y necesita el motor de IA" />
                     <CheckBox Content="Star Power y fills" IsChecked="{Binding StarPower}" Margin="0,0,16,4"
                               ToolTip="Frases de Star Power en todas las partes, fills de batería y overdrive de voz (las notas doradas del karaoke mandan)" />
                     <CheckBox Content="Saltar las que ya estén en el destino" IsChecked="{Binding SkipExisting}" Margin="0,0,16,4"

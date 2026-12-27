@@ -105,6 +105,65 @@ public class AudioQualityTests
         }
     }
 
+    private static WaveStream Stereo(Func<int, (float L, float R)> f)
+    {
+        var bytes = new byte[44100 * 8 * 8];
+        var data = new float[44100 * 8 * 2];
+        for (int i = 0; i < data.Length / 2; i++) (data[2 * i], data[2 * i + 1]) = f(i);
+        Buffer.BlockCopy(data, 0, bytes, 0, bytes.Length);
+        return new RawSourceWaveStream(new MemoryStream(bytes), WaveFormat.CreateIeeeFloatWaveFormat(44100, 2));
+    }
+
+    [Fact]
+    public void Channel_faults_and_hidden_clipping_are_found()
+    {
+        var x = Noise(44100 * 8, 0.3);
+        var y = Noise(44100 * 8, 0.3, seed: 2);
+        using (var s = Stereo(i => (x[i], -x[i]))) Assert.Contains("contrafase", AudioQuality.Analyze(s, null, 0).Summary);
+        using (var s = Stereo(i => (0, x[i]))) Assert.Contains("canal derecho", AudioQuality.Analyze(s, null, 0).Summary);
+        using (var s = Stereo(i => (x[i], x[i])))
+        {
+            var q = AudioQuality.Analyze(s, null, 0);
+            Assert.True(q.IsMono);
+            Assert.Equal(AudioQualityLevel.Good, q.Level);                 // worth a note, not a fault
+        }
+        using (var s = Stereo(i => (x[i], y[i]))) Assert.False(AudioQuality.Analyze(s, null, 0).IsMono);
+        // clipped at full scale, then turned down
+        using (var s = Stereo(i => (Math.Clamp(x[i] * 12, -1, 1) * 0.8f, Math.Clamp(y[i] * 12, -1, 1) * 0.8f)))
+            Assert.Contains("saturado", AudioQuality.Analyze(s, null, 0).Summary);
+    }
+
+    /// <summary>NVorbis fails when it jumps to some positions of good files.</summary>
+    private sealed class Tripping(WaveStream inner, int every) : WaveStream
+    {
+        private int _jumps;
+        public override WaveFormat WaveFormat => inner.WaveFormat;
+        public override long Length => inner.Length;
+        public override long Position { get => inner.Position; set { _jumps++; inner.Position = value; } }
+        public override int Read(byte[] buffer, int offset, int count) =>
+            _jumps % every == 0 ? throw new IndexOutOfRangeException() : inner.Read(buffer, offset, count);
+    }
+
+    [Fact]
+    public void A_few_positions_that_cannot_be_read_do_not_condemn_the_file()
+    {
+        using (var s = new Tripping(Stream(Noise(44100 * 8, 0.3), 44100), every: 10))
+            Assert.Equal(AudioQualityLevel.Good, AudioQuality.Analyze(s, null, 0).Level);
+        using (var s = new Tripping(Stream(Noise(44100 * 8, 0.3), 44100), every: 1))
+            Assert.ThrowsAny<Exception>(() => AudioQuality.Analyze(s, null, 0));
+    }
+
+    [Fact]
+    public void Two_files_are_compared_in_what_got_worse()
+    {
+        using var a = Stream(Noise(44100 * 8, 0.3), 44100);
+        using var b = Stream(LowPass(Noise(44100 * 8, 0.3), 11_000, 44100), 44100);
+        var good = AudioQuality.Analyze(a, null, 0);
+        var bad = AudioQuality.Analyze(b, null, 0);
+        Assert.NotEmpty(good.WorseIn(bad));
+        Assert.Empty(bad.WorseIn(good));
+    }
+
     [Fact]
     public void A_missing_file_is_reported_not_thrown()
     {

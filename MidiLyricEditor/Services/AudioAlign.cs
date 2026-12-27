@@ -7,8 +7,17 @@ namespace MidiLyricEditor.Services;
 /// </summary>
 public sealed record AudioAlignResult(double OffsetMs, double Confidence, double DriftPercent, double ReferenceMs, double CandidateMs)
 {
-    /// <summary>The new master runs at a different speed (a different edit, a PAL rip…).</summary>
-    public bool HasDrift => Math.Abs(DriftPercent) >= 0.05;
+    /// <summary>The new master runs at a different speed (another transfer, a PAL rip…), enough to be heard by the end.</summary>
+    public bool HasDrift => Math.Abs(DriftPercent) > 1e-6;
+
+    /// <summary>What the two recordings are to each other (Unknown for clips under a minute).</summary>
+    public RecordingKind Kind { get; init; }
+
+    /// <summary>The stretches that line up, each with its own offset (more than one = something was cut or added).</summary>
+    public IReadOnlyList<RecordingSection> Sections { get; init; } = [];
+
+    /// <summary>One offset (and speed) puts the whole song in place, measured window by window.</summary>
+    public bool Trusted => Kind == RecordingKind.Same;
 
     /// <summary>Speed the new audio needs so it matches the old one again.</summary>
     public double SpeedFix => HasDrift ? 1.0 + DriftPercent / 100.0 : 1.0;
@@ -23,9 +32,10 @@ public sealed record AudioAlignResult(double OffsetMs, double Confidence, double
 }
 
 /// <summary>
-/// Lines up two recordings of the same song by their loudness shape: the envelopes are correlated
-/// at every possible shift and the best one wins. Correlating two windows — one near the start and
-/// one near the end — also shows whether the new file runs at a different speed.
+/// Lines up two recordings of the same song by their loudness shape. From a minute up the job is
+/// <see cref="RecordingMatch"/>'s (window by window: offset, speed, edits, another song); shorter clips
+/// correlate the whole envelopes at every shift. The offset is always the one at the very start:
+/// candidate time = offset + speed · reference time.
 /// </summary>
 public static class AudioAlign
 {
@@ -75,6 +85,11 @@ public static class AudioAlign
         double refMs = reference.Length * (double)StepMs, candMs = candidate.Length * (double)StepMs;
         if (reference.Length < 50 || candidate.Length < 50) return new AudioAlignResult(0, 0, 0, refMs, candMs);
 
+        var match = RecordingMatch.Compare(reference, candidate, ct);
+        if (match.Kind is RecordingKind.Same or RecordingKind.Edited)
+            return new AudioAlignResult(match.OffsetMs, match.Kind == RecordingKind.Same ? match.Share : Math.Min(0.4, match.Share),
+                                        (match.Speed - 1) * 100, refMs, candMs) { Kind = match.Kind, Sections = match.Sections };
+
         int factor = CoarseStepMs / StepMs;
         var ca = Shrink(reference, factor);
         var cb = Shrink(candidate, factor);
@@ -89,41 +104,10 @@ public static class AudioAlign
         var (fineLag, _) = Best(reference, candidate, centre - span, centre + span, 1, ct);
         double offsetMs = fineLag * (double)StepMs;
 
-        double drift = Drift(reference, candidate, offsetMs, ct);
-        return new AudioAlignResult(offsetMs, confidence, drift, refMs, candMs);
-    }
-
-    /// <summary>
-    /// Speed difference in percent: the offset measured one quarter into the song against the one
-    /// measured three quarters in. Positive = the new file runs slower (it drags behind).
-    /// </summary>
-    private static double Drift(float[] reference, float[] candidate, double offsetMs, CancellationToken ct)
-    {
-        int lag0 = (int)Math.Round(offsetMs / StepMs);
-        int window = 60_000 / StepMs;                       // a minute of music per probe
-        int usable = Math.Min(reference.Length, candidate.Length - lag0);
-        if (usable < window * 2) return 0;
-
-        int firstAt = Math.Max(0, usable / 4 - window / 2);
-        int lastAt = Math.Min(usable - window, usable * 3 / 4 - window / 2);
-        if (lastAt - firstAt < window) return 0;
-
-        int slack = 2000 / StepMs;
-        var (early, ec) = Best(Slice(reference, firstAt, window), candidate, lag0 + firstAt - slack, lag0 + firstAt + slack, 1, ct);
-        var (late, lc) = Best(Slice(reference, lastAt, window), candidate, lag0 + lastAt - slack, lag0 + lastAt + slack, 1, ct);
-        if (ec < 0.15 || lc < 0.15) return 0;
-
-        double spanMs = (lastAt - firstAt) * (double)StepMs;
-        double deltaMs = (late - lastAt - (early - firstAt)) * (double)StepMs;
-        double drift = deltaMs / spanMs * 100.0;
-        return Math.Abs(drift) < 0.02 ? 0 : Math.Clamp(drift, -10, 10);
-    }
-
-    private static float[] Slice(float[] source, int from, int count)
-    {
-        var slice = new float[Math.Min(count, Math.Max(0, source.Length - from))];
-        Array.Copy(source, from, slice, 0, slice.Length);
-        return slice;
+        // nothing lines up: the best guess is still shown, but never as something to trust
+        if (match.Kind == RecordingKind.Different)
+            return new AudioAlignResult(offsetMs, Math.Min(confidence, 0.1), 0, refMs, candMs) { Kind = match.Kind };
+        return new AudioAlignResult(offsetMs, confidence, 0, refMs, candMs);
     }
 
     private static float[] Shrink(float[] source, int factor)

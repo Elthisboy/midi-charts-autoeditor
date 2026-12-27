@@ -122,6 +122,11 @@ public partial class MainViewModel
         () => BatchUltraStarRequested?.Invoke());
     private RelayCommand? _batchUltraStarCommand;
 
+    /// <summary>«Analizar una carpeta de canciones»: what is wrong with each one and what to do about it.</summary>
+    public event Action? LibraryRequested;
+    public ICommand LibraryCommand => _libraryCommand ??= new RelayCommand(() => LibraryRequested?.Invoke());
+    private RelayCommand? _libraryCommand;
+
     // ── Import a voice from an UltraStar / WorldParty .txt ────────────
 
     public event Action? ImportUltraStarRequested;
@@ -264,7 +269,7 @@ public partial class MainViewModel
     private RelayCommand? _quickGenerateCommand;
 
     /// <summary>
-    /// Replaces every difficulty of an instrument track with generated notes (the instrument
+    /// Replaces the given difficulties of an instrument track with generated notes (the instrument
     /// editor repaints through the observable collections). Returns the number of notes placed.
     /// </summary>
     public int ImportInstrumentNotes(InstrumentType instrument, IReadOnlyDictionary<Difficulty, List<InstrumentNote>> notes)
@@ -282,7 +287,7 @@ public partial class MainViewModel
         track.IsVisible = true;
         NotifyNotesChanged();
         RefreshVoiceCommands();
-        Notify($"{total} notas generadas en {track.Name} (Expert / Hard / Medium / Easy). Revísalas en el editor de instrumentos (Ctrl+E).", ToastKind.Success);
+        Notify($"{total} notas generadas en {track.Name} ({string.Join(" / ", notes.Keys.OrderDescending())}). Revísalas en el editor de instrumentos (Ctrl+E).", ToastKind.Success);
         return total;
     }
 

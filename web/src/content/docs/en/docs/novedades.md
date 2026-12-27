@@ -3,6 +3,18 @@ title: "Changelog"
 description: "Changes in each published version."
 ---
 
+## 1.21.0
+
+- **Duets between a man and a woman:** each one gets their own lyrics and pitch, even when they sing at once or answer each other. Check who sings each line. The first duet downloads a 527 MB model.
+- **The program updates itself.** You can turn it off in **Ayuda** (Help). From an earlier version, install 1.21.0 by hand.
+- **Songs from a link:** more lyrics are found, you are told when they are missing, and names come out clean. If YouTube refuses the download, the program updates yt-dlp and tries again.
+- **Guitar:** the first chord of songs that start at once is no longer lost, and HOPO marks follow the game's rules.
+- **Bass and drums:** more accurate.
+- **Check a folder of songs:** it goes through the whole collection and fixes what you choose. It is on the start screen.
+- **UltraStar and vocals:** the karaoke is placed over the voice in the audio, and each word fits its notes better.
+- **Settings and AI** are now kept in folders called `MidiChartsAutoEditor`. They used to be called `MidiLyricEditor`. If you already had the AI, it stays where it is.
+- **The AI is installed again** the first time, for security: about 2.8 GB. Downloaded models are checked with SHA-256.
+
 ## 1.20.3
 
 - Our own AI models are included: instruments, vocals, harmonies and difficulties.

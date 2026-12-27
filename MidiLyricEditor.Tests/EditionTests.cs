@@ -20,7 +20,7 @@ public class EditionTests
         Assert.All(DrumEngines.Options, o => Assert.Equal(o.Key, DrumEngines.Normalize(o.Key)));
         Assert.All(GuitarEngines.Options, o => Assert.Equal(o.Key, GuitarEngines.Normalize(o.Key)));
         // settings written by the personal edition
-        Assert.Equal(Edition.IsPublic ? BassEngines.Charter : BassEngines.CharterMsLarge, BassEngines.Normalize("muscriptor-large"));
+        Assert.Equal(Edition.IsPublic ? BassEngines.Fusion : BassEngines.CharterMsLarge, BassEngines.Normalize("muscriptor-large"));
         // a choice that is not in the list leaves the combo empty
         Assert.Contains(BassEngines.Options, o => o.Key == new ChartAiRequest { WorkDir = "x" }.BassEngine);
         Assert.Contains(BassEngines.Options, o => o.Key == new BatchOptions { Destination = "x" }.BassEngine);

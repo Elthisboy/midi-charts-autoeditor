@@ -19,15 +19,16 @@ public static class AppSettings
     /// <summary>Tests: read / write another file instead of the user's settings.</summary>
     public static void UseFile(string? path) { lock (Gate) UseFileLocked(path); }
 
-    private static void UseFileLocked(string? path) { _pathOverride = path; _loaded = false; _exportFolder = ""; _charter = ""; _recent = []; _bassEngine = VocalAi.BassEngines.Normalize(null); _drumEngine = VocalAi.DrumEngines.Fretformer3; _guitarEngine = VocalAi.GuitarEngines.Fretformer3; _exportLipsync = true; _highway3D = true; }
+    private static void UseFileLocked(string? path) { _pathOverride = path; _loaded = false; _exportFolder = ""; _charter = ""; _recent = []; _bassEngine = VocalAi.BassEngines.Fusion; _drumEngine = VocalAi.DrumEngines.Fusion; _guitarEngine = VocalAi.GuitarEngines.Fretformer3; _exportLipsync = true; _highway3D = true; _checkUpdates = true; }
 
     private static string _exportFolder = "";
     private static string _charter = "";
-    private static string _bassEngine = VocalAi.BassEngines.Normalize(null);
-    private static string _drumEngine = VocalAi.DrumEngines.Fretformer3;
+    private static string _bassEngine = VocalAi.BassEngines.Fusion;
+    private static string _drumEngine = VocalAi.DrumEngines.Fusion;
     private static string _guitarEngine = VocalAi.GuitarEngines.Fretformer3;
     private static bool _exportLipsync = true;
     private static bool _highway3D = true;
+    private static bool _checkUpdates = true;
 
     /// <summary>
     /// 2 = the own charter model became the default engine (v1.12.0): settings saved before it had the old
@@ -35,8 +36,10 @@ public static class AppSettings
     /// stays MuScriptor (its colours on the charter's onsets).
     /// 3 = Fretformer 3 became the default guitar and drums (v1.16.0, it charts the most exact chords and
     /// pads on the benches): a guitar or drums left on the previous default (the own model) moves to it once.
+    /// 4 = the bass and the drums come from Fretformer 3 and the own model together: a bass left on the own
+    /// model or drums left on Fretformer 3 (the defaults until then) move to it once.
     /// </summary>
-    private const int EnginesVersion = 3;
+    private const int EnginesVersion = 4;
     private static bool _loaded;
 
     /// <summary>Folder the export dialog proposes (empty = next to the song, as before).</summary>
@@ -64,7 +67,7 @@ public static class AppSettings
     /// <summary>Charter credit proposed by the export and new-project dialogs when the song has none.</summary>
     public static string Charter { get { Load(); return _charter; } set { Load(); _charter = value?.Trim() ?? ""; Save(); } }
 
-    /// <summary>Who hears the AI bass (<see cref="VocalAi.BassEngines"/>): the own charter model unless the user picked another.</summary>
+    /// <summary>Who hears the AI bass (<see cref="VocalAi.BassEngines"/>): Fretformer 3 and the own model together unless the user picked another.</summary>
     public static string BassEngine { get { Load(); return _bassEngine; } set { Load(); _bassEngine = VocalAi.BassEngines.Normalize(value); Save(); } }
 
     /// <summary>Who writes the AI drums (<see cref="VocalAi.DrumEngines"/>).</summary>
@@ -78,6 +81,9 @@ public static class AppSettings
 
     /// <summary>The instrument editor shows the highway in 3D (default since v1.20.0); false = the 2D highway.</summary>
     public static bool Highway3D { get { Load(); return _highway3D; } set { Load(); _highway3D = value; Save(); } }
+
+    /// <summary>Looks for a new version on GitHub when the program starts.</summary>
+    public static bool CheckUpdates { get { Load(); return _checkUpdates; } set { Load(); _checkUpdates = value; Save(); } }
 
     private static void Load()
     {
@@ -100,14 +106,16 @@ public static class AppSettings
             {
                 var saved = be.GetString();
                 // before v2 «ours» was only the default: the charter takes over; MuScriptor keeps its colours
-                _bassEngine = version >= 2 || saved != VocalAi.BassEngines.Ours ? VocalAi.BassEngines.Normalize(saved) : VocalAi.BassEngines.Normalize(null);
+                _bassEngine = version >= 2 || saved != VocalAi.BassEngines.Ours ? VocalAi.BassEngines.Normalize(saved) : VocalAi.BassEngines.Fusion;
+                if (version < 4 && _bassEngine == VocalAi.BassEngines.Charter) _bassEngine = VocalAi.BassEngines.Fusion;
             }
             // before v2 the drums / guitar held the old defaults: the current defaults; before v3 the own
             // model was the default for both: Fretformer 3 takes over (STRUM / «Propio» stay what was chosen)
             if (version >= 2 && doc.RootElement.TryGetProperty("DrumEngine", out var de) && de.ValueKind == JsonValueKind.String)
             {
                 var d = VocalAi.DrumEngines.Normalize(de.GetString());
-                _drumEngine = version < 3 && d == VocalAi.DrumEngines.Charter ? VocalAi.DrumEngines.Fretformer3 : d;
+                _drumEngine = (version < 3 && d == VocalAi.DrumEngines.Charter) || (version < 4 && d == VocalAi.DrumEngines.Fretformer3)
+                    ? VocalAi.DrumEngines.Fusion : d;
             }
             if (version >= 2 && doc.RootElement.TryGetProperty("GuitarEngine", out var ge) && ge.ValueKind == JsonValueKind.String)
             {
@@ -116,6 +124,7 @@ public static class AppSettings
             }
             if (doc.RootElement.TryGetProperty("ExportLipsync", out var el) && el.ValueKind is JsonValueKind.True or JsonValueKind.False) _exportLipsync = el.GetBoolean();
             if (doc.RootElement.TryGetProperty("Highway3D", out var h3) && h3.ValueKind is JsonValueKind.True or JsonValueKind.False) _highway3D = h3.GetBoolean();
+            if (doc.RootElement.TryGetProperty("CheckUpdates", out var cu) && cu.ValueKind is JsonValueKind.True or JsonValueKind.False) _checkUpdates = cu.GetBoolean();
             if (doc.RootElement.TryGetProperty("Recent", out var r) && r.ValueKind == JsonValueKind.Array)
                 _recent = r.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList();
         }
@@ -148,6 +157,7 @@ public static class AppSettings
             all["EnginesVersion"] = JsonSerializer.SerializeToElement(EnginesVersion);
             all["ExportLipsync"] = JsonSerializer.SerializeToElement(_exportLipsync);
             all["Highway3D"] = JsonSerializer.SerializeToElement(_highway3D);
+            all["CheckUpdates"] = JsonSerializer.SerializeToElement(_checkUpdates);
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
             File.WriteAllText(Path, JsonSerializer.Serialize(all));
         }

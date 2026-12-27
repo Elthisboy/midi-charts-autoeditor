@@ -89,7 +89,10 @@ public static class SongExporter
         var a = (artist ?? "").Trim();
         var n = (name ?? "").Trim();
         var s = a.Length > 0 && n.Length > 0 ? $"{a} - {n}" : n.Length > 0 ? n : a.Length > 0 ? a : "cancion";
-        foreach (var c in Path.GetInvalidFileNameChars()) s = s.Replace(c, '_');
+        // readable instead of «__»: «A / B» → «A - B», «AC/DC» → «AC-DC», «¿Qué?» keeps its words
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"\s+[/\\|]+\s+|:\s+", " - ");
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"[/\\|:]+", "-").Replace('"', '\'');
+        s = string.Concat(s.Split(Path.GetInvalidFileNameChars()));
         return s.Trim().TrimEnd('.');
     }
 

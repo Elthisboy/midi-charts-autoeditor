@@ -268,6 +268,7 @@ public static class PartImporter
                     StartMs = sMs, DurationMs = Math.Max(0, eMs - sMs), Lane = n.Lane,
                     IsHopo = n.IsHopo, IsTom = n.IsTom, IsGhost = n.IsGhost, Velocity = n.Velocity,
                     SourceHopo = !n.IsHopo,            // differs on purpose: this difficulty's HOPO markers are rewritten
+                    IsStrum = n.IsStrum, SourceStrum = !n.IsStrum,
                     SourceTom = !n.IsTom,              // and the tom markers (they are shared by every difficulty)
                     SourceStartTick = s, SourceEndTick = e, SourceStartMs = sMs, SourceEndMs = eMs,
                 });

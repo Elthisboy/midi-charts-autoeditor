@@ -14,7 +14,7 @@ La IA es opcional. Se instala desde la propia ventana de generación, con **Inst
 
 ## Dónde se guarda
 
-En `%LOCALAPPDATA%\MidiLyricEditor\ai`, fuera de la carpeta del programa. Hay que instalarla en cada equipo.
+En `%LOCALAPPDATA%\MidiChartsAutoEditor\ai`, fuera de la carpeta del programa. Hay que instalarla en cada equipo.
 
 ## Dónde se procesa la canción
 

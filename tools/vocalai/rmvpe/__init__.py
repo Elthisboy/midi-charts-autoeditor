@@ -15,6 +15,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
+import verify      # tools/vocalai, on sys.path like every script that uses this package
+
 from .constants import MEL_FMAX, MEL_FMIN, N_MELS, SAMPLE_RATE, WINDOW_LENGTH
 from .model import E2E0
 from .spec import MelSpectrogram
@@ -33,9 +35,12 @@ def ensure_weights(folder: Path) -> Path:
     urllib.request.urlretrieve(WEIGHTS_URL, tmp)
     with zipfile.ZipFile(tmp) as z:
         name = next(n for n in z.namelist() if n.endswith("model.pt"))
-        with z.open(name) as src, open(pt, "wb") as dst:
+        part = folder / "model.pt.part"
+        with z.open(name) as src, open(part, "wb") as dst:
             dst.write(src.read())
     tmp.unlink(missing_ok=True)
+    verify.check(part, verify.SHA256["rmvpe/model.pt"])
+    part.replace(pt)
     return pt
 
 

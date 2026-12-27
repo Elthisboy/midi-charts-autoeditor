@@ -21,6 +21,8 @@ from pathlib import Path
 
 import numpy as np
 
+import verify
+
 HERE = Path(__file__).resolve().parent
 MODELS = HERE / "models"
 WEIGHTS, NORM, META = MODELS / "charter.pt", MODELS / "charter_norm.npz", MODELS / "charter.json"
@@ -137,13 +139,14 @@ class Mert:
         self.torch, self.dev = torch, dev
         m = None
         default_cache = Path.home() / ".cache" / "huggingface" / "hub"
-        for kw in ({"local_files_only": True}, {"local_files_only": True, "cache_dir": str(default_cache)}, {}):
+        for kw in ({"local_files_only": True}, {"local_files_only": True, "cache_dir": str(default_cache)}):
             try:
                 m = AutoModel.from_pretrained(MERT_ID, trust_remote_code=True, revision=MERT_REV, **kw)
                 break
             except Exception:                              # noqa: BLE001 — next place / download
-                if not kw:
-                    raise
+                pass
+        if m is None:
+            m = AutoModel.from_pretrained(verify.hf_snapshot(MERT_ID), trust_remote_code=True)
         self.m = m.eval().to(dev)
         if dev == "cuda":
             self.m = self.m.half()
@@ -283,8 +286,10 @@ def to_rows(chords: np.ndarray, A: np.ndarray, ms: np.ndarray, part: str) -> lis
     return rows
 
 
-def run(mix_path: Path, stem_paths: dict[str, Path], beat_of, ms_of, sigs, parts, dev: str, progress=None) -> dict[str, list[dict]]:
-    """Expert rows per part from the song's mix and whatever stems there are (slot → file)."""
+def run(mix_path: Path, stem_paths: dict[str, Path], beat_of, ms_of, sigs, parts, dev: str, progress=None,
+        raw: dict | None = None) -> dict[str, list[dict]]:
+    """Expert rows per part from the song's mix and whatever stems there are (slot → file). raw, when given,
+    is filled with what the model believed: {"ms": grid, part: (P, A, threshold)} (rhythm_fusion reads it)."""
     import torch
     say = progress or (lambda *a, **k: None)
     meta = json.loads(META.read_text(encoding="utf-8"))
@@ -309,6 +314,9 @@ def run(mix_path: Path, stem_paths: dict[str, Path], beat_of, ms_of, sigs, parts
     for i, part in enumerate(parts):
         P, A = predict(model, x, frac, bib, PARTS.index(part), dev)
         out[part] = to_rows(decode(P, float(meta["thresholds"][part])), A, ms, part)
+        if raw is not None:
+            raw["ms"] = ms
+            raw[part] = (P, A, float(meta["thresholds"][part]))
         say("charter", 60 + 35 * (i + 1) // len(parts), f"Modelo propio: {part} {len(out[part])} notas en Expert")
     del model
     if dev == "cuda":

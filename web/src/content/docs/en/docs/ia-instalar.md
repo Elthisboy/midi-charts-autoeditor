@@ -14,7 +14,7 @@ The AI is optional. You install it from the generation window itself, with **Ins
 
 ## Where it is stored
 
-In `%LOCALAPPDATA%\MidiLyricEditor\ai`, outside the program folder. You need to install it on each computer.
+In `%LOCALAPPDATA%\MidiChartsAutoEditor\ai`, outside the program folder. You need to install it on each computer.
 
 ## Where the song is processed
 

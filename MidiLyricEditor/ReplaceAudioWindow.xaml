@@ -58,6 +58,18 @@
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding NewName}" Foreground="{StaticResource Text.Fg}" FontSize="12" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding NewInfo}" Style="{StaticResource Hint}" />
+                        <TextBlock Text="{Binding QualityInfo}" FontSize="11" TextWrapping="Wrap" AutomationProperties.Name="CalidadNuevo">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource Text.Dim}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsWorse}" Value="True">
+                                            <Setter Property="Foreground" Value="#FFC832" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                 </DockPanel>
             </StackPanel>
@@ -91,7 +103,7 @@
 
                 <StackPanel Visibility="{Binding HasDrift, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
                     <TextBlock Text="{Binding DriftInfo}" FontSize="11" Foreground="#FFC832" TextWrapping="Wrap" />
-                    <CheckBox Content="Corregir la velocidad del audio nuevo" IsChecked="{Binding FixSpeed}" Margin="0,4,0,0" />
+                    <CheckBox Content="Corregir la diferencia de velocidad" IsChecked="{Binding FixSpeed}" Margin="0,4,0,0" />
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -116,6 +128,10 @@
         </Border>
 
         <TextBlock Text="{Binding Warning}" FontSize="11" Foreground="#FFC832" TextWrapping="Wrap" Margin="2,0,0,8" />
+
+        <CheckBox Content="Sustituir de todas formas (el chart puede quedar desincronizado)" IsChecked="{Binding AcceptRisk}"
+                  Visibility="{Binding NeedsConfirm, Converter={StaticResource BoolToVis}}" IsEnabled="{Binding IsIdle}"
+                  Foreground="#FFC832" Margin="2,0,0,8" AutomationProperties.Name="AceptarRiesgo" />
 
         <!-- buttons -->
         <DockPanel>

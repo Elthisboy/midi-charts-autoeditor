@@ -8,7 +8,7 @@ Si Windows muestra «Windows protegió su PC», comprueba que lo descargaste de 
 pulsa «Más información» > «Ejecutar de todas formas». El programa no está firmado.
 
 Los ajustes se guardan en la carpeta «data», junto al programa. La IA es opcional: se instala en
-%LOCALAPPDATA%\MidiLyricEditor\ai y ocupa unos 8 GB, más los modelos.
+%LOCALAPPDATA%\MidiChartsAutoEditor\ai y ocupa unos 8 GB, más los modelos.
 
 F1 muestra los atajos. Licencia AGPL-3.0: LICENSE.txt, NOTICE.txt y AVISOS-TERCEROS.txt.
 Código: https://github.com/Elthisboy/midi-charts-autoeditor

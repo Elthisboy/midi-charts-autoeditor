@@ -10,11 +10,14 @@ CREPE per syllable.
 """
 from __future__ import annotations
 
+import shutil
 import sys
 import types
 import urllib.request
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+
+import verify
 
 ENGINE_DIR = Path(__file__).resolve().parent / "some_engine"     # openvpi/SOME inference code (MIT)
 WEIGHTS_URL = "https://github.com/openvpi/SOME/releases/download/v1.0.0-baseline/0119_continuous128_5spk.zip"
@@ -125,9 +128,21 @@ def ensure_weights(folder: Path) -> Path:
     tmp = folder / "some.zip.part"
     urllib.request.urlretrieve(WEIGHTS_URL, tmp)
     with zipfile.ZipFile(tmp) as z:
-        z.extractall(folder)
+        ckpt = PurePosixPath(next(n for n in z.namelist() if n.endswith(".ckpt")))
+        out = folder / ckpt.parent.name
+        out.mkdir(exist_ok=True)
+        parts = []
+        for member, key in ((ckpt.with_name("config.yaml"), "some/config.yaml"), (ckpt, "some/model.ckpt")):
+            part = out / (member.name + ".part")
+            with z.open(str(member)) as src, open(part, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+            parts.append((part, out / member.name, verify.SHA256[key]))
     tmp.unlink(missing_ok=True)
-    return next(folder.rglob("*.ckpt"))
+    for part, _, sha256 in parts:
+        verify.check(part, sha256)
+    for part, final, _ in parts:
+        part.replace(final)
+    return out / ckpt.name
 
 
 def _stub(name: str, **attrs):

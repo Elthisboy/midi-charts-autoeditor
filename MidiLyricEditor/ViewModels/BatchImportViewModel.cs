@@ -24,7 +24,7 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
     private string _charter = "";
     private bool _generateInstruments = true;
     private bool _drums = true, _bass = true, _guitar = true, _keys;
-    private bool _guitarFill = true, _starPower = true, _beatGrid = true;
+    private bool _guitarFill = true, _starPower = true, _beatGrid = true, _syncVoice = true;
     private string _guitarEngine = AppSettings.GuitarEngine;
     private string _drumEngine = AppSettings.DrumEngine;
     private string _bassEngine = AppSettings.BassEngine;
@@ -114,6 +114,19 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Another audio for one song (a better copy): its quality is looked at again and the voice is placed on it.</summary>
+    public void UseAudio(BatchSong song, string path)
+    {
+        if (IsBusy || !File.Exists(path)) return;
+        bool had = song.Audio is not null;
+        song.OtherAudio = !string.Equals(song.Audio, path, StringComparison.OrdinalIgnoreCase) || song.OtherAudio;
+        song.Audio = path;
+        if (!had && song.CanConvert) song.Selected = true;
+        AppendLog($"{song.Display}: audio cambiado por {Path.GetFileName(path)}. Al convertir se coloca la voz sobre él.");
+        _ = AnalyzeAudioAsync();
+        RaiseCounts();
+    }
+
     private void SetAll(bool value)
     {
         foreach (var s in Songs) s.Selected = value && s.CanConvert;
@@ -189,6 +202,8 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
     public IReadOnlyList<EngineOption> BassEngineOptions => BassEngines.Options;
     /// <summary>The grid follows the beats of the audio (Beat This!) instead of the karaoke's BPM.</summary>
     public bool BeatGrid { get => _beatGrid; set { _beatGrid = value; OnPropertyChanged(); } }
+    /// <summary>The karaoke's notes are checked against the voice of the audio and moved when they are off.</summary>
+    public bool SyncVoice { get => _syncVoice; set { _syncVoice = value; OnPropertyChanged(); OnPropertyChanged(nameof(TimeHint)); } }
     public bool StarPower  { get => _starPower;  set { _starPower = value;  OnPropertyChanged(); } }
     public bool SkipExisting { get => _skipExisting; set { _skipExisting = value; OnPropertyChanged(); } }
     public bool KeepWorkFiles { get => _keepWorkFiles; set { _keepWorkFiles = value; OnPropertyChanged(); } }
@@ -202,7 +217,8 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
         {
             int n = SelectedCount;
             if (n == 0) return "";
-            if (!_generateInstruments) return $"{n} canciones · unos segundos cada una (solo la voz).";
+            if (!_generateInstruments) return $"{n} canciones · " + (_syncVoice && VocalAiEnvironment.IsInstalled
+                ? "uno o varios minutos cada una (solo la voz, comprobando que cuadre)." : "unos segundos cada una (solo la voz).");
             return $"{n} canciones · varios minutos cada una: separar las pistas es lo que más tarda y depende de tu equipo " +
                    "(con 150 canciones cuenta con dejarlo toda la noche). Puedes parar y seguir después: las que ya estén hechas se saltan.";
         }
@@ -273,7 +289,7 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
             Destination = _destination,
             GenerateInstruments = _generateInstruments,
             Drums = _drums, Bass = _bass, Guitar = _guitar, Keys = _keys,
-            GuitarFill = _guitarFill, GuitarEngine = _guitarEngine, DrumEngine = _drumEngine, BassEngine = _bassEngine, BeatGrid = _beatGrid, StarPower = _starPower,
+            GuitarFill = _guitarFill, GuitarEngine = _guitarEngine, DrumEngine = _drumEngine, BassEngine = _bassEngine, BeatGrid = _beatGrid, SyncVoice = _syncVoice, StarPower = _starPower,
             SkipExisting = _skipExisting, KeepWorkFiles = _keepWorkFiles,
             CopyCover = _copyCover, CopyVideo = _copyVideo,
             Charter = _charter,

@@ -25,6 +25,25 @@ public sealed class AudioQualityReport
 
     public bool IsBad => Level == AudioQualityLevel.Bad;
     public bool IsFair => Level == AudioQualityLevel.Fair;
+    /// <summary>Worth knowing but not a defect on its own («mono», «re-codificado…»): they never change the level.</summary>
+    public IReadOnlyList<string> Notes { get; init; } = [];
+    /// <summary>Both channels carry the same sound (or there is only one).</summary>
+    public bool IsMono { get; init; }
+    /// <summary>The file weighs like a good copy, but the treble was already cut by an earlier, smaller encode.</summary>
+    public bool IsUpscaled { get; init; }
+
+    /// <summary>What is worse in <paramref name="other"/> than in this audio, as short phrases (empty = nothing).</summary>
+    public List<string> WorseIn(AudioQualityReport other)
+    {
+        var worse = new List<string>();
+        if (other.Level > Level && other.Problems.Count > 0) worse.Add(other.Problems[0]);
+        double mine = CutoffHz ?? SampleRate / 2.0, theirs = other.CutoffHz ?? other.SampleRate / 2.0;
+        if (theirs < mine - 1500 && theirs < 18_500) worse.Add($"menos agudos (hasta {theirs / 1000:0.#} kHz; el actual llega a {mine / 1000:0.#})");
+        if (other.IsMono && !IsMono) worse.Add("suena en mono y el actual en estéreo");
+        if (other.ClippedShare > 0.003 && other.ClippedShare > ClippedShare * 2) worse.Add("está más saturado");
+        return worse;
+    }
+
     public string Summary => Problems.Count == 0 ? "" : string.Join(", ", Problems);
 }
 
@@ -71,17 +90,34 @@ public static class AudioQuality
         var re = new double[N];
         var im = new double[N];
         long clipped = 0, counted = 0;
-        double sumSq = 0;
-        int used = 0;
+        double sumSq = 0, left = 0, right = 0, cross = 0;
+        var peaks = new List<(float Peak, int Flat)>();
+        int used = 0, failed = 0;
 
         for (int w = 0; w < Windows && frames > N * 2; w++)
         {
             long at = (long)((0.05 + 0.9 * w / (Windows - 1.0)) * (frames - N));
-            reader.Position = at * fmt.BlockAlign;
-            int got = ReadFully(samples, buf);
+            int got;
+            try
+            {
+                reader.Position = at * fmt.BlockAlign;
+                got = ReadFully(samples, buf);
+            }
+            // NVorbis trips over a few positions of files that are fine (1 in ~100 stems): try the next one
+            catch (Exception ex) when (ex is IndexOutOfRangeException or ArgumentException or InvalidOperationException or InvalidDataException)
+            {
+                if (++failed > Windows / 3) throw;
+                continue;
+            }
             if (got < N * ch) continue;
+            peaks.Add(FlatTops(buf, ch));
             for (int i = 0; i < N; i++)
             {
+                if (ch >= 2)
+                {
+                    double l = buf[i * ch], r = buf[i * ch + 1];
+                    left += l * l; right += r * r; cross += l * r;
+                }
                 double m = 0;
                 for (int c = 0; c < ch; c++)
                 {
@@ -112,8 +148,20 @@ public static class AudioQuality
             };
 
         double? cutoff = Cutoff(power, rate);
-        double clipShare = counted == 0 ? 0 : clipped / (double)counted;
+        // clipped and turned down afterwards: the tops are flat at the same height all along the song
+        float ceiling = peaks.Max(p => p.Peak);
+        double flat = counted == 0 ? 0 : peaks.Where(p => p.Peak >= ceiling * 0.995f).Sum(p => (double)p.Flat) / counted;
+        double clipShare = Math.Max(counted == 0 ? 0 : clipped / (double)counted, flat);
         double rmsDb = 10 * Math.Log10(sumSq / (used * (double)N) + 1e-12);
+        double frameCount = used * (double)N;
+        double correlation = left > 0 && right > 0 ? cross / Math.Sqrt(left * right) : 0;
+        double balanceDb = ch >= 2 ? Math.Abs(10 * Math.Log10((left + 1e-9) / (right + 1e-9))) : 0;
+        bool deadChannel = ch >= 2 && balanceDb > 40 && Math.Max(left, right) / frameCount > 1e-6;
+        bool opposite = ch >= 2 && !deadChannel && correlation < -0.9 && balanceDb < 6;
+        if (opposite || deadChannel) rmsDb = 10 * Math.Log10(Math.Max(left, right) / frameCount + 1e-12);
+        bool mono = ch == 1 || !deadChannel && correlation > 0.9999 && balanceDb < 0.5;
+        string ext = path is null ? "" : Path.GetExtension(path).ToLowerInvariant();
+        bool upscaled = cutoff is { } cut && cut < 17_000 && (ext == ".flac" || ext is ".mp3" or ".ogg" or ".m4a" && kbps >= 224);
         bool lossy = path is not null && Path.GetExtension(path).ToLowerInvariant() is ".mp3" or ".m4a" or ".aac" or ".wma";
 
         var bad = new List<string>();
@@ -128,17 +176,45 @@ public static class AudioQuality
             fair.Add($"agudos cortados en {c2 / 1000:0.#} kHz");
         if (clipShare > 0.01) bad.Add($"saturado ({clipShare * 100:0.#} % de muestras al máximo)");
         else if (clipShare > 0.003) fair.Add("algo saturado");
+        if (opposite) bad.Add("canales en contrafase (en mono no se oye)");
+        if (deadChannel) bad.Add($"solo suena el canal {(left > right ? "izquierdo" : "derecho")}");
         if (rmsDb < -35) bad.Add($"volumen muy bajo ({rmsDb:0} dB)");
         else if (rmsDb < -28) fair.Add($"volumen bajo ({rmsDb:0} dB)");
         if (lossy && kbps > 0 && kbps < 96 && bad.Count == 0) fair.Add($"bitrate bajo ({kbps} kbps)");
 
+        var notes = new List<string>();
+        if (mono) notes.Add("mono");
+        if (upscaled) notes.Add($"re-codificado desde una copia peor: pesa como una buena, pero los agudos acaban en {cutoff!.Value / 1000:0.#} kHz");
+
         return new AudioQualityReport
         {
+            Notes = notes, IsMono = mono, IsUpscaled = upscaled,
             Level = bad.Count > 0 ? AudioQualityLevel.Bad : fair.Count > 0 ? AudioQualityLevel.Fair : AudioQualityLevel.Good,
             Problems = [.. bad, .. fair],
             SampleRate = rate, Channels = ch, DurationMs = durMs, Kbps = kbps,
             CutoffHz = cutoff, ClippedShare = clipShare, RmsDb = rmsDb,
         };
+    }
+
+    /// <summary>The window's highest sample and how many samples sit in runs of three or more at that height (flat tops).</summary>
+    private static (float Peak, int Flat) FlatTops(float[] buf, int ch)
+    {
+        float peak = 0;
+        foreach (var s in buf) peak = Math.Max(peak, Math.Abs(s));
+        if (peak < 0.1f) return (peak, 0);
+        int flat = 0;
+        for (int c = 0; c < ch; c++)
+        {
+            int run = 0;
+            for (int i = c; i < buf.Length; i += ch)
+            {
+                if (Math.Abs(buf[i]) >= peak * 0.9995f) { run++; continue; }
+                if (run >= 3) flat += run;
+                run = 0;
+            }
+            if (run >= 3) flat += run;
+        }
+        return (peak, flat);
     }
 
     /// <summary>

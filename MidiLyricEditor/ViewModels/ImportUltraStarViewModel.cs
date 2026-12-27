@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using MidiLyricEditor.Models;
 using MidiLyricEditor.Services;
+using MidiLyricEditor.Services.VocalAi;
 
 namespace MidiLyricEditor.ViewModels;
 
@@ -167,7 +168,9 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
     public string SyncStatus { get => _syncStatus; private set { _syncStatus = value; OnPropertyChanged(); } }
     public bool IsSyncing { get => _isSyncing; private set { _isSyncing = value; OnPropertyChanged(); Raise(); } }
-    public string AutoSyncHint => _main.HasVocalStem
+    public string AutoSyncHint => VocalAiEnvironment.IsInstalled && _main.VocalReferenceAudio is not null
+        ? "Busca la voz en el audio con el modelo propio y coloca las notas encima" + (_main.HasVocalStem ? "." : " (separa la voz antes: de medio minuto a unos minutos).")
+        : _main.HasVocalStem
         ? "Usa vocals.ogg para estimar el desplazamiento."
         : _main.VocalReferenceAudio is null ? "Sin audio cargado: no se puede estimar."
         : "Sin pista de voz separada: la estimación usa la mezcla completa y es menos fiable.";
@@ -272,6 +275,38 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
         if (raw.Count == 0) return;
 
         IsSyncing = true;
+        if (VocalAiEnvironment.IsInstalled) { _ = AutoSyncByVoiceAsync(audio, raw); return; }
+        SyncByLoudness(audio, raw);
+    }
+
+    /// <summary>The own vocal model hears the voice and the notes are slid over it; the loudness curve is the plan B.</summary>
+    private async Task AutoSyncByVoiceAsync(string audio, List<VocalNote> raw)
+    {
+        SyncStatus = "Escuchando la voz del audio…";
+        var work = Path.Combine(Path.GetTempPath(), "mle_sync_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var progress = new Progress<VocalAiProgress>(p => { if (IsSyncing && p.Stage != "warn") SyncStatus = p.Message; });
+            var sync = await VocalAiRunner.SyncAsync(audio, _main.HasVocalStem, raw, work, progress, CancellationToken.None);
+            IsSyncing = false;
+            if (sync.Sure) OffsetMs = Math.Round(sync.OffsetMs);
+            SyncStatus = sync.Warning is { } w ? "⚠ " + char.ToUpper(w[0]) + w[1..] + "."
+                : $"Voz encontrada: {sync.OffsetMs:+0;-0;0} ms. Margen de error habitual: unos 20 ms.";
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("karaoke sync", ex);
+            SyncByLoudness(audio, raw);
+        }
+        finally
+        {
+            try { if (Directory.Exists(work)) Directory.Delete(work, recursive: true); }
+            catch (Exception ex) { AppLog.Write("karaoke sync clean: " + ex.Message); }
+        }
+    }
+
+    private void SyncByLoudness(string audio, List<VocalNote> raw)
+    {
         SyncStatus = "Analizando el audio…";
         var dispatcher = Dispatcher.CurrentDispatcher;
         Task.Run(() =>

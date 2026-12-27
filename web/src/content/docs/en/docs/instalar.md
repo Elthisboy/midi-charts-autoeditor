@@ -37,5 +37,5 @@ gh attestation verify .\file-name.zip --repo Elthisboy/midi-charts-autoeditor
 
 ## Update or remove
 
-- **Update:** unzip the new version into another folder. To keep your settings, copy the `data` folder from the old one.
-- **Remove:** delete the program folder. If you installed the AI, also delete `%LOCALAPPDATA%\MidiLyricEditor\ai`.
+- **Update:** since 1.21.0 the program updates itself: it downloads the new version, checks its SHA-256 and installs it when you close it. Your settings are kept. From an earlier version, unzip the new version into another folder. To keep your settings, copy the `data` folder from the old one.
+- **Remove:** delete the program folder. If you installed the AI, also delete `%LOCALAPPDATA%\MidiChartsAutoEditor\ai`.

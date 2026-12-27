@@ -29,6 +29,8 @@ Open **IA → Generar la voz con IA…** (Generate vocals with AI, `Ctrl+Shift+G
 
 Under **¿Qué voces hay en la canción?** (Which voices are in the song?) choose one singer, backing vocals or a duet. In the lyrics, put backing vocals in brackets; **Marcas ⓘ** (Marks) explains the other marks.
 
+In a duet between a man and a woman, each one gets their own lyrics and pitch. The first time, a 527 MB model is downloaded. Check who sings each line: if it is wrong, mark it in the lyrics and generate again. With two men, two women or very similar voices, the result is worse.
+
 Harmonies go wrong more often than the lead: compare them with the recording and fix them in [Harmonies](../armonias/).
 
 ## Learning from your corrections

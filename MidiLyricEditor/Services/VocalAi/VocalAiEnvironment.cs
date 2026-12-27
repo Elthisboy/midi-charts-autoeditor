@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -7,13 +8,24 @@ namespace MidiLyricEditor.Services.VocalAi;
 
 /// <summary>
 /// The private Python environment of the vocal AI feature:
-/// <c>%LOCALAPPDATA%\MidiLyricEditor\ai\.venv</c>, created with <c>uv</c> from the
+/// <c>%LOCALAPPDATA%\{<see cref="Edition.FolderName"/>}\ai\.venv</c>, created with <c>uv</c> from the
 /// requirement files shipped in <c>tools\vocalai</c>. Nothing touches the system Python.
 /// </summary>
 public static class VocalAiEnvironment
 {
-    public static string AiRoot => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MidiLyricEditor", "ai");
+    public static string AiRoot => RootIn(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Edition.FolderName);
+
+    /// <summary>
+    /// <c>&lt;local&gt;\&lt;folder&gt;\ai</c>. An AI installed by an earlier version stays where it is: a Python
+    /// environment cannot be moved, and downloading it again takes gigabytes.
+    /// </summary>
+    public static string RootIn(string local, string folder)
+    {
+        var root = Path.Combine(local, folder, "ai");
+        var earlier = Path.Combine(local, "MidiLyricEditor", "ai");
+        return !Directory.Exists(root) && Directory.Exists(Path.Combine(earlier, ".venv")) ? earlier : root;
+    }
 
     public static string VenvDir    => Path.Combine(AiRoot, ".venv");
     public static string PythonExe  => Path.Combine(VenvDir, "Scripts", "python.exe");
@@ -22,7 +34,7 @@ public static class VocalAiEnvironment
     public static string ScriptPath => Path.Combine(ToolsDir, "vocalai.py");
 
     private static readonly string[] RequirementFiles =
-        ["requirements-torch.txt", "requirements.txt", "requirements-demucs.txt"];
+        ["requirements-torch.txt", "requirements-torch-cu126.txt", "requirements.txt", "requirements-demucs.txt"];
 
     public static bool HasTools => File.Exists(ScriptPath) && RequirementFiles.All(f => File.Exists(Path.Combine(ToolsDir, f)));
 
@@ -57,6 +69,7 @@ public static class VocalAiEnvironment
         ["UV_LINK_MODE"] = "copy",
         ["UV_NO_PROGRESS"] = "1",
         ["VIRTUAL_ENV"] = VenvDir,
+        ["MLE_AI_DIR"] = AiRoot,
     };
 
     /// <summary>uv on the PATH, the standalone installer's location, or our own copy.</summary>
@@ -89,6 +102,14 @@ public static class VocalAiEnvironment
         if (code != 0) throw new InvalidOperationException($"No se pudo instalar yt-dlp (código {code}). Mira el registro.");
     }
 
+    /// <summary>Only yt-dlp, to its latest version: YouTube changes often and breaks the old ones.</summary>
+    public static async Task UpdateDownloaderAsync(IProgress<string>? log, CancellationToken ct)
+    {
+        var uv = FindUv() ?? throw new InvalidOperationException("No se encuentra uv (reinstala el motor de IA).");
+        int code = await RunAsync(uv, $"pip install --python \"{PythonExe}\" --upgrade \"yt-dlp[default]\"", log, ct);
+        if (code != 0) throw new InvalidOperationException($"No se pudo actualizar yt-dlp (código {code}).");
+    }
+
     public static async Task InstallAsync(IProgress<string> log, CancellationToken ct)
     {
         if (!HasTools) throw new InvalidOperationException($"No se encuentra tools\\vocalai junto a la aplicación ({ToolsDir}).");
@@ -112,7 +133,8 @@ public static class VocalAiEnvironment
         await Step(uv, "python install 3.11", "Instalando Python 3.11…");
         if (!File.Exists(PythonExe))
             await Step(uv, $"venv \"{VenvDir}\" --python 3.11 --seed", "Creando el entorno virtual…");
-        await Step(uv, $"pip install --python \"{PythonExe}\" -r \"{Path.Combine(ToolsDir, "requirements-torch.txt")}\"",
+        var torch = await TorchRequirementsAsync(ct);
+        await Step(uv, $"pip install --python \"{PythonExe}\" -r \"{Path.Combine(ToolsDir, torch)}\"",
                    "Instalando PyTorch con CUDA (~3 GB, puede tardar varios minutos)…");
         await Step(uv, $"pip install --python \"{PythonExe}\" -r \"{Path.Combine(ToolsDir, "requirements.txt")}\"",
                    "Instalando los modelos de voz, tono y alineación…");
@@ -142,6 +164,24 @@ public static class VocalAiEnvironment
             if (code != 0) throw new InvalidOperationException($"Falló: uv {args.Split(' ')[0]} {args.Split(' ')[1]} (código {code}). Mira el registro.");
         }
     }
+
+    /// <summary>The PyTorch build for the graphics card nvidia-smi names (the normal one when there is none).</summary>
+    private static async Task<string> TorchRequirementsAsync(CancellationToken ct)
+    {
+        var lines = new List<string>();
+        try
+        {
+            await RunAsync("nvidia-smi", "--query-gpu=compute_cap --format=csv,noheader", null, ct, onStdout: lines.Add);
+        }
+        catch (System.ComponentModel.Win32Exception) { }   // no NVIDIA driver
+        return TorchRequirements(lines);
+    }
+
+    /// <summary>From the compute capability of the first card (the one the engine uses), e.g. "8.6".</summary>
+    public static string TorchRequirements(IReadOnlyList<string> computeCaps) =>
+        computeCaps.Count > 0 && double.TryParse(computeCaps[0].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var cap) && cap < 7.5
+            ? "requirements-torch-cu126.txt"
+            : "requirements-torch.txt";
 
     /// <summary>Runs a console process hidden, streaming stdout + stderr lines to <paramref name="log"/>.</summary>
     public static async Task<int> RunAsync(string exe, string args, IProgress<string>? log, CancellationToken ct,

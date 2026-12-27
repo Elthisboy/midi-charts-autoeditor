@@ -109,12 +109,12 @@ public sealed class ChartAiRequest
     public bool GuitarFill { get; init; } = true;
     /// <summary>Who writes the guitar (<see cref="GuitarEngines"/>): Fretformer 3 by default.</summary>
     public string GuitarEngine { get; init; } = GuitarEngines.Fretformer3;
-    /// <summary>Who writes the drums (<see cref="DrumEngines"/>): Fretformer 3 by default.</summary>
-    public string DrumEngine { get; init; } = DrumEngines.Fretformer3;
+    /// <summary>Who writes the drums (<see cref="DrumEngines"/>): Fretformer 3 and the own model together by default.</summary>
+    public string DrumEngine { get; init; } = DrumEngines.Fusion;
     /// <summary>Slides as HOPO chains through the lanes in between (bass and guitar); off by default: they add notes real charts do not have.</summary>
     public bool Slides { get; init; }
     /// <summary>Who hears the bass notes (see <see cref="BassEngines"/>).</summary>
-    public string BassEngine { get; init; } = BassEngines.Normalize(null);
+    public string BassEngine { get; init; } = BassEngines.Fusion;
     /// <summary>The song's own drum stems (mixed together) when it ships them.</summary>
     public IReadOnlyList<string> DrumsAudio { get; init; } = [];
     public IReadOnlyList<string> BassAudio { get; init; } = [];
@@ -144,6 +144,8 @@ public sealed class ChartAiRequest
 /// </summary>
 public static class BassEngines
 {
+    /// <summary>Fretformer 3 and the own model together (tools\vocalai\rhythm_fusion.py).</summary>
+    public const string Fusion = "fusion";
     public const string Charter = "charter";
     public const string CharterMsMedium = "charter-muscriptor-medium";
     public const string CharterMsLarge = "charter-muscriptor-large";
@@ -156,13 +158,15 @@ public static class BassEngines
     /// <summary>Any saved value → a current engine (MuScriptor alone, before v1.12, became its colours on the charter).</summary>
     public static string Normalize(string? engine) => engine switch
     {
-        Charter or Ours or Fretformer3 => engine,
-        _ when Edition.IsPublic => Charter,       // no MuScriptor there
+        Fusion or Charter or Ours or Fretformer3 => engine,
+        _ when Edition.IsPublic => Fusion,        // no MuScriptor there
         CharterMsMedium or CharterMsLarge => engine,
         "muscriptor-medium" => CharterMsMedium,
         "muscriptor-large" => CharterMsLarge,
-        _ => Charter,
+        _ => Fusion,
     };
+    /// <summary>The engine runs Fretformer 3 (alone or with the own model).</summary>
+    public static bool UsesFretformer(string? engine) => Normalize(engine) is Fusion or Fretformer3;
     public static string LicenceUrl(string size) => $"https://huggingface.co/MuScriptor/muscriptor-{size}";
     public const string TokensUrl = "https://huggingface.co/settings/tokens";
 
@@ -173,26 +177,26 @@ public static class BassEngines
     {
         List<EngineOption> all =
         [
-            new(Charter, "Modelo propio (recomendado)",
-                "Entrenado con charts oficiales: pone las notas y las figuras como ellos (en el banco acierta " +
-                "el 87 % de los ataques; el detector anterior, el 77 %). Los colores siguen el tono que oye el detector propio. " +
-                "La primera vez descarga MERT (≈ 380 MB)."),
-            new(Fretformer3, "Fretformer 3 (Autochart)",
-                "Escucha la canción entera: acierta tantos ataques como el modelo propio (86 % y 87 %) y algo más de colores " +
-                "(34 % y 27 %), pero dibuja peor las figuras de cumbia y rock and roll (35 % y 56 %). Necesita Node.js; la primera vez " +
-                "descarga ≈ 600 MB (o usa los modelos de Autochart si lo tienes instalado). Uso no comercial. Built with Autochart."),
-            new(Ours, "Detector anterior (STRUM + CREPE)",
-                "El de las versiones anteriores: sin MERT, pero pone las notas menos parecidas a los charts oficiales."),
+        new(Fusion, "Fretformer 3 + modelo propio (recomendado)",
+            "Los dos escuchan la canción: el modelo propio pone el ritmo y Fretformer 3 los colores. En 13 canciones que el modelo propio no conocía acierta el 90 % de los ataques y calca el 66 % de las figuras rítmicas (Fretformer solo, 48 %; el propio solo, 59 %). Si uno de los dos no puede, " +
+            "lo hace el otro. Necesita Node.js; la primera vez descarga ≈ 600 MB de Fretformer y MERT (≈ 380 MB). Uso no comercial. Built with Autochart."),
+        new(Charter, "Modelo propio",
+            "Entrenado con charts oficiales: pone las notas y las figuras como ellos (en el banco acierta " +
+            "el 87 % de los ataques; el detector anterior, el 77 %). Los colores siguen el tono que oye el detector propio. " +
+            "La primera vez descarga MERT (≈ 380 MB)."),
+        new(CharterMsMedium, "Modelo propio + colores de MuScriptor medium",
+            "El ritmo del modelo propio y los colores por el tono que oye MuScriptor: el que más colores acierta. " +
+            "+≈ 2–3 min por canción con GPU; la primera vez descarga ≈ 1,2 GB y necesita la cuenta de Hugging Face."),
+        new(CharterMsLarge, "Modelo propio + colores de MuScriptor large (lento)",
+            "Como el anterior con MuScriptor large: necesita ≈ 8 GB de memoria de vídeo y tarda 5–30 min por canción; descarga ≈ 5 GB."),
+        new(Fretformer3, "Fretformer 3 (Autochart)",
+            "Escucha la canción entera: acierta tantos ataques como el modelo propio (86 % y 87 %) y algo más de colores " +
+            "(34 % y 27 %), pero dibuja peor las figuras de cumbia y rock and roll (35 % y 56 %). Necesita Node.js; la primera vez " +
+            "descarga ≈ 600 MB (o usa los modelos de Autochart si lo tienes instalado). Uso no comercial. Built with Autochart."),
+        new(Ours, "Detector anterior (STRUM + CREPE)",
+            "El de las versiones anteriores: sin MERT, pero pone las notas menos parecidas a los charts oficiales."),
         ];
-        if (!Edition.IsPublic)
-            all.InsertRange(1,
-            [
-                new(CharterMsMedium, "Modelo propio + colores de MuScriptor medium",
-                    "El ritmo del modelo propio y los colores por el tono que oye MuScriptor: el que más colores acierta. " +
-                "+≈ 2–3 min por canción con GPU; la primera vez descarga ≈ 1,2 GB y necesita la cuenta de Hugging Face."),
-                new(CharterMsLarge, "Modelo propio + colores de MuScriptor large (lento)",
-                    "Como el anterior con MuScriptor large: necesita ≈ 8 GB de memoria de vídeo y tarda 5–30 min por canción; descarga ≈ 5 GB."),
-            ]);
+        if (Edition.IsPublic) all.RemoveAll(o => o.Key is CharterMsMedium or CharterMsLarge);
         return all;
     }
 }
@@ -200,18 +204,23 @@ public static class BassEngines
 /// <summary>Who writes the AI drums.</summary>
 public static class DrumEngines
 {
+    /// <summary>Fretformer 3 and the own model together (tools\vocalai\rhythm_fusion.py).</summary>
+    public const string Fusion = "fusion";
     public const string Charter = "charter";
     public const string Strum = "strum";
     public const string Fretformer3 = "fretformer3";
 
-    public static string Normalize(string? engine) => engine is Strum or Charter ? engine : Fretformer3;
+    public static string Normalize(string? engine) => engine is Strum or Charter or Fretformer3 ? engine : Fusion;
 
     /// <summary>The engine runs Fretformer 3 (falls back to the own model when it cannot).</summary>
-    public static bool UsesFretformer(string? engine) => Normalize(engine) == Fretformer3;
+    public static bool UsesFretformer(string? engine) => Normalize(engine) is Fusion or Fretformer3;
 
     public static IReadOnlyList<EngineOption> Options { get; } =
     [
-        new(Fretformer3, "Fretformer 3 (recomendado)",
+        new(Fusion, "Fretformer 3 + modelo propio (recomendado)",
+            "Los dos escuchan la canción: Fretformer 3 pone los pads y el modelo propio corrige el ritmo. En 13 canciones que el modelo propio no conocía acierta los mismos golpes (92 %) y calca el 69 % de las figuras rítmicas (Fretformer solo, 54 %; el propio solo, 64 %). Si uno de los dos " +
+            "no puede, lo hace el otro. Necesita Node.js; la primera vez descarga ≈ 680 MB de Fretformer y MERT (≈ 380 MB). Modelos de uso no comercial."),
+        new(Fretformer3, "Fretformer 3",
             "El de Autochart: en el banco acierta los mismos golpes que el modelo propio y más colores de pad (82 % y 76 %; en " +
             "canciones que seguro no conoce, 56 % y 47 %). Necesita Node.js; la primera vez descarga ≈ 680 MB (o usa los modelos " +
             "de Autochart si lo tienes instalado). Uso no comercial. Built with Autochart. Si no puede, lo hace el modelo propio."),
@@ -341,7 +350,7 @@ public static class ChartAiRunner
         if (req.Bass)
         {
             var bass = BassEngines.Normalize(req.BassEngine);
-            if (bass == BassEngines.Fretformer3) a += " --bass-engine fretformer3";
+            if (bass is BassEngines.Fretformer3 or BassEngines.Fusion) a += $" --bass-engine {bass}";
             else if (bass != BassEngines.Ours) a += " --bass-engine charter";
             if (BassEngines.IsMuScriptor(bass)) a += $" --bass-colour muscriptor --bass-model {BassEngines.Size(bass)}";
         }
@@ -537,7 +546,7 @@ public static class ChartAiImporter
                     list.Add(new InstrumentNote
                     {
                         StartMs = start, DurationMs = len, Lane = r.Lane,
-                        IsHopo = r.Hopo, IsTom = inst == InstrumentType.Drums && r.Tom,
+                        IsHopo = r.Hopo, IsStrum = r.Strum && !r.Hopo && inst != InstrumentType.Drums, IsTom = inst == InstrumentType.Drums && r.Tom,
                         Velocity = inst == InstrumentType.Drums ? Math.Clamp(r.Velocity, 2, 127) : 100,
                     });
                 }

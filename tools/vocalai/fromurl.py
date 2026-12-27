@@ -2,11 +2,12 @@
 A song from a link: YouTube / YouTube Music videos and playlists, Spotify tracks, albums and playlists.
 
     resolve(url)                       → [{title, artist, album, duration, url | query, thumbnail, source}]
+    mark_duets(songs)                  adds {duet, singers}: do two different artists sing it?
     fetch(song, out_dir, progress)     → out_dir/song.ogg, album.jpg, lyrics.txt (+ lyrics.lrc), info.json
 
 Spotify does not hand out its audio (it is encrypted): from its links only the names and durations are
 read (the public embed page, no account needed) and the audio is looked up on YouTube. The lyrics come
-from LRCLIB (lrclib.net: free, no key), with the line times when it has them.
+from LRCLIB (lrclib.net: free, no key), with the line times when it has them (which ones: lyrics_lookup.py).
 
 Needs yt-dlp and imageio-ffmpeg in the AI environment (the editor installs them the first time).
 """
@@ -15,9 +16,13 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import unicodedata
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import lyrics_lookup
 
 UA = "MidiLyricEditor (https://lrclib.net client)"
 
@@ -26,13 +31,52 @@ _NOISE = re.compile(
     r"\s*[\(\[\{][^\)\]\}]*\b(official|oficial|video|vídeo|audio|lyrics?|letra|visualizer|visualiser|hd|hq|4k|"
     r"remaster(ed)?|mv|clip|en vivo|live)\b[^\)\]\}]*[\)\]\}]",
     re.I)
-_FEAT = re.compile(r"\s*[\(\[]?\s*\b(feat\.?|ft\.?|featuring|con)\s+[^\)\]]*[\)\]]?", re.I)
+# «con» only in brackets: «Sueño con Serpientes» is a name
+_FEAT = re.compile(r"\s*[\(\[]?\s*\b(feat\.?|ft\.?|featuring)\s+[^\)\]]*[\)\]]?|\s*[\(\[]\s*con\s+[^\)\]]*[\)\]]", re.I)
+
+
+# what a video says about itself, never the name of the song: «Letra», «Video Oficial», «Official Lyric Video HD»…
+_ABOUT = (r"(?:official|oficial|music|musical|video ?clip|videoclip|video|vídeo|audio|lyrics?|letras?|con|with|completa|visuali[sz]er|"
+          r"hd|hq|4k|1080p|720p|full|mv|m/v|clip|song|canci[oó]n|subtitulad[oa]|sub|español|en|y)")
+_ONLY_ABOUT = re.compile(rf"^(?:{_ABOUT}[\s:.,&+]*)+$", re.I)
+# words that say nothing by themselves («Con», «Song», «Español»): a piece made only of them stays
+_REALLY_ABOUT = re.compile(r"\b(official|oficial|video|vídeo|video ?clip|audio|lyrics?|letras?|visuali[sz]er|hd|hq|4k|1080p|720p|mv|m/v|clip)\b", re.I)
+# the same without brackets or bars, at the end: «Song Official Video», «Canción con letra», «Song Lyrics HD»
+_TAIL = re.compile(r"\s+(?:(?:official|oficial)\s+(?:(?:music|lyrics?|hd|4k)\s+)*(?:video|vídeo|audio|clip|visuali[sz]er|mv)|(?:video|vídeo|audio|videoclip)\s+oficial|"
+                   r"(?:music|lyrics?)\s+video|(?:con|with|\+|y)\s+(?:la\s+)?(?:letra|lyrics)|letra\s+completa|hd|hq|4k|1080p)\s*$", re.I)
+_LONE_TAIL = re.compile(r"^(\S+\s+\S.*?)\s+(?:letra|lyrics?|visuali[sz]er)\s*$", re.I)
+_ORNAMENT = re.compile("[\u2190-\u21ff\u2300-\u23ff\u2500-\u27bf\u2900-\u297f\u2b00-\u2bff\u3010\u3011\ufe0f\u200b-\u200f\U0001f000-\U0001faff]+")
+_QUOTED = re.compile(r"^[\"“”«»„]+(.+?)[\"“”«»„]+$")
+
+
+def _about(piece: str) -> bool:
+    piece = piece.strip(" -–—[](){}")
+    return not piece or bool(_ONLY_ABOUT.match(piece) and _REALLY_ABOUT.search(piece))
 
 
 def clean_title(t: str) -> str:
-    t = _NOISE.sub("", t or "")
-    t = re.sub(r"\s*[|｜]\s*.*$", "", t)                # «Song | Channel extras»
-    return re.sub(r"\s{2,}", " ", t).strip(" -–—")
+    """The name alone: «Mi Canción // Letra», «♪ Song (Official Video) HD | Channel» → «Mi Canción», «Song»."""
+    whole = re.sub(r"\s{2,}", " ", t or "").strip()
+    t = _NOISE.sub("", whole)
+    t = re.sub(r"(?:^|\s)#\w+", "", _ORNAMENT.sub(" ", t))
+    t = re.sub(r"\s*[|｜¦]+\s*.*$", "", t) if not _about(re.split(r"[|｜¦]", t)[0]) else re.sub(r"^[^|｜¦]*[|｜¦]+\s*", "", t)   # «Song | Channel extras»
+    pieces = [x.strip() for x in re.split(r"\s*(?:/{2,}|\\+|[•·~]{1,}(?=\s))\s*", t)]
+    pieces = [x for x in pieces if not _about(x)]
+    if len(pieces) > 1:                                     # «Artist // Song»; «Artist - Song // Film»
+        pieces = pieces[:1] if re.search(r"\s[-–—]\s", pieces[0]) else [" - ".join(pieces[:2])]
+    t = pieces[0] if pieces else ""
+    for sep, join in ((r"\s+[-–—]\s+", " - "), (r"\s+/\s+", " / "), (r"\s*:\s+", ": ")):
+        parts = re.split(sep, t)
+        if len(parts) > 1 and any(_about(x) for x in parts):
+            t = join.join(x for x in parts if not _about(x))
+    while (m := _TAIL.search(t)) and m.start() > 0:
+        t = t[:m.start()]
+    head, dash, name = t.rpartition(" - ")
+    t = head + dash + _LONE_TAIL.sub(r"\1", name)         # «Mala Letra» is a name, «Mi Canción Letra» is not
+    t = re.sub(r"[\(\[\{]\s*[\)\]\}]", "", t)
+    t = re.sub(r"\s{2,}", " ", t).strip(" -–—/\\|_*,;")
+    t = _QUOTED.sub(r"\1", t).strip()
+    return t or whole
 
 
 def split_artist_title(text: str, uploader: str = "") -> tuple[str, str]:
@@ -40,10 +84,43 @@ def split_artist_title(text: str, uploader: str = "") -> tuple[str, str]:
     t = clean_title(text)
     m = re.match(r"^(.+?)\s+[-–—]\s+(.+)$", t)
     if m:
-        return m.group(1).strip(), m.group(2).strip()
+        return _QUOTED.sub(r"\1", m.group(1).strip()), _QUOTED.sub(r"\1", m.group(2).strip())
     up = re.sub(r"\s*-\s*Topic$", "", uploader or "").strip()
     up = re.sub(r"(VEVO|Official)$", "", up, flags=re.I).strip()
     return up, t
+
+
+def all_artists(song: dict) -> str:
+    """«Artist, Guest» when the song is known to be of several: the name of the song in the game says them all."""
+    who, artist = song.get("singers") or "", song.get("artist") or ""
+    if not song.get("duet") or song.get("edited") or _plain(artist) == _plain(who) or not _plain(artist) or _plain(artist) not in _plain(who):
+        return artist
+    names = list(dict.fromkeys(x.strip() for x in who.split(",") if x.strip()))
+    return ", ".join(names)
+
+
+# ── is it yt-dlp that has fallen behind? ──────────────────────────────────────
+
+class OutdatedDownloader(RuntimeError):
+    """YouTube changed and this yt-dlp no longer gets through: worth updating it and trying again."""
+
+
+# the video itself or the connection: a newer yt-dlp changes nothing
+_NOT_THE_TOOL = re.compile(
+    r"private video|video unavailable|video is unavailable|no longer available|has been removed|been terminated|"
+    r"copyright|in your country|who has blocked|confirm your age|age.restricted|members.only|join this channel|"
+    r"requires payment|premieres in|live event will begin|unsupported url|not a valid url|incomplete youtube id|"
+    r"getaddrinfo|name resolution|timed out|connection (?:refused|reset|aborted)|network is unreachable|"
+    r"certificate|too many requests|error 429|no space left|permission denied|winerror", re.I)
+_THE_TOOL = re.compile(
+    r"error 40[03]\b|requested format is not available|only images are available|(?:unable|failed) to extract|"
+    r"nsig|signature|challenge|not a bot|po.token|player response|page needs to be reloaded|file is empty|"
+    r"latest version|yt-dlp -U", re.I)
+
+
+def looks_outdated(error) -> bool:
+    text = str(error)
+    return bool(_THE_TOOL.search(text)) and not _NOT_THE_TOOL.search(text)
 
 
 def _ydl(extra: dict | None = None):
@@ -69,10 +146,19 @@ def _song_from_entry(e: dict) -> dict:
     if not (artist and title):
         a, t = split_artist_title(e.get("title") or "", e.get("channel") or e.get("uploader") or "")
         artist, title = artist or a, title or t
+    # «Film - Song (By: X)» is X's song; whoever else is named (film, channel, other artists) helps to find the lyrics
+    bare, credit, sure = lyrics_lookup.split_credit(title)
+    named = [artist]
+    if credit and sure:
+        artist, title = credit, bare
+    channel = re.sub(r"\s*-\s*Topic$|\s*(VEVO|Official|Oficial)$", "", e.get("channel") or e.get("uploader") or "", flags=re.I).strip()
+    named += [a for a in e.get("artists") or [] if a] + [channel]
     thumbs = e.get("thumbnails") or []
     return {"title": clean_title(_FEAT.sub("", title)), "artist": artist.split(",")[0].strip(), "album": e.get("album") or "",
+            "alt_artists": list(dict.fromkeys(a for a in named if a and a != artist)),
             "duration": float(e.get("duration") or 0), "url": url, "query": "",
-            "thumbnail": e.get("thumbnail") or (thumbs[-1]["url"] if thumbs else ""), "source": "youtube"}
+            "thumbnail": e.get("thumbnail") or (thumbs[-1]["url"] if thumbs else ""), "source": "youtube",
+            "_title": e.get("title") or title, "_artists": e.get("artists") or [artist]}
 
 
 # ── Spotify (names only) ──────────────────────────────────────────────────────
@@ -116,17 +202,19 @@ def spotify(url: str) -> list[dict]:
     if kind == "track" or not tracks:
         artists = ", ".join(a.get("name", "") for a in entity.get("artists") or [])
         out.append({"title": entity.get("name") or entity.get("title") or "", "artist": artists.split(",")[0].strip(),
-                    "album": "", "duration": (entity.get("duration") or 0) / 1000.0})
+                    "album": "", "duration": (entity.get("duration") or 0) / 1000.0,
+                    "_credited": [a.get("name", "") for a in entity.get("artists") or []]})
     else:
         for t in tracks:
             out.append({"title": t.get("title") or "", "artist": (t.get("subtitle") or "").split(",")[0].strip(),
-                        "album": entity.get("name", "") if kind == "album" else "", "duration": (t.get("duration") or 0) / 1000.0})
+                        "album": entity.get("name", "") if kind == "album" else "", "duration": (t.get("duration") or 0) / 1000.0,
+                        "_credited": spotify_artists(t.get("subtitle") or "")})
     cover = ""
     imgs = _find(entity, "sources") or []
     if imgs:
         cover = max(imgs, key=lambda i: i.get("width") or 0).get("url", "")
     for s in out:
-        s.update({"title": clean_title(_FEAT.sub("", s["title"])), "url": "", "thumbnail": cover if kind != "playlist" else "",
+        s.update({"_title": s["title"], "title": clean_title(_FEAT.sub("", s["title"])), "url": "", "thumbnail": cover if kind != "playlist" else "",
                   "source": "spotify", "query": f"{s['artist']} - {s['title']}"})
     return [s for s in out if s["title"]]
 
@@ -141,7 +229,8 @@ def _blocked_info(url: str) -> dict:
     return s
 
 
-def resolve(url: str) -> list[dict]:
+def resolve(url: str, last_try: bool = True) -> list[dict]:
+    """The songs of a link. Not the last try: an outdated yt-dlp is told apart instead of worked around."""
     url = url.strip()
     if "spotify.com" in url:
         return spotify(url)
@@ -149,6 +238,8 @@ def resolve(url: str) -> list[dict]:
         with _ydl() as y:
             info = y.extract_info(url, download=False)
     except Exception as e:  # noqa: BLE001
+        if not last_try and looks_outdated(e):
+            raise OutdatedDownloader(str(e)) from None
         if "list=" in url or "playlist" in url:
             raise
         try:
@@ -187,33 +278,113 @@ def find_on_youtube(artist: str, title: str, duration: float, exclude: str = "")
     return _song_from_entry(best) if best else None
 
 
+# ── is it a duet? ─────────────────────────────────────────────────────────────
+
+# «feat. X», «(with X)», «(Dueto con X)»… but not «(with lyrics)» / «(con letra)»
+_GUEST = re.compile(r"(?:\b(?:feat|ft)\b\.?|\bfeaturing\b|[\(\[]\s*(?:with|con|junto a)\b|\b(?:duet with|(?:a )?d[uú]o con|(?:a )?dueto con)\b)"
+                    r"(?!\s*(?:the\s+)?(?:lyrics?|letra|subt|vocals?|voz|audio|orchestra|orquesta|banda)\b)\s*([^\)\]\-–—|]+)", re.I)
+_DUET_WORD = re.compile(r"[\(\[][^\)\]]*\b(duet|dueto)\b[^\)\]]*[\)\]]", re.I)
+_VERSION = re.compile(r"\b(remix|live|en vivo|karaoke|cover|tribute|emulation|instrumental|mix)\b", re.I)
+MAX_LOOKUPS = 20        # the catalogue answers about 20 questions a minute
+
+
+def spotify_artists(subtitle: str) -> list[str]:
+    """Spotify puts a no-break space after the comma between artists; «Earth, Wind & Fire» has a plain one."""
+    return [a.strip() for a in subtitle.split(",\u00a0") if a.strip()]
+
+
+def _plain(text: str) -> str:
+    t = unicodedata.normalize("NFKD", urllib.parse.unquote(text or "")).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]", "", t.replace("&", ""))
+
+
+def _base(title: str) -> str:
+    return _plain(re.sub(r"[\(\[].*", "", title or ""))
+
+
+def duet_in_title(title: str) -> tuple[bool, str]:
+    """What the title itself says: «Song (feat. X)» → (True, X)."""
+    m = _GUEST.search(title or "")
+    if m:
+        return True, m.group(1).strip(" .,")
+    return bool(_DUET_WORD.search(title or "")), ""
+
+
+def duet_in_catalogue(results: list[dict], artist: str, title: str) -> tuple[bool | None, str]:
+    """
+    iTunes' answer: «Lady Gaga & Bradley Cooper» are two artists, «Simon & Garfunkel» one — the page the artist
+    links to is the whole name for a group and only the first one for two people. (None, "") = not there.
+    """
+    want, name = _base(title), _plain(artist)
+    if not want or not name:
+        return None, ""
+    for r in results:
+        track, who = r.get("trackName") or "", r.get("artistName") or ""
+        if _base(track) != want or name not in _plain(who) or (_VERSION.search(track) and not _VERSION.search(title)):
+            continue
+        guest, guest_name = duet_in_title(track)
+        if guest:
+            return True, f"{who}, {guest_name}".strip(", ")
+        m = re.search(r"/artist/([^/]+)/", r.get("artistViewUrl") or "")
+        page = _plain(m.group(1)) if m else ""
+        several = re.search(r",| & | x | y ", who, re.I) is not None
+        # a page name that is not the start of the artist's (other alphabets) proves nothing
+        return bool(several and page and page != _plain(who) and _plain(who).startswith(page)), who
+    return None, ""
+
+
+def _ask_catalogue(song: dict) -> tuple[bool | None, str]:
+    artist = _GUEST.sub("", song["artist"]).strip()
+    try:
+        q = urllib.parse.urlencode({"term": f"{artist} {song['title']}", "entity": "song", "limit": 10})
+        return duet_in_catalogue(json.loads(_http("https://itunes.apple.com/search?" + q, 8.0)).get("results") or [], artist, song["title"])
+    except Exception:  # noqa: BLE001  (no answer: the names decide)
+        return None, ""
+
+
+def mark_duets(songs: list[dict], ask=_ask_catalogue) -> list[dict]:
+    """Adds «duet» and «singers» (who sings) to every song: from its credits, else from iTunes' catalogue."""
+    doubt = []
+    for s in songs:
+        title, credited = s.pop("_title", s["title"]), s.pop("_credited", None)
+        artists = [a for a in s.pop("_artists", []) if a]
+        s["duet"], s["singers"] = False, ""
+        if credited:                                              # Spotify names every artist: nothing to ask
+            s["duet"], s["singers"] = len(credited) > 1, ", ".join(credited)
+            continue
+        said, guest = duet_in_title(title)
+        if said:
+            s["duet"], s["singers"] = True, ", ".join(x for x in (_GUEST.sub("", s["artist"]).strip(), guest) if x)
+            continue
+        before = re.split(r"\s+[-–—]\s+", title)[0] if re.search(r"\s[-–—]\s", title) else ""
+        names = artists if len(artists) > 1 else re.split(r"\s*,\s*|\s+x\s+", before, flags=re.I)
+        doubt.append((s, [n for n in names if n]))
+    with ThreadPoolExecutor(5) as pool:
+        answers = list(pool.map(lambda d: ask(d[0]), doubt[:MAX_LOOKUPS])) + [(None, "")] * max(0, len(doubt) - MAX_LOOKUPS)
+    for (s, names), (duet, who) in zip(doubt, answers):
+        if duet is None:
+            duet, who = len(names) > 1, ", ".join(names) if len(names) > 1 else ""
+        s["duet"], s["singers"] = duet, who
+    return songs
+
+
 # ── lyrics (LRCLIB) ───────────────────────────────────────────────────────────
 
-def lrclib(artist: str, title: str, album: str = "", duration: float = 0) -> dict | None:
-    """{plain, synced} from lrclib.net, or None. Exact match first, then a search near the same length."""
-    q = {"artist_name": artist, "track_name": title}
-    if album:
-        q["album_name"] = album
-    if duration:
-        q["duration"] = str(int(round(duration)))
-    try:
-        r = json.loads(_http("https://lrclib.net/api/get?" + urllib.parse.urlencode(q)))
-        if r.get("plainLyrics") and not r.get("instrumental"):
-            return {"plain": r["plainLyrics"], "synced": r.get("syncedLyrics") or ""}
-    except Exception:  # noqa: BLE001  (404 = not found)
-        pass
-    try:
-        hits = json.loads(_http("https://lrclib.net/api/search?" + urllib.parse.urlencode({"track_name": title, "artist_name": artist})))
-    except Exception:  # noqa: BLE001
-        return None
-    hits = [h for h in hits if h.get("plainLyrics") and not h.get("instrumental")]
-    if not hits:
-        return None
-    if duration:
-        hits.sort(key=lambda h: abs(float(h.get("duration") or 0) - duration))
-        if abs(float(hits[0].get("duration") or 0) - duration) > 12:
-            return None                                            # another version of the song
-    return {"plain": hits[0]["plainLyrics"], "synced": hits[0].get("syncedLyrics") or ""}
+def find_lyrics(song: dict, audio: Path | None = None, manual: bool = False) -> dict:
+    """LRCLIB's lyrics of the song (lyrics_lookup.find), its length measured on the audio when there is one."""
+    lengths = []
+    if audio is not None and audio.exists():
+        try:
+            lengths = lyrics_lookup.song_lengths(audio)
+        except Exception:  # noqa: BLE001  (the length of the video is enough)
+            pass
+    return lyrics_lookup.find(song, _http, lengths, manual)
+
+
+def _write_lyrics(out: Path, lyr: dict):
+    (out / "lyrics.txt").write_text(lyr["plain"], encoding="utf-8")
+    if lyr["synced"]:
+        (out / "lyrics.lrc").write_text(lyr["synced"], encoding="utf-8")
 
 
 def itunes(artist: str, title: str) -> dict:
@@ -300,12 +471,25 @@ def subtitles_lyrics(info: dict, prefer: tuple[str, ...] = ("es", "en")) -> dict
 
 # ── downloading ───────────────────────────────────────────────────────────────
 
-def fetch(song: dict, out: Path, progress) -> dict:
+def fetch(song: dict, out: Path, progress, last_try: bool = True) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     done = out / "info.json"
     if done.exists() and (out / "song.ogg").exists():          # downloaded on an earlier run
+        info = json.loads(done.read_text(encoding="utf-8"))
+        if song.get("edited"):
+            info.update({k: song[k] for k in ("artist", "title")})
+        if not info.get("lyrics") and not song.get("skip_lyrics"):
+            progress("fetch", 82, "Buscando la letra en LRCLIB…")
+            lyr = find_lyrics(info, out / "song.ogg")
+            info["lyrics_note"] = lyr["note"]
+            if lyr.get("plain"):
+                _write_lyrics(out, lyr)
+                info.update({"lyrics": True, "synced": bool(lyr["synced"]), "lyrics_source": "lrclib"})
+                if not song.get("edited"):
+                    info.update({"artist": lyr["artist"], "title": lyr["title"]})
+        done.write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
         progress("fetch", 100, "Ya estaba descargada")
-        return json.loads(done.read_text(encoding="utf-8"))
+        return info
     if not song.get("url"):
         progress("fetch", 2, f"Buscando «{song['artist']} - {song['title']}» en YouTube…")
         hit = find_on_youtube(song["artist"], song["title"], float(song.get("duration") or 0), song.get("blocked", ""))
@@ -333,6 +517,8 @@ def fetch(song: dict, out: Path, progress) -> dict:
     try:
         info = download(song["url"])
     except Exception as e:  # noqa: BLE001  (blocked here, removed…: the same song in another upload)
+        if not last_try and looks_outdated(e):       # before settling for another upload
+            raise OutdatedDownloader(str(e)) from None
         progress("fetch", 4, "Ese vídeo no se puede descargar: buscando la canción en otro…")
         bad = re.search(r"(?:v=|youtu\.be/)([\w-]{11})", song["url"])
         hit = find_on_youtube(song["artist"], song["title"], float(song.get("duration") or 0), bad.group(1) if bad else "")
@@ -345,22 +531,22 @@ def fetch(song: dict, out: Path, progress) -> dict:
     shutil.move(str(src), str(out / "song.ogg"))
     song["duration"] = float(info.get("duration") or song.get("duration") or 0)
 
-    progress("fetch", 82, "Buscando la letra en LRCLIB…")
-    lyr = lrclib(song["artist"], song["title"], song.get("album", ""), song["duration"])
-    if not lyr and song["artist"]:
-        # «Canción - Artista» titles: the names the other way round
-        lyr = lrclib(song["title"], song["artist"], "", song["duration"])
-        if lyr:
-            song["artist"], song["title"] = song["title"], song["artist"]
-    source = "lrclib" if lyr else ""
-    if not lyr:
-        progress("fetch", 86, "LRCLIB no la tiene: probando los subtítulos del vídeo…")
-        lyr = subtitles_lyrics(info)
-        source = lyr["source"] if lyr else ""
+    lyr, note, source = None, "", ""
+    if not song.get("skip_lyrics"):                 # the user already gave them, or wants none
+        progress("fetch", 82, "Buscando la letra en LRCLIB…")
+        got = find_lyrics(song, out / "song.ogg")
+        note = got["note"]
+        if got.get("plain"):
+            lyr, source = got, "lrclib"
+            if not song.get("edited"):
+                song["artist"], song["title"] = got["artist"], got["title"]
+        else:
+            progress("fetch", 86, "LRCLIB no la tiene: probando los subtítulos del vídeo…")
+            lyr = subtitles_lyrics(info)
+            if lyr:
+                source, note = lyr["source"], ""
     if lyr:
-        (out / "lyrics.txt").write_text(lyr["plain"], encoding="utf-8")
-        if lyr["synced"]:
-            (out / "lyrics.lrc").write_text(lyr["synced"], encoding="utf-8")
+        _write_lyrics(out, lyr)
 
     progress("fetch", 92, "Descargando la carátula…")
     cover = None
@@ -383,10 +569,13 @@ def fetch(song: dict, out: Path, progress) -> dict:
             cover = None
     if cover is not None and not art:
         _square(cover, ff)
-    result = {**song, "audio": str(out / "song.ogg"), "lyrics": bool(lyr), "lyrics_source": source, "synced": bool(lyr and lyr["synced"]),
+    if not song.get("edited"):
+        song["title"] = clean_title(song["title"])
+        song["artist"] = all_artists(song)
+    result = {**song, "audio": str(out / "song.ogg"), "lyrics": bool(lyr), "lyrics_source": source, "lyrics_note": note, "synced": bool(lyr and lyr["synced"]),
               "cover": str(cover) if cover else ""}
     (out / "info.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
-    progress("fetch", 100, "Descargada" + ("" if lyr else " (sin letra ni en LRCLIB ni en los subtítulos)"))
+    progress("fetch", 100, "Descargada" + ("" if lyr or song.get("skip_lyrics") else " (sin letra ni en LRCLIB ni en los subtítulos)"))
     return result
 
 

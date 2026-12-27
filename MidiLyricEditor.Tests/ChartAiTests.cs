@@ -11,6 +11,39 @@ namespace MidiLyricEditor.Tests;
 [Collection("AppSettings")]   // these tests point the app settings at their own file: never at the same time
 public class ChartAiTests
 {
+    /// <summary>A note the generator wants strummed keeps its mark in the .mid (without it the game plays a HOPO).</summary>
+    [Fact]
+    public void Forced_strums_reach_the_file_and_come_back()
+    {
+        const string json = """
+        {"guitar":{"expert":[
+          {"t":0,"len":0,"lane":0,"hopo":false,"strum":false,"exact":true},
+          {"t":125,"len":0,"lane":1,"hopo":false,"strum":true,"exact":true},
+          {"t":250,"len":0,"lane":2,"hopo":true,"strum":false,"exact":true}]}}
+        """;
+        var result = System.Text.Json.JsonSerializer.Deserialize<ChartAiResult>(json)!;
+        var track = new InstrumentTrack(InstrumentType.Guitar);
+        foreach (var n in ChartAiImporter.Build(result, InstrumentType.Guitar, null)[Difficulty.Expert]) track.NotesByDifficulty[Difficulty.Expert].Add(n);
+        var file = SongProject.BuildEmptyMidi(120, 480, 4000, "test");
+        InstrumentMidiParser.ApplyTracks(file, [track]);
+
+        List<int> Marks(int note) => file.GetTrackChunks().SelectMany(c => c.GetNotes()).Where(n => n.NoteNumber == note).Select(n => (int)n.Time).ToList();
+        Assert.Equal([120], Marks(102));
+        Assert.Equal([240], Marks(101));
+
+        var again = new InstrumentTrack(InstrumentType.Guitar);
+        InstrumentMidiParser.PopulateTracks(file, [again]);
+        var notes = again.NotesByDifficulty[Difficulty.Expert];
+        Assert.Equal([false, true, false], notes.Select(n => n.IsStrum));
+        Assert.Equal([false, false, true], notes.Select(n => n.IsHopo));
+
+        // made a HOPO by hand: the strum mark goes away
+        notes[1].IsHopo = true;
+        InstrumentMidiParser.ApplyTracks(file, [again]);
+        Assert.Empty(Marks(102));
+        Assert.Equal([120, 240], Marks(101));
+    }
+
     private const string SampleJson = """
     {
       "version": 1, "bpm": 120.0, "device": "cuda",
@@ -124,8 +157,8 @@ public class ChartAiTests
     public void Bass_engine_choices_normalize_and_map_to_muscriptor_sizes()
     {
         if (Edition.IsPublic) return;       // MuScriptor
-        Assert.Equal(BassEngines.Charter, BassEngines.Normalize(null));
-        Assert.Equal(BassEngines.Charter, BassEngines.Normalize("algo raro"));
+        Assert.Equal(BassEngines.Fusion, BassEngines.Normalize(null));
+        Assert.Equal(BassEngines.Fusion, BassEngines.Normalize("algo raro"));
         Assert.Equal(BassEngines.CharterMsLarge, BassEngines.Normalize(BassEngines.CharterMsLarge));
         Assert.Equal(BassEngines.CharterMsLarge, BassEngines.Normalize("muscriptor-large"));     // v1.10 choice → its colours on the charter
         Assert.Equal(BassEngines.Ours, BassEngines.Normalize(BassEngines.Ours));
@@ -139,7 +172,8 @@ public class ChartAiTests
         Assert.All(DrumEngines.Options, o => Assert.Equal(o.Key, DrumEngines.Normalize(o.Key)));
         Assert.Equal(GuitarEngines.Fretformer3, GuitarEngines.Normalize(null));
         Assert.Equal(GuitarEngines.Fretformer3, GuitarEngines.Normalize("fretformer"));          // Fretformer 2 + arcade (before v1.16)
-        Assert.Equal(DrumEngines.Fretformer3, DrumEngines.Normalize(null));
+        Assert.Equal(DrumEngines.Fusion, DrumEngines.Normalize(null));
+        Assert.True(DrumEngines.UsesFretformer(null) && BassEngines.UsesFretformer(null) && !BassEngines.UsesFretformer(BassEngines.Charter));
         Assert.Equal(BassEngines.Fretformer3, BassEngines.Normalize(BassEngines.Fretformer3));
         Assert.True(DrumEngines.UsesFretformer(DrumEngines.Fretformer3));
         Assert.False(DrumEngines.UsesFretformer(DrumEngines.Charter));
@@ -151,7 +185,7 @@ public class ChartAiTests
         if (Edition.IsPublic) return;       // MuScriptor
         string A(ChartAiRequest r) => ChartAiRunner.EngineArgs(r);
         var all = new ChartAiRequest { WorkDir = "x", Drums = true, Bass = true, Guitar = true };
-        Assert.Equal(" --drums-engine fretformer3 --guitar-engine fretformer3 --bass-engine charter", A(all));
+        Assert.Equal(" --drums-engine fusion --guitar-engine fretformer3 --bass-engine fusion", A(all));
         Assert.Equal(" --drums-engine strum --guitar-engine charter --bass-engine fretformer3",
                      A(new ChartAiRequest { WorkDir = "x", Drums = true, Bass = true, Guitar = true, DrumEngine = DrumEngines.Strum,
                                             GuitarEngine = GuitarEngines.Charter, BassEngine = BassEngines.Fretformer3 }));
@@ -171,8 +205,8 @@ public class ChartAiTests
         try
         {
             AppSettings.UseFile(file);
-            Assert.Equal(BassEngines.Charter, AppSettings.BassEngine);
-            Assert.Equal(DrumEngines.Fretformer3, AppSettings.DrumEngine);
+            Assert.Equal(BassEngines.Fusion, AppSettings.BassEngine);
+            Assert.Equal(DrumEngines.Fusion, AppSettings.DrumEngine);
             Assert.Equal(GuitarEngines.Fretformer3, AppSettings.GuitarEngine);
             AppSettings.BassEngine = BassEngines.CharterMsLarge;
             AppSettings.DrumEngine = DrumEngines.Strum;
@@ -182,23 +216,31 @@ public class ChartAiTests
             Assert.Equal(BassEngines.CharterMsLarge, AppSettings.Merge([])["BassEngine"]);
             File.WriteAllText(file, "{\"BassEngine\":\"otra-cosa\"}");
             AppSettings.UseFile(file);
-            Assert.Equal(BassEngines.Charter, AppSettings.BassEngine);               // unknown → the charter
+            Assert.Equal(BassEngines.Fusion, AppSettings.BassEngine);                // unknown → the default
             // settings from before v1.12: the old defaults move to the charter, a MuScriptor bass keeps MuScriptor
             File.WriteAllText(file, "{\"BassEngine\":\"ours\",\"UseFretformer\":true}");
             AppSettings.UseFile(file);
-            Assert.Equal(BassEngines.Charter, AppSettings.BassEngine);
+            Assert.Equal(BassEngines.Fusion, AppSettings.BassEngine);
             Assert.Equal(GuitarEngines.Fretformer3, AppSettings.GuitarEngine);
             // settings from v1.12–1.15: guitar / drums left on the own model (the default then) move to
-            // Fretformer 3; STRUM, «Propio» and the bass stay what was chosen
+            // the current defaults; STRUM and «Propio» stay what was chosen
             File.WriteAllText(file, "{\"EnginesVersion\":2,\"GuitarEngine\":\"charter\",\"DrumEngine\":\"charter\",\"BassEngine\":\"charter\"}");
             AppSettings.UseFile(file);
             Assert.Equal(GuitarEngines.Fretformer3, AppSettings.GuitarEngine);
-            Assert.Equal(DrumEngines.Fretformer3, AppSettings.DrumEngine);
-            Assert.Equal(BassEngines.Charter, AppSettings.BassEngine);
+            Assert.Equal(DrumEngines.Fusion, AppSettings.DrumEngine);
+            Assert.Equal(BassEngines.Fusion, AppSettings.BassEngine);
             File.WriteAllText(file, "{\"EnginesVersion\":2,\"GuitarEngine\":\"ours\",\"DrumEngine\":\"strum\"}");
             AppSettings.UseFile(file);
             Assert.Equal(GuitarEngines.Ours, AppSettings.GuitarEngine);
             Assert.Equal(DrumEngines.Strum, AppSettings.DrumEngine);
+            // v1.16–1.20 left on their defaults (bass: own model, drums: Fretformer 3) move to both together, once
+            File.WriteAllText(file, "{\"EnginesVersion\":3,\"DrumEngine\":\"fretformer3\",\"BassEngine\":\"charter\"}");
+            AppSettings.UseFile(file);
+            Assert.Equal((BassEngines.Fusion, DrumEngines.Fusion), (AppSettings.BassEngine, AppSettings.DrumEngine));
+            AppSettings.BassEngine = BassEngines.Charter;
+            AppSettings.DrumEngine = DrumEngines.Fretformer3;
+            AppSettings.UseFile(file);
+            Assert.Equal((BassEngines.Charter, DrumEngines.Fretformer3), (AppSettings.BassEngine, AppSettings.DrumEngine));
             // from v1.16 on the own model is a real choice
             AppSettings.GuitarEngine = GuitarEngines.Charter;
             AppSettings.DrumEngine = DrumEngines.Charter;

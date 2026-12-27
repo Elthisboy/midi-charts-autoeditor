@@ -32,7 +32,7 @@ public static class AppPaths
     public static bool UsingPortableData => IsPortable && DataDir.StartsWith(AppDir, StringComparison.OrdinalIgnoreCase);
 
     private static string Roaming =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MidiLyricEditor");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Edition.FolderName);
 
     private static string Resolve()
     {

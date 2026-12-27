@@ -10,6 +10,8 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // the new version, started by the old one only to take its place
+        if (Services.AppUpdater.RunInstaller(e.Args)) Environment.Exit(0);
         base.OnStartup(e);
 
         // Any unhandled exception on the UI thread used to close the app silently.
@@ -21,6 +23,20 @@ public partial class App : Application
             LogCrash(args.Exception);
             args.SetObserved();
         };
+        if (System.Reflection.Assembly.GetEntryAssembly() == typeof(App).Assembly)      // not from the tests
+            _ = ViewModels.UpdateViewModel.Current.StartAsync();
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        ViewModels.UpdateViewModel.Current.ShuttingDown = true;
+        base.OnSessionEnding(e);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        base.OnExit(e);
+        ViewModels.UpdateViewModel.Current.OnExit();
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

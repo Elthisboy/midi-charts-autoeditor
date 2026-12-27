@@ -229,6 +229,8 @@ public sealed class UltraStarSong
         int player = 1;
         double relative = 0;
         bool ended = false;
+        // read before the notes: a relative file adds up its line breaks as it goes
+        bool isRelative = false;
 
         foreach (var rawLine in lines)
         {
@@ -244,6 +246,8 @@ public sealed class UltraStarSong
                     var key = line[1..colon].Trim();
                     var value = line[(colon + 1)..].Trim();
                     song.Tags[key] = value;
+                    if (key.Equals("RELATIVE", StringComparison.OrdinalIgnoreCase))
+                        isRelative = value.StartsWith("y", StringComparison.OrdinalIgnoreCase);
                 }
                 continue;
             }
@@ -278,7 +282,7 @@ public sealed class UltraStarSong
                     if (f.Count > 0 && TryNum(f[0], out var at)) current.BreakBeat = at + relative;
                     if (current.Notes.Count > 0) song.Lines.Add(current);
                     current = new UltraStarLine { Player = player };
-                    if (song.Relative)
+                    if (isRelative)
                     {
                         if (f.Count > 1 && TryNum(f[1], out var next)) relative += next;
                         else if (f.Count > 0 && TryNum(f[0], out var same)) relative += same;
@@ -302,7 +306,7 @@ public sealed class UltraStarSong
         }
         if (current.Notes.Count > 0) song.Lines.Add(current);
 
-        song.Relative = song.Tags.GetValueOrDefault("RELATIVE", "").Trim().StartsWith("y", StringComparison.OrdinalIgnoreCase);
+        song.Relative = isRelative;
         song.Bpm = song.Tags.TryGetValue("BPM", out var bpm) && TryNum(bpm, out var b) && b > 0 ? b : 120;
         song.GapMs = song.Tags.TryGetValue("GAP", out var gap) && TryNum(gap, out var g) ? g : 0;
         song.TempoChanges.Sort((x, y) => x.Beat.CompareTo(y.Beat));

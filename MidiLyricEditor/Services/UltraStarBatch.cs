@@ -15,7 +15,21 @@ public sealed class BatchSong : INotifyPropertyChanged
 {
     public required string Folder { get; init; }
     public required string TxtPath { get; init; }
-    public string? Audio { get; init; }
+    private string? _audio;
+    /// <summary>The audio of the karaoke folder, or the one the user picked instead.</summary>
+    public string? Audio
+    {
+        get => _audio;
+        set
+        {
+            _audio = value;
+            _quality = null;
+            foreach (var p in new[] { nameof(Audio), nameof(Info), nameof(CanConvert), nameof(Quality), nameof(QualityLabel), nameof(QualityTip), nameof(IsBadAudio), nameof(IsFairAudio) })
+                OnPropertyChanged(p);
+        }
+    }
+    /// <summary>The audio is not the karaoke's own: the voice has to be placed on it before anything else.</summary>
+    public bool OtherAudio { get; set; }
     public string? Cover { get; init; }
     public string? Video { get; init; }
     public string Artist { get; init; } = "";
@@ -61,7 +75,8 @@ public sealed class BatchSong : INotifyPropertyChanged
     private static string Describe(AudioQualityReport q) =>
         $"{q.SampleRate / 1000.0:0.#} kHz, {(q.Channels == 1 ? "mono" : "estéreo")}" +
         (q.Kbps > 0 ? $", {q.Kbps} kbps" : "") +
-        (q.CutoffHz is { } c ? $", agudos hasta {c / 1000:0.#} kHz" : ", agudos completos");
+        (q.CutoffHz is { } c ? $", agudos hasta {c / 1000:0.#} kHz" : ", agudos completos") +
+        (q.IsUpscaled ? " (re-codificado desde una copia peor)" : "");
 
     public bool CanConvert => Audio is not null && NoteCount > 0;
     public string Display => Artist.Length > 0 ? $"{Artist} — {Title}" : Title.Length > 0 ? Title : Path.GetFileName(Folder);
@@ -198,14 +213,18 @@ public sealed class BatchOptions
     /// <summary>Who writes the guitar (the same choice as in the generator window).</summary>
     public string GuitarEngine { get; init; } = VocalAi.GuitarEngines.Fretformer3;
     /// <summary>Who writes the drums (the same choice as in the generator window).</summary>
-    public string DrumEngine { get; init; } = VocalAi.DrumEngines.Fretformer3;
+    public string DrumEngine { get; init; } = VocalAi.DrumEngines.Fusion;
     /// <summary>Who hears the bass (the same choice as in the generator window).</summary>
-    public string BassEngine { get; init; } = VocalAi.BassEngines.Normalize(null);
+    public string BassEngine { get; init; } = VocalAi.BassEngines.Fusion;
     /// <summary>
     /// The grid follows the beats heard in the audio (Beat This!) instead of the karaoke's BPM, which is
     /// only a timing unit for the lyrics and constant for the whole song.
     /// </summary>
     public bool BeatGrid { get; init; } = true;
+    /// <summary>Check the karaoke's notes against the voice of the audio, and move them when they are off.</summary>
+    public bool SyncVoice { get; init; } = true;
+    /// <summary>Songs from links: also the backing vocals. Off: only the lead (and each singer of a duet).</summary>
+    public bool Harmonies { get; init; }
     public bool Slides { get; init; }
     /// <summary>Star power, drum fills and vocal overdrive after importing.</summary>
     public bool StarPower { get; init; } = true;
@@ -236,6 +255,10 @@ public sealed class BatchSongReport
     /// <summary>The grid follows the beats of the audio (false: the karaoke's BPM).</summary>
     public bool BeatMapped { get; set; }
     public double Seconds { get; set; }
+    /// <summary>What was moved to make the voice match the audio (ms).</summary>
+    public double VoiceOffsetMs { get; set; }
+    /// <summary>What the user should look at in the finished song.</summary>
+    public List<string> Warnings { get; } = [];
 
     public string Line
     {
@@ -247,7 +270,9 @@ public sealed class BatchSongReport
             {
                 detail = $"{VocalNotes} notas de voz" + (InstrumentNotes > 0 ? $", {InstrumentNotes} de instrumentos" : "") +
                          $" · {Seconds / 60:0.0} min";
+                if (VoiceOffsetMs != 0) detail += $" · voz movida {VoiceOffsetMs:+0;-0} ms";
                 if (Folder is not null) detail += " · " + System.IO.Path.GetFileName(Folder);
+                foreach (var w in Warnings) detail += " · ⚠ " + w;
             }
             if (Song.Quality is { Level: AudioQualityLevel.Bad or AudioQualityLevel.Fair } q)
                 detail += $" · ⚠ audio {(q.IsBad ? "de mala calidad" : "regular")}: {q.Summary}";
@@ -309,7 +334,8 @@ public sealed class UltraStarBatchRunner
                            (report.InstrumentNotes > 0 ? $", {report.InstrumentNotes} de instrumentos" : "") +
                            $" → {Path.GetFileName(report.Folder)} ({watch.Elapsed.TotalMinutes:0.0} min)" +
                            (song.IsBadAudio ? $" · ⚠ audio de mala calidad: {song.Quality!.Summary}" : ""));
-                if (song.IsBadAudio) song.Status = "Lista ⚠";
+                if (song.IsBadAudio || report.Warnings.Count > 0) song.Status = "Lista ⚠";
+                foreach (var w in report.Warnings) log.Report($"   ⚠ {w}");
             }
             catch (OperationCanceledException)
             {
@@ -326,6 +352,7 @@ public sealed class UltraStarBatchRunner
                 AppLog.Error("batch " + song.Display, ex);
                 // half-finished work is of no use: it starts from scratch on the next run
                 if (!o.KeepWorkFiles) TryDelete(Path.Combine(o.Destination, WorkFolderName, song.FolderName));
+                TryDelete(VoiceFolder(o, song));
             }
             finally
             {
@@ -371,6 +398,71 @@ public sealed class UltraStarBatchRunner
         }
     }
 
+    /// <summary>Where the voice is separated to check the karaoke against it; always removed.</summary>
+    private static string VoiceFolder(BatchOptions o, BatchSong song) => Path.Combine(o.Destination, WorkFolderName, song.FolderName + " (voz)");
+
+    /// <summary>
+    /// How much the karaoke has to move to sit on the voice of the audio (0 when it is fine, when it cannot be
+    /// told or without the AI engine). An audio the user picked must match: there a doubt stops the song.
+    /// </summary>
+    private static async Task<double> VoiceOffsetAsync(BatchSong song, BatchOptions o, UltraStarSong karaoke, BatchSongReport report,
+                                                       Action<string, double> stage, IProgress<string> log, CancellationToken ct)
+    {
+        if (!(o.SyncVoice || song.OtherAudio) || song.Audio is null) return 0;
+        if (!VocalAiEnvironment.IsInstalled)
+        {
+            if (song.OtherAudio) report.Warnings.Add("audio cambiado sin comprobar la voz (hace falta el motor de IA): escucha si cuadra");
+            return 0;
+        }
+        var folder = VoiceFolder(o, song);
+        try
+        {
+            stage("Comparando el karaoke con la voz del audio…", 2);
+            var notes = UltraStarImport.Build(karaoke, new UltraStarImportOptions { FitToRange = false }).Notes;
+            var progress = new Progress<VocalAiProgress>(p => { if (p.Stage != "warn") stage("Voz: " + p.Message, 2 + 0.03 * Math.Clamp(p.Pct, 0, 100)); });
+            var sync = await VocalAiRunner.SyncAsync(song.Audio, false, notes, folder, progress, ct);
+            if (song.OtherAudio && !sync.Sure)
+                throw new WrongAudioException("en el audio elegido no se reconoce la voz de este karaoke");
+            if (sync.Warning is { } w) report.Warnings.Add(w);
+            report.VoiceOffsetMs = Math.Round(sync.CorrectionMs);
+            log.Report(!sync.Sure ? "   Voz: no se pudo comprobar la sincronía" : report.VoiceOffsetMs != 0
+                ? $"   Voz: el karaoke estaba a {-report.VoiceOffsetMs:+0;-0} ms de la voz; corregido"
+                : $"   Voz: el karaoke cuadra ({sync.OffsetMs:+0;-0;0} ms)");
+            return report.VoiceOffsetMs;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not WrongAudioException)
+        {
+            log.Report("   No se pudo comparar el karaoke con la voz (" + ex.Message + "): se dejan sus tiempos");
+            if (song.OtherAudio) report.Warnings.Add("audio cambiado sin comprobar la voz: escucha si cuadra");
+            return 0;
+        }
+        finally { TryDelete(folder); }
+    }
+
+    private sealed class WrongAudioException(string message) : Exception(message);
+
+    /// <summary>Notes moved before the start of the audio are cut there; the ones left with nothing go.</summary>
+    internal static void TrimToStart(List<VocalNote> notes, List<VocalPhrase> phrases)
+    {
+        notes.RemoveAll(n => n.EndMs <= 10);
+        foreach (var n in notes) if (n.StartMs < 0) n.StartMs = 0;
+        phrases.RemoveAll(p => p.EndMs <= 10);
+        foreach (var p in phrases) if (p.StartMs < 0) p.StartMs = 0;
+    }
+
+    /// <summary>Parts that came out nearly empty in a whole song: the instrument may hardly play, or was not heard.</summary>
+    internal static IEnumerable<string> ThinParts(IEnumerable<InstrumentTrack> tracks, double totalMs)
+    {
+        if (totalMs < 60_000) yield break;
+        foreach (var t in tracks)
+        {
+            int n = t.NotesByDifficulty[Difficulty.Expert].Count;
+            if (n >= 30 * totalMs / 60_000) continue;
+            var name = t.Instrument switch { InstrumentType.Drums => "batería", InstrumentType.Bass => "bajo", InstrumentType.Keys => "teclado", _ => "guitarra" };
+            yield return $"{name} casi sin notas ({n} en Experto): revisa si de verdad suena tan poco";
+        }
+    }
+
     private static async Task ConvertAsync(BatchSong song, BatchOptions o, string dest, BatchSongReport report,
                                            IProgress<BatchStep> step, IProgress<string> log,
                                            int index, int total, CancellationToken ct)
@@ -383,7 +475,8 @@ public sealed class UltraStarBatchRunner
         Stage("Creando el proyecto…", 2);
 
         var karaoke = UltraStarSong.Load(song.TxtPath);
-        if (o.BeatGrid) Stage("Escuchando el pulso de la canción…", 1);
+        double voiceOffset = await VoiceOffsetAsync(song, o, karaoke, report, Stage, log, ct);
+        if (o.BeatGrid) Stage("Escuchando el pulso de la canción…", 5);
         var (beats, downbeats) = o.BeatGrid ? await BeatGridAsync(song.Audio, log, ct) : (null, null);
         var project = SongProject.Create(new SongProject.Options
         {
@@ -394,7 +487,7 @@ public sealed class UltraStarBatchRunner
             Genre = karaoke.Genre,
             Year = karaoke.Year,
             Bpm = karaoke.SuggestedSongBpm(),
-            FirstBeatMs = karaoke.SuggestedFirstBeatMs(),
+            FirstBeatMs = FirstBeat(karaoke, voiceOffset),
             BeatsMs = beats,
             DownbeatsMs = downbeats,
             AudioPath = song.Audio,
@@ -412,7 +505,13 @@ public sealed class UltraStarBatchRunner
         {
             Voice = VoiceId.Main,
             GoldenAsOverdrive = true,
+            OffsetMs = voiceOffset,
         });
+        foreach (var (part, _) in parts)
+        {
+            TrimToStart(part.Notes, part.Phrases);
+            TrimToStart([], part.Overdrive);
+        }
         var notes = parts.SelectMany(p => p.Result.Notes).ToList();
         var phrases = parts.SelectMany(p => p.Result.Phrases).ToList();
         if (notes.Count == 0) throw new InvalidOperationException("el karaoke no tiene notas");
@@ -442,11 +541,23 @@ public sealed class UltraStarBatchRunner
                                      o, totalMs, karaoke.SuggestedSongBpm(), Stage, log, report, ct)
             : [];
         service.Write(project.MidiPath);
+        report.Warnings.AddRange(ThinParts(tracks, totalMs));
 
         // ── 4. song.ini with the difficulties, and the export ─────────
         Stage("Exportando la canción…", 94);
         report.Folder = ExportSong(service, work, dest, o, tracks, notes, totalMs);
         if (!o.KeepWorkFiles) TryDelete(work);
+    }
+
+    /// <summary>The first beat of the karaoke's own grid, moved with the voice (whole beats keep it at the start).</summary>
+    internal static double FirstBeat(UltraStarSong karaoke, double offsetMs)
+    {
+        double first = karaoke.SuggestedFirstBeatMs();
+        if (offsetMs == 0) return first;
+        double quarter = 60000.0 / Math.Max(1e-6, karaoke.SuggestedSongBpm());
+        double moved = (first + offsetMs) % quarter;
+        if (moved < 0) moved += quarter;
+        return moved < 40 ? moved + quarter : moved;      // SongProject ignores a lead-in under 40 ms
     }
 
     /// <summary>
@@ -638,6 +749,13 @@ public sealed class UltraStarBatchRunner
             lines.Add("");
             lines.Add("Audio de mala calidad (conviene buscar un audio mejor y volver a convertirlas):");
             lines.AddRange(flagged.Select(r => $"  ⚠ {r.Song.Display}: {r.Song.Quality!.Summary}"));
+        }
+        var check = reports.Where(r => r.Ok && r.Warnings.Count > 0).ToList();
+        if (check.Count > 0)
+        {
+            lines.Add("");
+            lines.Add("Para revisar:");
+            lines.AddRange(check.SelectMany(r => r.Warnings.Select(w => $"  ⚠ {r.Song.Display}: {w}")));
         }
         File.WriteAllText(path, string.Join(Environment.NewLine, lines), new UTF8Encoding(true));
         return path;

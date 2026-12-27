@@ -249,6 +249,8 @@
                           ToolTip="Pega enlaces de YouTube, YouTube Music o Spotify (canciones o listas): descarga el audio, la carátula y la letra (LRCLIB) y crea la canción con voces e instrumentos" />
                 <MenuItem Header="Convertir karaokes de _UltraStar en lote…" Command="{Binding BatchUltraStarCommand}"
                           ToolTip="Elige una carpeta con muchas canciones de UltraStar: de cada una hace la voz, genera los instrumentos con IA y la exporta lista para YARG" />
+                <MenuItem Header="Ana_lizar una carpeta de canciones…" Command="{Binding LibraryCommand}"
+                          ToolTip="Lista todas las canciones de una carpeta con lo que falla en cada una (audio, dificultades, carátula, datos) y lo que se puede aligerar, y lo arregla" />
                 <Separator />
                 <MenuItem Header="_Aprender de tus correcciones…" Command="{Binding AppSettingsCommand}"
                           ToolTip="En Ajustes generales: el modelo de voz aprende de las voces generadas que corriges y guardas" />
@@ -272,10 +274,28 @@
                 <MenuItem Header="_Atajos de teclado" Click="OnShowShortcuts" InputGestureText="F1" />
                 <MenuItem Header="_Abrir carpeta de registros" Click="OnOpenLogFolder" />
                 <Separator />
+                <MenuItem Header="_Buscar actualizaciones" Command="{Binding CheckCommand, Source={x:Static vm:UpdateViewModel.Current}}" />
+                <MenuItem Header="Buscar actualizaciones al _iniciar" IsCheckable="True" IsChecked="{Binding AtStart, Source={x:Static vm:UpdateViewModel.Current}}" />
+                <Separator />
                 <MenuItem Header="_Limpiar subcarpetas del editor en una biblioteca…" Command="{Binding CleanLibraryCommand}"
                           ToolTip="Saca las carpetas .mle, original y opus_original que dejaron versiones anteriores dentro de las canciones (YARG: «Loose chart files halted all traversal…»)" />
             </MenuItem>
         </Menu>
+
+        <!-- a new version of the program -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource Accent.Soft}" Padding="12,5"
+                DataContext="{x:Static vm:UpdateViewModel.Current}" Visibility="{Binding IsVisible, Converter={StaticResource BoolToVis}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="✕" Command="{Binding HideCommand}" Style="{StaticResource TbBtn}" ToolTip="Ocultar este aviso" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding Text}" Foreground="White" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <Button Content="Reiniciar y actualizar" Command="{Binding RestartCommand}" Style="{StaticResource TbBtn}"
+                            Visibility="{Binding IsReady, Converter={StaticResource BoolToVis}}" ToolTip="Cierra el programa (pregunta antes si hay cambios sin guardar), lo actualiza y lo vuelve a abrir" />
+                    <Button Content="Ver novedades" Command="{Binding NewsCommand}" Style="{StaticResource TbBtn}" Margin="6,0,0,0"
+                            Visibility="{Binding HasPage, Converter={StaticResource BoolToVis}}" ToolTip="Abre la página de la versión en el navegador" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
 
         <!-- ── Toolbars: 1) file and playback, always there; 2) editing the open song ── -->
         <ToolBarTray DockPanel.Dock="Top" Background="{StaticResource Toolbar.Bg}" IsLocked="True">
@@ -470,6 +490,15 @@
                                         <StackPanel>
                                             <TextBlock Text="Nueva canción desde un audio" FontSize="14" FontWeight="SemiBold" />
                                             <TextBlock Text="Un .ogg, .mp3, .opus o .wav: notes.mid y song.ini con el pulso del audio · Ctrl+N" FontSize="11" Foreground="{StaticResource Text.Dim}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                                <Button Command="{Binding LibraryCommand}" Style="{StaticResource RowBtn}" AutomationProperties.Name="InicioAnalizar">
+                                    <DockPanel>
+                                        <TextBlock Text="&#xE9D9;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="#9DB7F5" Margin="0,2,12,0" VerticalAlignment="Top" />
+                                        <StackPanel>
+                                            <TextBlock Text="Analizar una carpeta de canciones" FontSize="14" FontWeight="SemiBold" />
+                                            <TextBlock Text="Calidad de audio, dificultades, carátulas y tamaño de toda la biblioteca" FontSize="11" Foreground="{StaticResource Text.Dim}" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </DockPanel>
                                 </Button>

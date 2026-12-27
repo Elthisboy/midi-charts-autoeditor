@@ -127,7 +127,7 @@ public static class InstrumentCheck
             {
                 var first = TopDown.Select(d => Sorted(track, d)).First(l => l.Count > 0)[0];
                 Add(issues, track, Difficulty.Expert, CheckLevel.Error, NoExpert, first.StartMs, false,
-                    "Expert está vacía pero hay notas en otras dificultades: el juego espera Expert, y las demás se hacen desde ella.");
+                    "Expert está vacía pero hay notas en otras dificultades: el juego espera Expert. «Generar instrumentos con IA» la hace desde el audio siguiendo las que ya hay, sin tocarlas (sin audio no se puede).");
             }
             else
             {

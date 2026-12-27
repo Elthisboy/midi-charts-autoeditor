@@ -180,7 +180,7 @@ def features(y: np.ndarray, rmvpe) -> np.ndarray:
 
 def load_rmvpe(dev: str):
     from rmvpe import RmvpePitch, ensure_weights
-    ai = Path(os.environ.get("LOCALAPPDATA", "")) / "MidiLyricEditor" / "ai"
+    ai = Path(os.environ.get("MLE_AI_DIR") or Path(os.environ.get("LOCALAPPDATA", "")) / "MidiLyricEditor" / "ai")
     return RmvpePitch(ensure_weights(Path(os.environ.get("MLE_RMVPE_DIR") or (ai / "rmvpe"))), dev)
 
 

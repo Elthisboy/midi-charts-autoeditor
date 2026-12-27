@@ -15,7 +15,15 @@ public partial class UrlImportWindow : Window
     {
         InitializeComponent();
         DataContext = _vm = vm;
+        Height = Math.Min(960, SystemParameters.WorkArea.Height - 20);
         vm.DestinationRequested += PickDestination;
+        // the run may have been left alone: a sound, and the window shows what is missing
+        vm.LyricsNeeded += () =>
+        {
+            System.Media.SystemSounds.Exclamation.Play();
+            if (!IsActive) Activate();
+            Dispatcher.BeginInvoke(() => SongPanel.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
+        };
     }
 
     private void PickDestination()

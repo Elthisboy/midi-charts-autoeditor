@@ -20,6 +20,7 @@ converts them to ticks with the song's real tempo map.
 """
 from __future__ import annotations
 
+import random
 import argparse
 import bisect
 import collections
@@ -39,6 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vocalai import emit, progress, fail, file_sig, read_json, write_json, pick_device, load_audio  # noqa: E402
 import riffs  # noqa: E402
 import structure  # noqa: E402
+import verify  # noqa: E402
 
 VERSION = 4
 
@@ -46,23 +48,38 @@ VERSION = 4
 STRUM_SHA = "9f420cb6550284d15188e9b69f27614ee62fa731"
 STRUM_ZIP = f"https://codeload.github.com/opria123/strum/zip/{STRUM_SHA}"
 HF_REPO = "opria123/strum"
-HF_FILE = "https://huggingface.co/" + HF_REPO + "/resolve/main/{path}"
-# hub path → path under <src>/checkpoints (STRUM loads them relative to its source root)
+HF_REV = "6f8997f53c6eb04e0cb38f679c593d27ae89ab7f"      # the hashes below are this revision's
+HF_FILE = "https://huggingface.co/" + HF_REPO + f"/resolve/{HF_REV}/{{path}}"
+# hub path → (path under <src>/checkpoints (STRUM loads them relative to its source root), SHA-256)
 CHECKPOINTS = {
-    "drums/drums_v14/best.pt": "drums_v14/best.pt",
-    "drums/drums_mc_onset/best.pt": "drums_mc_onset/best.pt",
-    "drums/drums_phase3/best.pt": "drums_phase3/best.pt",
-    "drums/tom_refinement_demucs/best.pt": "tom_refinement_demucs/best.pt",
-    "drums_classifier_ensemble/onset_classifier/best_f1.pt": "onset_classifier/best_f1.pt",
-    "drums_classifier_ensemble/onset_classifier_v4/best_f1.pt": "onset_classifier_v4/best_f1.pt",
-    "drums_classifier_ensemble/onset_classifier_v6/best_f1.pt": "onset_classifier_v6/best_f1.pt",
-    "drums_classifier_ensemble/onset_classifier_v12_clean/best_f1.pt": "onset_classifier_v12_clean/best_f1.pt",
-    "drums_classifier_ensemble/onset_classifier_v15/best_f1.pt": "onset_classifier_v15/best_f1.pt",
-    "drums_classifier_ensemble/onset_classifier_v16/best_f1.pt": "onset_classifier_v16/best_f1.pt",
-    "drums_classifier_ensemble/onset_classifier_v17/best_f1.pt": "onset_classifier_v17/best_f1.pt",
-    "guitar/guitar_v2_onset/best.pt": "guitar_v2/guitar_v2_onset/best.pt",
-    "guitar/fret_mapper_v4.pt": "fret_mapper_v4.pt",
-    "section_classifier/best.pt": "section_classifier/best.pt",
+    "drums/drums_v14/best.pt": ("drums_v14/best.pt",
+        "91b1b35c006b961b829e0727fbdbc3bae09955c3d0821f57717b91472def2850"),
+    "drums/drums_mc_onset/best.pt": ("drums_mc_onset/best.pt",
+        "bcaba509503aba23095465787c6526bb54a7f83567664298b698a76b78898b0a"),
+    "drums/drums_phase3/best.pt": ("drums_phase3/best.pt",
+        "10c93950929baaf944a0c3ce7162ee6e527d8378ada3806f78c4c3af956c9362"),
+    "drums/tom_refinement_demucs/best.pt": ("tom_refinement_demucs/best.pt",
+        "1fe155b2989ec3bfd62ff55e31aa700288a965f1ada00e9c47e68883cadbc8d4"),
+    "drums_classifier_ensemble/onset_classifier/best_f1.pt": ("onset_classifier/best_f1.pt",
+        "df4791c60d24e549516d8f2634420de6cf4f310216a56026c285c2129f9a7a1a"),
+    "drums_classifier_ensemble/onset_classifier_v4/best_f1.pt": ("onset_classifier_v4/best_f1.pt",
+        "b499bd222d8ad84dbbe533e015762fb0efe59553eba0ee1c00fe4298da770bee"),
+    "drums_classifier_ensemble/onset_classifier_v6/best_f1.pt": ("onset_classifier_v6/best_f1.pt",
+        "68059062799133d1cd243b7dfc23455b706490e14c44cf10b081594eadab638b"),
+    "drums_classifier_ensemble/onset_classifier_v12_clean/best_f1.pt": ("onset_classifier_v12_clean/best_f1.pt",
+        "fc2c8b2541aa22fd9490c3882fb744ef66849f2f43780e05693c625cc68b53bc"),
+    "drums_classifier_ensemble/onset_classifier_v15/best_f1.pt": ("onset_classifier_v15/best_f1.pt",
+        "878e0a0f314cb429b51dc04db6ea271fda735e4cc5af95821d2bca06e593c7a7"),
+    "drums_classifier_ensemble/onset_classifier_v16/best_f1.pt": ("onset_classifier_v16/best_f1.pt",
+        "0aace0da9228ba3da8cb8c9904add3ae40167887675c2aab8351dd2d24e11252"),
+    "drums_classifier_ensemble/onset_classifier_v17/best_f1.pt": ("onset_classifier_v17/best_f1.pt",
+        "4d81f533b298b1eed731bc6072ef7d3b253263e00cba41d113ddb48cee196422"),
+    "guitar/guitar_v2_onset/best.pt": ("guitar_v2/guitar_v2_onset/best.pt",
+        "d3fff1c2ce0e2c4a0154a215c59e65690b7e73f78f95386276369f5a4283cb54"),
+    "guitar/fret_mapper_v4.pt": ("fret_mapper_v4.pt",
+        "c7286222659bb40ba7d6ef2012e30155afe5d32cdc702f4ba9b4699ae0cc0411"),
+    "section_classifier/best.pt": ("section_classifier/best.pt",
+        "274a23e8c4ba716e4be70cb6f747cc06fad60aff246c1af7aa6871633dcb91ce"),
 }
 # approximate sizes (MB) for the progress bar / the "download ≈ N GB" hint
 CHECKPOINT_MB = {
@@ -103,7 +120,7 @@ def source_ok(strum_dir: Path) -> bool:
 
 def missing_checkpoints(strum_dir: Path) -> list[str]:
     root = src_dir(strum_dir) / "checkpoints"
-    return [hub for hub, flat in CHECKPOINTS.items() if not (root / flat).exists()]
+    return [hub for hub, (flat, _) in CHECKPOINTS.items() if not (root / flat).exists()]
 
 
 def cmd_check(args):
@@ -115,7 +132,7 @@ def cmd_check(args):
          strum_sha=STRUM_SHA)
 
 
-def _download(url: str, dest: Path, label: str, pct_from: float, pct_to: float, stage: str):
+def _download(url: str, dest: Path, label: str, pct_from: float, pct_to: float, stage: str, sha256: str = ""):
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
     req = urllib.request.Request(url, headers={"User-Agent": "MidiLyricEditor/chartai"})
@@ -135,6 +152,8 @@ def _download(url: str, dest: Path, label: str, pct_from: float, pct_to: float, 
                 frac = got / total if total else 0.0
                 progress(stage, pct_from + (pct_to - pct_from) * frac,
                          f"{label}: {got / 1e6:.0f}{' / ' + format(total / 1e6, '.0f') if total else ''} MB")
+    if sha256:
+        verify.check(tmp, sha256)
     os.replace(tmp, dest)
 
 
@@ -170,11 +189,12 @@ def cmd_install(args):
     total_mb = sum(CHECKPOINT_MB.get(m, 50) for m in missing) or 1
     done_mb = 0
     for hub in missing:
-        flat = d / "checkpoints" / CHECKPOINTS[hub]
+        name, sha256 = CHECKPOINTS[hub]
+        flat = d / "checkpoints" / name
         mb = CHECKPOINT_MB.get(hub, 50)
         a = 5 + 95 * done_mb / total_mb
         b = 5 + 95 * (done_mb + mb) / total_mb
-        _download(HF_FILE.format(path=hub), flat, Path(hub).parent.name or hub, a, b, "install")
+        _download(HF_FILE.format(path=hub), flat, Path(hub).parent.name or hub, a, b, "install", sha256)
         done_mb += mb
     progress("install", 100, "Modelos de STRUM listos")
     emit(done=True, ready=True)
@@ -303,14 +323,14 @@ def separate_roformer(src: Path, outs: dict[str, Path], device: str, label: str,
     import shutil as _sh
     import threading
     from audio_separator.separator import Separator
-    model_dir = Path(os.environ.get("MLE_UVR_DIR") or (Path(os.environ.get("LOCALAPPDATA", ".")) / "MidiLyricEditor" / "ai" / "uvr"))
+    model_dir = Path(os.environ.get("MLE_UVR_DIR") or (Path(os.environ.get("MLE_AI_DIR") or Path(os.environ.get("LOCALAPPDATA", ".")) / "MidiLyricEditor" / "ai") / "uvr"))
     model_dir.mkdir(parents=True, exist_ok=True)
     tmp = outs[next(iter(outs))].parent / "roformer_out"
     tmp.mkdir(parents=True, exist_ok=True)
     progress(stage, 2, "Cargando BS-RoFormer (6 pistas)…")
     sep = Separator(log_level=logging.ERROR, model_file_dir=str(model_dir), output_dir=str(tmp),
                     output_format="WAV", use_soundfile=True)
-    sep.load_model(ROFORMER_6S)
+    verify.separator_model(sep, ROFORMER_6S)
     result = {}
 
     def job():
@@ -350,6 +370,7 @@ def separate_stems(src: Path, outs: dict[str, Path], device: str, model_name: st
     from demucs.pretrained import get_model
     from demucs.apply import apply_model
     progress(stage, 2, f"Cargando Demucs ({model_name})…")
+    verify.demucs_weights(model_name)
     model = get_model(model_name)
     model.to(device)
     model.eval()
@@ -372,6 +393,7 @@ def separate_stems(src: Path, outs: dict[str, Path], device: str, model_name: st
     while pos < total:
         a, b = pos, min(total, pos + chunk)
         seg = wav[:, a:b]
+        random.seed(pos)                                    # its random shift: the same song gives the same result
         with torch.inference_mode():
             out = apply_model(model, seg[None], device=device, shifts=1, split=True, overlap=0.25, progress=False)[0]
         n = b - a
@@ -1436,6 +1458,39 @@ def build_chart(evs: list[Ev], inst: str, beat_of, ms_of, pn=None, sections=None
     return out
 
 
+QUIET_GUITAR_DB = 15.0    # a bar this far under the guitar's own loud bars: the guitar is resting…
+REST_MIN_BARS = 4         # …when it lasts a phrase: a soft bar on its own is still guitar
+
+
+def rest_with_guitar(rows: list[dict], bars_ms: list[float], guitar_db: list[float]) -> tuple[list[dict], int]:
+    """
+    Fretformer 3's guitar without what it wrote while the guitar rests: there it charts whoever plays —
+    in the bench those notes match the official KEYS chart (Adele 99 %, Rock the Casbah 70 %, Take On Me
+    69 %). guitar_db: loudness per bar of the separated guitar. Onsets F1 against the official charts
+    (tools/bench/guitar_rest_eval.py): 8 bench songs 0.713 → 0.737, 24 others 0.785 → 0.790, worst song
+    −0.002. Returns the rows left and how many notes went; everything stays when
+    next to nothing would be left (the separation did not find the guitar).
+    """
+    import numpy as np
+    n = min(len(bars_ms) - 1, len(guitar_db))
+    if n <= 0:
+        return rows, 0
+    db = np.asarray(guitar_db[:n], dtype=float)
+    quiet = db <= np.percentile(db, 90) - QUIET_GUITAR_DB
+    i = 0
+    while i < n:
+        j = i
+        while j < n and quiet[j] == quiet[i]:
+            j += 1
+        if quiet[i] and j - i < REST_MIN_BARS:
+            quiet[i:j] = False
+        i = j
+    kept = [r for r in rows if not quiet[min(n - 1, max(0, bisect.bisect_right(bars_ms, r["t"]) - 1))]]
+    if len(kept) < max(20, len(rows) // 5):
+        return rows, 0
+    return kept, len(rows) - len(kept)
+
+
 DEAD_MIN_BARS = 2         # Fretformer bars with ≤ 1 note in a row before the arcade guitar fills them
 DEAD_LOUD_DB = 12.0       # …while the mix is within this of its loud bars (the band is playing)
 
@@ -1485,7 +1540,9 @@ def chart_from_expert(rows: list[dict], inst: str, beat_of, ms_of) -> dict:
     as it is (on the grid), Hard / Medium / Easy with the same thinning, colour squeeze, HOPO and
     sustain rules as our own guitar."""
     evs: list[Ev] = []
-    hopo_at: set[float] = set()                       # Expert keeps the HOPOs / taps it came with
+    hopo_at: set[float] = set()                       # Expert keeps the HOPOs / taps it came with…
+    strum_at: set[float] = set()                      # …and the strums the game would take for HOPOs
+    force_at: set[float] = set()                      # HOPOs only because of a marker: what the reducer learned from
     for r in sorted(rows, key=lambda r: (r["t"], r["lane"])):
         if evs and r["t"] - evs[-1].t <= 10:
             evs[-1].lanes = sorted(set(evs[-1].lanes) | {int(r["lane"])})
@@ -1497,13 +1554,17 @@ def chart_from_expert(rows: list[dict], inst: str, beat_of, ms_of) -> dict:
         evs.append(e)
         if r.get("hopo") or r.get("tap"):
             hopo_at.add(round(e.raw, 1))
+            if r.get("force", True) or r.get("tap"):
+                force_at.add(round(e.raw, 1))
+        elif r.get("strum"):
+            strum_at.add(round(e.raw, 1))
     evs = place_on_grid(evs, beat_of, ms_of)
     for e in evs:
         # the grid position only feeds the thinning: Fretformer's notes already sit on its own beat grid,
         # and snapping them again to ours made sections differ (bench: section repeat 0.66 → 0.60)
         e.t = e.raw
-    learned = learned_lower(inst, [{"t": e.t, "end": e.t + e.sus, "lanes": sorted(e.lanes), "hopo": round(e.raw, 1) in hopo_at}
-                                   for e in evs], beat_of, ms_of)
+    learned = learned_lower(inst, [{"t": e.t, "end": e.t + e.sus, "lanes": sorted(e.lanes), "hopo": round(e.raw, 1) in force_at,
+                                    "strum": round(e.raw, 1) in strum_at} for e in evs], beat_of, ms_of)
     if learned:
         progress(inst, 97, f"{KIND_ES[inst].capitalize()}: Hard / Medium / Easy con el modelo aprendido de los charts oficiales")
     out = {}
@@ -1520,7 +1581,7 @@ def chart_from_expert(rows: list[dict], inst: str, beat_of, ms_of) -> dict:
             ln = e.sus if diff == "expert" else sustain_for(e, diff, inst, ms_of)
             for l in e.lanes:
                 full.append({"t": round(e.t, 1), "len": round(ln, 1), "lane": l, "vel": 100, "hopo": bool(hopos[i]),
-                             "strum": False, "src": e.src, "exact": True})
+                             "strum": diff == "expert" and round(e.raw, 1) in strum_at, "src": e.src, "exact": True})
         full.sort(key=lambda r: (r["t"], r["lane"]))
         out[diff] = full
     return out
@@ -1835,6 +1896,22 @@ def fretformer_guitar(ours: dict, mix: list[Path], work: Path, beat_of, ms_of, b
         return None
 
 
+def guitar_rests(rows: list[dict], stems: dict, given: dict, mix: list[Path], work: Path, device: str,
+                 bars_ms: list[float], ms_of, beat_of) -> list[dict]:
+    """rest_with_guitar on the song's guitar (separated from the mix when it has no stem of its own);
+    the rows as they came when that cannot be done."""
+    try:
+        stem = stems.get("guitar") or ensure_stem("guitar", given["guitar"], mix, work, device)
+        bars = bars_ms or [ms_of(b) for b in range(0, int(beat_of(max(r["t"] for r in rows) + 8000)) + 5, 4)]
+        kept, gone = rest_with_guitar(rows, bars, bar_energy(stem, bars))
+    except Exception as e:  # noqa: BLE001
+        emit(stage="warn", pct=0, msg=f"No se pudo comprobar dónde calla la guitarra ({e}); se dejan todas sus notas")
+        return rows
+    if gone:
+        progress("guitar", 95, f"Guitarra: {gone} notas fuera, eran de otro instrumento mientras la guitarra calla")
+    return kept
+
+
 def run_fretformer3(parts: list[str], mix: list[Path], given: dict, work: Path) -> dict[str, list[dict]]:
     """Expert rows of the given parts from Fretformer 3 (fretformer.py), heard from the whole mix. A part
     it cannot make is left out with a warning: the caller falls back to the own model."""
@@ -1883,7 +1960,7 @@ def muscriptor_bass(args, mix: list[Path], given: dict, work: Path, device: str)
 
 
 def run_charter(parts: list[str], mix: list[Path], stems: dict, given: dict, work: Path, beat_of, ms_of, sigs,
-                device: str) -> dict[str, list[dict]]:
+                device: str, raw: dict | None = None) -> dict[str, list[dict]]:
     """Expert rows of the given parts from the own charter model (charter_model.py), fed the mix and
     every stem there is (Demucs when the song has none). {} and a warning when it cannot run: the
     caller uses the previous engines."""
@@ -1909,12 +1986,27 @@ def run_charter(parts: list[str], mix: list[Path], stems: dict, given: dict, wor
         else:
             mix_wav = _mix_to_wav(list(paths.values()), work / "charter_mix.wav")
         progress("charter", 0, f"Modelo propio: {', '.join(KIND_ES[p] for p in parts)}…")
-        return CM.run(mix_wav, paths, beat_of, ms_of, sigs, parts, device, progress)
+        return CM.run(mix_wav, paths, beat_of, ms_of, sigs, parts, device, progress, raw)
     except Exception as e:  # noqa: BLE001
         import traceback
         traceback.print_exc(file=sys.stderr)
         emit(stage="warn", pct=0, msg=f"El modelo propio falló ({e}); se usan los motores anteriores")
         return {}
+
+
+def fuse_rhythm(part: str, ff3: list[dict], charter: list[dict], raw: dict, work: Path) -> list[dict]:
+    """Expert rows of the bass or the drums from both listeners (rhythm_fusion.py). Fretformer's own rows
+    when our model has nothing to say or the song does not follow the chart's tempo map."""
+    import rhythm_fusion as RF
+    if not charter or part not in raw:
+        return ff3
+    write_json(work / f"rhythm_{part}.json", {"fretformer": ff3, "charter": charter})   # for tuning without the models
+    ms, (P, A, thr) = raw["ms"], raw[part]
+    if not RF.on_grid(ff3, ms):
+        progress(part, 90, f"{KIND_ES[part].capitalize()}: la canción no sigue bien los pulsos del chart; notas solo de Fretformer 3")
+        return ff3
+    rows = RF.bass(ms, P, charter, ff3, thr) if part == "bass" else RF.drums(ms, P, A, ff3, thr)
+    return rows if len(rows) >= 20 else ff3
 
 
 def _pitch_at(t: float, starts, pitches: list[int], ends=None) -> int | None:
@@ -2124,11 +2216,13 @@ def cmd_run(args):
     bass_engine = getattr(args, "bass_engine", "ours")
     drums_engine = getattr(args, "drums_engine", "strum")
     guitar_engine = getattr(args, "guitar_engine", "ours")
+    # «fusion»: Fretformer 3 and our model together; each alone when the other cannot run
+    fused_parts = [p for p, e in (("drums", drums_engine), ("bass", bass_engine)) if want[p] and e == "fusion"]
     if guitar_engine == "fretformer":                 # Fretformer 2 + arcade is gone: its successor
         guitar_engine = args.guitar_engine = "fretformer3"
     ff3_parts = [p for p, on in (("guitar", want["guitar"] and guitar_engine == "fretformer3"),
-                                 ("drums", want["drums"] and drums_engine == "fretformer3"),
-                                 ("bass", want["bass"] and bass_engine == "fretformer3")) if on]
+                                 ("drums", want["drums"] and drums_engine in ("fretformer3", "fusion")),
+                                 ("bass", want["bass"] and bass_engine in ("fretformer3", "fusion"))) if on]
     ff3_rows = run_fretformer3(ff3_parts, mix, given, work) if ff3_parts else {}
     ff3_failed = [p for p in ff3_parts if p not in ff3_rows]
 
@@ -2137,7 +2231,7 @@ def cmd_run(args):
         ms_bass = muscriptor_bass(args, mix, given, work, device)
 
     # a part Fretformer 3 already made needs no stem of its own (its guitar fill neither)
-    stems = {k: ensure_stem(k, given[k], mix, work, device) for k in want if want[k] and k not in ff3_rows}
+    stems = {k: ensure_stem(k, given[k], mix, work, device) for k in want if want[k] and (k not in ff3_rows or k in fused_parts)}
     # Guitar Hero style: the guitar part also plays whatever else carries the tune when the guitar is
     # quiet — the keys stem when no keys part is made, and the "other" instruments (brass, strings,
     # accordion, charango…) when the mix was separated
@@ -2166,10 +2260,14 @@ def cmd_run(args):
     # the own charter model (trained on the official charts): where the notes go for drums, bass and
     # guitar when chosen; before STRUM loads its models, so the graphics card is free for MERT
     # (and for the parts Fretformer 3 could not make)
-    charter_parts = [p for p, on in (("drums", want["drums"] and (drums_engine == "charter" or "drums" in ff3_failed)),
-                                     ("bass", want["bass"] and (bass_engine == "charter" or "bass" in ff3_failed)),
+    charter_parts = [p for p, on in (("drums", want["drums"] and (drums_engine in ("charter", "fusion") or "drums" in ff3_failed)),
+                                     ("bass", want["bass"] and (bass_engine in ("charter", "fusion") or "bass" in ff3_failed)),
                                      ("guitar", want["guitar"] and (guitar_engine == "charter" or "guitar" in ff3_failed))) if on]
-    charter_rows = run_charter(charter_parts, mix, stems, given, work, beat_of, ms_of, sigs, device) if charter_parts else {}
+    charter_raw: dict = {}
+    charter_rows = run_charter(charter_parts, mix, stems, given, work, beat_of, ms_of, sigs, device, charter_raw) if charter_parts else {}
+    for p in fused_parts:
+        if p in ff3_rows:
+            ff3_rows[p] = fuse_rhythm(p, ff3_rows[p], charter_rows.pop(p, []), charter_raw, work)
 
     bp = load_strum(strum)
     bridge = _LogBridge()
@@ -2220,7 +2318,7 @@ def cmd_run(args):
 
     if want["drums"] and ff3_rows.get("drums"):
         drums = reduce_drums(ff3_rows["drums"], beat_of)
-        progress("drums", 100, f"Batería (Fretformer 3): {len(drums['expert'])} golpes en Expert; Hard / Medium / Easy "
+        progress("drums", 100, f"Batería ({'Fretformer 3 + modelo propio' if 'drums' in fused_parts else 'Fretformer 3'}): {len(drums['expert'])} golpes en Expert; Hard / Medium / Easy "
                                f"{len(drums['hard'])} / {len(drums['medium'])} / {len(drums['easy'])}")
         data["drums"] = drums
     elif want["drums"] and charter_rows.get("drums"):
@@ -2256,8 +2354,12 @@ def cmd_run(args):
         bridge.set(kind, 0, 90)
         if ff3_rows.get(kind):
             try:
-                data[kind] = chart_from_expert(ff3_rows[kind], kind, beat_of, ms_of)
-                progress(kind, 100, f"{KIND_ES[kind].capitalize()} (Fretformer 3): {len(data[kind]['expert'])} notas en Expert")
+                rows = ff3_rows[kind]
+                # one guitar for the whole band («arcade») may play the keyboard's tune when nobody else has it
+                if kind == "guitar" and (want["keys"] or not getattr(args, "guitar_fill", True)):
+                    rows = guitar_rests(rows, stems, given, mix, work, device, bars_ms, ms_of, beat_of)
+                data[kind] = chart_from_expert(rows, kind, beat_of, ms_of)
+                progress(kind, 100, f"{KIND_ES[kind].capitalize()} ({'Fretformer 3 + modelo propio' if kind in fused_parts else 'Fretformer 3'}): {len(data[kind]['expert'])} notas en Expert")
                 continue
             except Exception as e:  # noqa: BLE001
                 emit(stage="warn", pct=0, msg=f"No se pudo montar {KIND_ES[kind]} de Fretformer 3 ({e}); se usa el generador anterior")
@@ -2385,8 +2487,8 @@ def main(argv=None):
     p.add_argument("--guitar", action="store_true")
     p.add_argument("--keys", action="store_true")
     p.add_argument("--slides", action="store_true", help="chart slides as HOPO chains through the lanes in between (bass and guitar)")
-    p.add_argument("--drums-engine", choices=["strum", "charter", "fretformer3"], default="strum",
-                   help="charter: the own model trained on official charts writes the drums (bench F1 0.95 vs STRUM 0.69); "
+    p.add_argument("--drums-engine", choices=["strum", "charter", "fretformer3", "fusion"], default="strum",
+                   help="fusion: Fretformer 3 and the own model together (rhythm_fusion.py); charter: the own model trained on official charts writes the drums (bench F1 0.95 vs STRUM 0.69); "
                         "fretformer3: Fretformer 3 (Autochart; bench exact pads 0.82 vs 0.76 of the own model)")
     p.add_argument("--bass-colour", choices=["own", "muscriptor"], default="own",
                    help="with --bass-engine charter: whose pitch colours the charter's onsets (muscriptor uses --bass-model)")
@@ -2394,8 +2496,8 @@ def main(argv=None):
                    help="fretformer3: Fretformer 3 (Autochart, downloaded on first use; non-commercial weights) writes the guitar "
                         "(bench exact chords 0.33 vs 0.14); charter: the own model's onsets with Fretformer 3's chords; "
                         "fretformer: same as fretformer3 (kept for old settings)")
-    p.add_argument("--bass-engine", choices=["ours", "muscriptor", "charter", "fretformer3"], default="ours",
-                   help="muscriptor: MuScriptor (Kyutai x Mirelo; source and gated weights downloaded on first use, non-commercial weights) hears the bass notes in the full mix")
+    p.add_argument("--bass-engine", choices=["ours", "muscriptor", "charter", "fretformer3", "fusion"], default="ours",
+                   help="fusion: Fretformer 3 and the own model together (rhythm_fusion.py); muscriptor: MuScriptor (Kyutai x Mirelo; source and gated weights downloaded on first use, non-commercial weights) hears the bass notes in the full mix")
     p.add_argument("--bass-model", choices=["medium", "large"], default="medium", help="MuScriptor size (large: ≈ 8 GB of graphics memory)")
     p.add_argument("--rules-reducer", action="store_true",
                    help="Hard / Medium / Easy with the hand-written rules instead of the model learned from official charts")
