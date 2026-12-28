@@ -10,6 +10,21 @@ Abre **IA → Generar batería, bajo, guitarra y teclado con IA…** (`Ctrl+Shif
 3. Pulsa **Generar**.
 4. Pulsa **Importar al chart** y revisa el resultado.
 
+## Antes de empezar
+
+La canción debe tener el audio y una rejilla que siga el ritmo. Con Fretformer 3 necesitas además Node.js, que pone el [instalador](../ia-instalar/).
+
+## Opciones útiles
+
+- **Guitarra arcade:** como en Guitar Hero, la guitarra toca lo que suene cuando la guitarra real calla, para no dejar compases vacíos.
+- **Solos:** escribe los tramos en minutos:segundos, separados por comas.
+- **Entender la canción:** lee la estructura para que los riffs repetidos salgan igual.
+- **Dejar las secciones en el chart:** para el modo práctica.
+- **Star Power y fills de batería:** los reparte solo.
+- **Slides como cadenas de HOPO:** viene apagado porque añade algunas notas que no están.
+
+Si una pista tiene notas pero no Expert, puedes hacer Expert alrededor de lo que ya hay. Sin marcar esa opción, **se reemplaza la pista entera**.
+
 ## Motores
 
 | Motor | Para qué | Necesita |

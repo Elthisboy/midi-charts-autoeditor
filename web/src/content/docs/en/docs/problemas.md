@@ -26,6 +26,23 @@ description: "Fixes for common problems when opening, playing or generating."
 - Open **IA → Instalar la IA** (AI → Install the AI) and click the button again: it only installs what is missing.
 - If Fretformer 3 says Node.js is missing, tick it in **IA → Instalar la IA**: the installer adds it.
 
+## The generated vocals are wrong
+
+- Check that the lyrics belong to that recording, repeats included.
+- Give the language and the singer's range.
+- Generate again just the stretch that fails. See [Generate the vocals](../ia-voz/).
+
+## The AI is very slow
+
+Without an NVIDIA card it runs on the processor. Do songs one at a time.
+
+## The game doesn't show the song, or part of it
+
+- Scan for songs again in the game.
+- Export without the original `notes.chart`.
+- If V2 or V3 are missing, use **Ajustar frases de V1 para que el juego muestre V2 y V3**.
+- If the game complains about loose files, use **Ayuda → Limpiar subcarpetas del editor en una biblioteca…** (Clean editor subfolders).
+
 ## I want to undo something I already saved
 
 Open **Archivo → Versiones guardadas…**, pick a copy and click **Restaurar la seleccionada** (Restore selected).

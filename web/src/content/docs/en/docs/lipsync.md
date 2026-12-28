@@ -12,4 +12,10 @@ Choose Spanish, English or automatic. Spanish uses Latin American pronunciation.
 
 It writes `generated-lipsync.milo_xbox` in the song folder. If the song already has its own lipsync, it isn't touched.
 
+## Step by step
+
+1. Finish the vocal lyrics and timing first.
+2. Use **IA → Generar lipsync para YARG** (Generate lipsync).
+3. Open the song in YARG and see whether the mouth follows the lyrics.
+
 It needs the [AI engine](../ia-instalar/). If you change the vocals, generate it again.

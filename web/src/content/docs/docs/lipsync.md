@@ -12,4 +12,10 @@ Elige español, inglés o automático. El español usa una pronunciación latino
 
 Se escribe el archivo `generated-lipsync.milo_xbox` en la carpeta de la canción. Si la canción ya trae su propio lipsync, no se toca.
 
+## Paso a paso
+
+1. Termina primero la letra y los tiempos de la voz.
+2. Usa **IA → Generar lipsync para YARG**.
+3. Abre la canción en YARG y mira si la boca sigue la letra.
+
 Necesita el [motor de IA](../ia-instalar/). Si cambias la voz, vuelve a generarlo.

@@ -11,6 +11,12 @@ El mini recorrido sale cada vez que abres el programa hasta que marcas **No volv
 
 La versión portátil guarda sus ajustes en la carpeta `data`, junto al programa. Si no puede escribir ahí, usa `%APPDATA%\MidiChartsAutoEditor`.
 
+Los ajustes generales que más conviene poner el primer día:
+
+1. **Carpeta por defecto** para exportar: la carpeta de canciones del juego.
+2. **Charter por defecto:** tu nombre.
+3. **Aprender de tus correcciones:** opcional. El modelo de voz aprende de las frases que corriges, en tu equipo. **Olvidar lo aprendido** vuelve al de fábrica.
+
 ## De la canción
 
 **Archivo → Ajustes del proyecto (song.ini)…** (`Ctrl+I`) reúne el título, el artista, los créditos, la vista previa y las dificultades.

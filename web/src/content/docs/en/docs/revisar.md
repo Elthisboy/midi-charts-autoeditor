@@ -1,21 +1,35 @@
 ---
 title: "Check the chart"
-description: "Find what the game wouldn't accept before you export."
+description: "Find what the game wouldn't accept before sharing."
 ---
 
 There is one check for vocals and another for instruments.
 
-- **Voces → Revisar las voces (reglas del juego)…**, with `Ctrl+Shift+R` in the main window.
-- **Instrumentos → Revisar los instrumentos (reglas del juego)…**, with `Ctrl+Shift+R` in the instrument editor.
+- **Voces → Revisar las voces (reglas del juego)…** (Check vocals), `Ctrl+Shift+R` in the main window.
+- **Instrumentos → Revisar los instrumentos (reglas del juego)…** (Check instruments), `Ctrl+Shift+R` in the instrument editor.
 
-Double-click a warning to go to that point. Some can be fixed with a button.
+## How to use it
 
-The instrument check looks for repeated notes, impossible chords, overlapping sustains, empty difficulties and Star Power without notes.
+1. Double-click a warning to jump there.
+2. Fix it by hand, or click **Arreglar lo que se pueda** (Fix what can be fixed).
+3. Click **Revisar de nuevo** (Check again).
+
+For instruments you can fix only the warnings of the same family as the selected one. `Ctrl+Z` in the editor undoes the whole fix.
+
+## What it looks for
+
+- **Vocals:** notes the game can't score, lyrics that never show, harmonies outside V1's phrases and misaligned Star Power.
+- **Instruments:** duplicate notes, impossible chords, overlapping sustains, difficulties that are empty or no longer follow Expert, and Star Power with no notes.
 
 ## A whole collection
 
-On the start screen, **Analizar una carpeta de canciones** (Check a folder of songs) goes through every song in a folder. You choose what to fix.
+Use [Analyse a folder of songs](../varias-canciones/).
 
 ## Before you share
 
-No warnings doesn't mean the chart sounds right. Play it all the way through before you share it.
+No warnings doesn't mean the chart sounds good. Make sure:
+
+- [ ] You played it all the way through.
+- [ ] The lyrics are spelled correctly.
+- [ ] Title, artist and charter are filled in.
+- [ ] You played it in the game at least once.

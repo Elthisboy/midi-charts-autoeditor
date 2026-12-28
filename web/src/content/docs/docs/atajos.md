@@ -33,6 +33,11 @@ description: "Lista de atajos de cada ventana."
 | Atajo | Acción |
 |---|---|
 | `1` a `5` | Elegir voz |
+| `←` `→` / `↑` `↓` | Mover en el tiempo / cambiar el tono |
+| `Shift+←` / `Shift+→` | Acortar / alargar |
+| `Enter` | Escribir la sílaba |
+| `X` / `J` / `Q` | Dividir / unir / ajustar a la rejilla |
+| `Ctrl+1` a `Ctrl+4` | Pasar la selección a otra voz |
 | `V` / `H` / `N` | Seleccionar / mover la vista / añadir |
 | `G` / `I` | Rejilla / imán |
 | `P` | Reproducir desde la selección |

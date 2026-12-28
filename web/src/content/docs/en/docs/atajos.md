@@ -32,6 +32,11 @@ description: "Shortcuts for each window."
 
 | Shortcut | Action |
 |---|---|
+| `←` `→` / `↑` `↓` | Move in time / change pitch |
+| `Shift+←` / `Shift+→` | Shorten / lengthen |
+| `Enter` | Type the syllable |
+| `X` / `J` / `Q` | Split / join / snap to grid |
+| `Ctrl+1` to `Ctrl+4` | Move the selection to another voice |
 | `1` to `5` | Choose voice |
 | `V` / `H` / `N` | Select / move the view / add |
 | `G` / `I` | Grid / magnet |

@@ -20,9 +20,9 @@ export default defineConfig({
       credits: false,
       disable404Route: false,
       sidebar: [
-        g('Empezar', 'Get started', ['introduccion', 'instalar', 'primera-cancion', 'problemas']),
-        g('Voces', 'Vocals', ['voces', 'letra', 'armonias', 'ultrastar']),
-        g('Instrumentos y audio', 'Instruments and audio', ['instrumentos', 'audio', 'revisar', 'exportar']),
+        g('Empezar', 'Get started', ['introduccion', 'instalar', 'primera-cancion', 'desde-enlace', 'problemas']),
+        g('Voces', 'Vocals', ['voces', 'letra', 'armonias', 'duetos', 'ultrastar']),
+        g('Instrumentos y audio', 'Instruments and audio', ['instrumentos', 'audio', 'revisar', 'exportar', 'varias-canciones']),
         g('IA', 'AI', ['ia-instalar', 'ia-voz', 'ia-instrumentos', 'lipsync']),
         g('Referencia', 'Reference', ['atajos', 'ajustes', 'novedades', 'licencias', 'privacidad']),
       ],
