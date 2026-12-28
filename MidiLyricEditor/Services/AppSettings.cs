@@ -19,7 +19,7 @@ public static class AppSettings
     /// <summary>Tests: read / write another file instead of the user's settings.</summary>
     public static void UseFile(string? path) { lock (Gate) UseFileLocked(path); }
 
-    private static void UseFileLocked(string? path) { _pathOverride = path; _loaded = false; _exportFolder = ""; _charter = ""; _recent = []; _bassEngine = VocalAi.BassEngines.Fusion; _drumEngine = VocalAi.DrumEngines.Fusion; _guitarEngine = VocalAi.GuitarEngines.Fretformer3; _exportLipsync = true; _highway3D = true; _checkUpdates = true; }
+    private static void UseFileLocked(string? path) { _pathOverride = path; _loaded = false; _exportFolder = ""; _charter = ""; _recent = []; _bassEngine = VocalAi.BassEngines.Fusion; _drumEngine = VocalAi.DrumEngines.Fusion; _guitarEngine = VocalAi.GuitarEngines.Fretformer3; _exportLipsync = true; _highway3D = true; _checkUpdates = true; _showTour = true; }
 
     private static string _exportFolder = "";
     private static string _charter = "";
@@ -29,6 +29,7 @@ public static class AppSettings
     private static bool _exportLipsync = true;
     private static bool _highway3D = true;
     private static bool _checkUpdates = true;
+    private static bool _showTour = true;
 
     /// <summary>
     /// 2 = the own charter model became the default engine (v1.12.0): settings saved before it had the old
@@ -85,6 +86,9 @@ public static class AppSettings
     /// <summary>Looks for a new version on GitHub when the program starts.</summary>
     public static bool CheckUpdates { get { Load(); return _checkUpdates; } set { Load(); _checkUpdates = value; Save(); } }
 
+    /// <summary>The mini tour appears each time the program opens, until «No volver a mostrar» is ticked.</summary>
+    public static bool ShowTour { get { Load(); return _showTour; } set { Load(); _showTour = value; Save(); } }
+
     private static void Load()
     {
         lock (Gate) LoadLocked();
@@ -125,6 +129,7 @@ public static class AppSettings
             if (doc.RootElement.TryGetProperty("ExportLipsync", out var el) && el.ValueKind is JsonValueKind.True or JsonValueKind.False) _exportLipsync = el.GetBoolean();
             if (doc.RootElement.TryGetProperty("Highway3D", out var h3) && h3.ValueKind is JsonValueKind.True or JsonValueKind.False) _highway3D = h3.GetBoolean();
             if (doc.RootElement.TryGetProperty("CheckUpdates", out var cu) && cu.ValueKind is JsonValueKind.True or JsonValueKind.False) _checkUpdates = cu.GetBoolean();
+            if (doc.RootElement.TryGetProperty("ShowTour", out var st) && st.ValueKind is JsonValueKind.True or JsonValueKind.False) _showTour = st.GetBoolean();
             if (doc.RootElement.TryGetProperty("Recent", out var r) && r.ValueKind == JsonValueKind.Array)
                 _recent = r.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList();
         }
@@ -158,6 +163,7 @@ public static class AppSettings
             all["ExportLipsync"] = JsonSerializer.SerializeToElement(_exportLipsync);
             all["Highway3D"] = JsonSerializer.SerializeToElement(_highway3D);
             all["CheckUpdates"] = JsonSerializer.SerializeToElement(_checkUpdates);
+            all["ShowTour"] = JsonSerializer.SerializeToElement(_showTour);
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
             File.WriteAllText(Path, JsonSerializer.Serialize(all));
         }
@@ -179,6 +185,7 @@ public static class AppSettings
         windowPrefs["ExportLipsync"] = _exportLipsync;
         windowPrefs["Highway3D"] = _highway3D;
         windowPrefs["CheckUpdates"] = _checkUpdates;
+        windowPrefs["ShowTour"] = _showTour;
         return windowPrefs;
     }
 }

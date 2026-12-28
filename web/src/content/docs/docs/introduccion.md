@@ -14,6 +14,8 @@ Trabaja con carpetas de canción normales: un `notes.mid` o `notes.chart`, el `s
 - **Tienes un karaoke de UltraStar:** ve a [Importar de UltraStar](../ultrastar/).
 - **Solo tienes el audio:** prepara un borrador con la [IA](../ia-instalar/) y corrígelo después.
 
+Dentro del programa, **Ayuda → Mini recorrido** resume los pasos básicos y **Ayuda → Guía de uso (web)** abre esta página.
+
 ## Qué conviene saber
 
 - El programa está en español y funciona en Windows de 64 bits.

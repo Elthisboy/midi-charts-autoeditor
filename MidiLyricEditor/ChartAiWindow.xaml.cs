@@ -53,4 +53,6 @@ public partial class ChartAiWindow : Window
     }
 
     private void OnOpenAiInstaller(object sender, RoutedEventArgs e) => (Application.Current.MainWindow as MainWindow)?.ShowAiInstaller();
+
+    private void OnOpenGuide(object sender, RoutedEventArgs e) => Services.WebHelp.Open(Services.WebHelp.ChartAi);
 }

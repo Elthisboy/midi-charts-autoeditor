@@ -3,6 +3,11 @@ title: "Changelog"
 description: "Changes in each published version."
 ---
 
+## 1.21.2
+
+- **Short tour:** when the program opens, five short steps explain how to go from an empty song to one ready to play. Tick **No volver a mostrar** (Don't show again) to stop it. It is always in **Ayuda → Mini recorrido** (Help → Short tour).
+- **Guide:** open this guide from **Ayuda → Guía de uso (web)** (Help → Guide) or from the start screen. The AI windows and the songs-from-a-link window have a **Guía** button that goes to their page. It opens the Spanish guide; switch languages at the top.
+
 ## 1.21.1
 
 - **Quick AI installer:** in **IA → Instalar la IA** (AI → Install the AI), and on the start screen. It installs the engine, the vocal and instrument models and the YouTube downloader in one go, and shows what is installed, what is missing and how big it is.

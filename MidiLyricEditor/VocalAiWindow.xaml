@@ -53,6 +53,8 @@
                             <TextBlock Text="Instalar / actualizar el motor" />
                         </StackPanel>
                     </Button>
+                    <Button Content="Guía" Click="OnOpenGuide" Style="{StaticResource TbBtn}" Margin="8,0,0,0" AutomationProperties.Name="GuiaWeb"
+                            ToolTip="Abre en el navegador la página de la guía sobre esta ventana" />
                     <Button Command="{Binding OpenFolderCommand}" Style="{StaticResource TbBtn}" Margin="8,0,0,0"
                             AutomationProperties.Name="AbrirCarpeta" ToolTip="{Binding WorkDirInfo}">
                         <StackPanel Orientation="Horizontal">

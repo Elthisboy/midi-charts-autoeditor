@@ -24,7 +24,7 @@ El programa no está firmado, así que Windows puede mostrar «Windows protegió
 
 Desde la 1.20.2, GitHub compila cada versión a partir del código de este repositorio. Con [GitHub CLI](https://cli.github.com/) puedes confirmar que tu archivo salió de aquí:
 
-    gh attestation verify MidiChartsAutoEditor-1.21.1-win64.zip --repo Elthisboy/midi-charts-autoeditor
+    gh attestation verify MidiChartsAutoEditor-1.21.2-win64.zip --repo Elthisboy/midi-charts-autoeditor
 
 También puedes comparar su SHA-256 (`Get-FileHash` en PowerShell) con el archivo `.sha256` de la misma versión.
 

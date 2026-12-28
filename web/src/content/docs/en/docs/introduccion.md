@@ -14,6 +14,8 @@ It works with normal song folders: a `notes.mid` or `notes.chart`, the `song.ini
 - **You have an UltraStar karaoke file:** go to [Import from UltraStar](../ultrastar/).
 - **You only have the audio:** make a draft with [AI](../ia-instalar/) and correct it afterwards.
 
+Inside the program, **Ayuda → Mini recorrido** (Help → Short tour) sums up the basic steps, and **Ayuda → Guía de uso (web)** (Help → Guide) opens this guide in Spanish.
+
 ## Good to know
 
 - **The program itself is only in Spanish.** This guide gives the Spanish menu names with a translation.

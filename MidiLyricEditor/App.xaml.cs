@@ -24,7 +24,11 @@ public partial class App : Application
             args.SetObserved();
         };
         if (System.Reflection.Assembly.GetEntryAssembly() == typeof(App).Assembly)      // not from the tests
+        {
             _ = ViewModels.UpdateViewModel.Current.StartAsync();
+            if (ViewModels.TourViewModel.ShowsAtStart(e.Args))
+                Dispatcher.BeginInvoke(() => (MainWindow as MainWindow)?.ShowTourAtStart(), DispatcherPriority.ApplicationIdle);
+        }
     }
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)

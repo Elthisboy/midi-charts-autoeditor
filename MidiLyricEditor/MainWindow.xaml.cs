@@ -417,10 +417,10 @@ public partial class MainWindow : Window
     {
         PlaybackManager.Instance.StopAll();
         foreach (var window in Application.Current.Windows.OfType<Window>()
-                     .Where(w => !ReferenceEquals(w, this) && w is not UrlImportWindow and not BatchImportWindow and not LibraryWindow and not AiInstallWindow).ToList())
+                     .Where(w => !ReferenceEquals(w, this) && w is not UrlImportWindow and not BatchImportWindow and not LibraryWindow and not AiInstallWindow and not TourWindow).ToList())
             window.Close();
         return !Application.Current.Windows.OfType<Window>()
-            .Any(w => !ReferenceEquals(w, this) && w is not UrlImportWindow and not BatchImportWindow and not LibraryWindow and not AiInstallWindow);
+            .Any(w => !ReferenceEquals(w, this) && w is not UrlImportWindow and not BatchImportWindow and not LibraryWindow and not AiInstallWindow and not TourWindow);
     }
 
     private UrlImportWindow? _fromUrl;
@@ -806,6 +806,28 @@ public partial class MainWindow : Window
 
     private void ShowShortcuts() =>
         new HelpWindow("Atajos de teclado", Edition.Help(ShortcutHelpText)) { Owner = this }.ShowDialog();
+
+    private void OnOpenGuide(object sender, RoutedEventArgs e) => WebHelp.Open(WebHelp.Start);
+
+    private TourWindow? _tour;
+
+    private void OnShowTour(object sender, RoutedEventArgs e) => ShowTour();
+
+    /// <summary>When the program opens; not if the user has already begun with something else.</summary>
+    public void ShowTourAtStart()
+    {
+        if (IsLoaded && OwnedWindows.Count == 0 && DataContext is MainViewModel { HasContent: false }) ShowTour();
+    }
+
+    /// <summary>«Ayuda → Mini recorrido».</summary>
+    public void ShowTour()
+    {
+        if (_tour is { IsLoaded: true }) { _tour.Activate(); return; }
+        _tour = new TourWindow(new TourViewModel(ShowAiInstaller, () => WebHelp.Open(WebHelp.Start)),
+                               DataContext is MainViewModel vm ? vm.UiScale : 1) { Owner = this };
+        _tour.Closed += (_, _) => _tour = null;
+        _tour.Show();
+    }
 
     private void OnShowShortcuts(object sender, RoutedEventArgs e) => ShowShortcuts();
 

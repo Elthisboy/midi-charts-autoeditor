@@ -273,6 +273,9 @@
                 </MenuItem>
             </MenuItem>
             <MenuItem Header="A_yuda">
+                <MenuItem Header="_Guía de uso (web)" Click="OnOpenGuide"
+                          ToolTip="Abre la guía en el navegador: qué hace el programa y cómo se usa cada parte" />
+                <MenuItem Header="_Mini recorrido" Click="OnShowTour" ToolTip="Los pasos básicos, de abrir una canción a exportarla" />
                 <MenuItem Header="_Atajos de teclado" Click="OnShowShortcuts" InputGestureText="F1" />
                 <MenuItem Header="_Abrir carpeta de registros" Click="OnOpenLogFolder" />
                 <Separator />
@@ -518,6 +521,7 @@
                         </Border>
                         <Border Background="{StaticResource Panel.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="1"
                                 CornerRadius="8" Padding="4" Margin="0,10,0,0">
+                            <StackPanel>
                             <Button Click="OnOpenAiInstaller" Style="{StaticResource RowBtn}" AutomationProperties.Name="InicioInstalarIA">
                                 <DockPanel>
                                     <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="#9DB7F5" Margin="0,2,12,0" VerticalAlignment="Top" />
@@ -527,6 +531,16 @@
                                     </StackPanel>
                                 </DockPanel>
                             </Button>
+                            <Button Click="OnOpenGuide" Style="{StaticResource RowBtn}" AutomationProperties.Name="InicioGuia">
+                                <DockPanel>
+                                    <TextBlock Text="&#xE897;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="#9DB7F5" Margin="0,2,12,0" VerticalAlignment="Top" />
+                                    <StackPanel>
+                                        <TextBlock Text="Guía de uso" FontSize="14" FontWeight="SemiBold" />
+                                        <TextBlock Text="Cómo se usa cada parte · se abre en el navegador" FontSize="11" Foreground="{StaticResource Text.Dim}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Button>
+                            </StackPanel>
                         </Border>
                         <Border BorderBrush="{StaticResource Panel.Border}" BorderThickness="1" CornerRadius="8" Margin="0,14,0,0" Padding="14,16" Background="#0E101A">
                             <StackPanel HorizontalAlignment="Center">

@@ -22,6 +22,8 @@ public sealed class AppUpdater(HttpClient http, string appDir, Version current)
     public const string FolderName = "actualizacion";
     public const string InstallArg = "--instalar-actualizacion";
     public const string ReopenArg = "--abrir";
+    /// <summary>The program opens again after updating itself: the user was already working, no tour.</summary>
+    public const string UpdatedArg = "--actualizado";
     private const long MaxSize = 2L << 30;
 
     private string Root => Path.Combine(appDir, FolderName);
@@ -188,7 +190,7 @@ public sealed class AppUpdater(HttpClient http, string appDir, Version current)
             catch { /* nothing else to do from here */ }
         }
         if (args.Contains(ReopenArg))
-            Process.Start(new ProcessStartInfo(Path.Combine(target, ExeName)) { UseShellExecute = false, WorkingDirectory = target })?.Dispose();
+            Process.Start(new ProcessStartInfo(Path.Combine(target, ExeName), UpdatedArg) { UseShellExecute = false, WorkingDirectory = target })?.Dispose();
         return true;
     }
 

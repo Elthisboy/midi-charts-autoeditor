@@ -82,6 +82,8 @@
                      TextChanged="OnLogChanged" AutomationProperties.Name="Registro" />
             <DockPanel Margin="0,12,0,0" LastChildFill="False">
                 <ToggleButton x:Name="ShowLog" DockPanel.Dock="Left" Content="Registro" Style="{StaticResource TbToggle}" ToolTip="Lo que va haciendo, línea a línea" />
+                <Button DockPanel.Dock="Left" Content="Guía" Click="OnOpenGuide" Style="{StaticResource TbBtn}" Margin="8,0,0,0" AutomationProperties.Name="GuiaWeb"
+                        ToolTip="Abre en el navegador la página de la guía sobre la instalación de la IA" />
                 <WrapPanel DockPanel.Dock="Right">
                     <Button Command="{Binding InstallCommand}" Style="{StaticResource TbBtn}" MinWidth="150" IsDefault="True" AutomationProperties.Name="InstalarSeleccion">
                         <StackPanel Orientation="Horizontal">

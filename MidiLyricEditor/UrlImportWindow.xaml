@@ -57,6 +57,8 @@
                                 <TextBlock Text="Buscar canciones" />
                             </StackPanel>
                         </Button>
+                        <Button Content="Guía" Click="OnOpenGuide" Style="{StaticResource TbBtn}" Margin="0,6,0,0" AutomationProperties.Name="GuiaWeb"
+                                ToolTip="Abre en el navegador la página de la guía sobre esta ventana" />
                         <Button Content="Instalar todo…" Click="OnOpenAiInstaller" Style="{StaticResource TbBtn}" Margin="0,6,0,0"
                                 Visibility="{Binding CanInstallAll, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="InstalarTodo"
                                 ToolTip="Abre el instalador rápido: el motor, los modelos y el descargador de YouTube, de una vez" />

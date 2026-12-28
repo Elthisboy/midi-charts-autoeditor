@@ -42,6 +42,7 @@ public class SongProjectTests
             var merged = AppSettings.Merge(new Dictionary<string, object?> { ["Volume"] = 0.7 });
             Assert.Equal(@"D:\Songs", merged["ExportFolder"]);
             Assert.Equal(AppSettings.CheckUpdates, merged["CheckUpdates"]);
+            Assert.Equal(true, merged["ShowTour"]);
         }
         finally
         {

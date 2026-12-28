@@ -38,5 +38,7 @@ public partial class AiInstallWindow : Window
 
     private void OnLogChanged(object sender, TextChangedEventArgs e) => ((TextBox)sender).ScrollToEnd();
 
+    private void OnOpenGuide(object sender, RoutedEventArgs e) => Services.WebHelp.Open(Services.WebHelp.InstallAi);
+
     private void OnClose(object sender, RoutedEventArgs e) => Close();
 }

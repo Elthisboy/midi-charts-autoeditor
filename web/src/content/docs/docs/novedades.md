@@ -3,6 +3,11 @@ title: "Novedades"
 description: "Cambios de cada versión publicada."
 ---
 
+## 1.21.2
+
+- **Mini recorrido:** al abrir el programa, cinco pasos cortos explican cómo ir de una canción vacía a una lista para jugar. Marca **No volver a mostrar** para que no salga más. Lo tienes siempre en **Ayuda → Mini recorrido**.
+- **Guía de uso:** esta guía se abre desde **Ayuda → Guía de uso (web)** y desde la pantalla de inicio. Las ventanas de la IA y la de canciones desde un enlace tienen un botón **Guía** que lleva a su página.
+
 ## 1.21.1
 
 - **Instalador rápido de la IA:** en **IA → Instalar la IA**, y también en la pantalla de inicio. Pone de una vez el motor, los modelos de voz e instrumentos y el descargador de YouTube, y dice qué está instalado, qué falta y cuánto ocupa.
