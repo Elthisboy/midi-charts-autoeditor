@@ -41,6 +41,7 @@ public class SongProjectTests
             Assert.Contains("\"UiScale\":1.25", json);
             var merged = AppSettings.Merge(new Dictionary<string, object?> { ["Volume"] = 0.7 });
             Assert.Equal(@"D:\Songs", merged["ExportFolder"]);
+            Assert.Equal(AppSettings.CheckUpdates, merged["CheckUpdates"]);
         }
         finally
         {

@@ -366,6 +366,9 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
     public bool ModelsReady { get => _modelsReady; private set { _modelsReady = value; OnPropertyChanged(); OnPropertyChanged(nameof(NeedsDownload)); Raise(); } }
     public bool NeedsDownload => EnvReady && !ModelsReady;
 
+    /// <summary>The quick installer finished: look again.</summary>
+    public void Recheck() { if (!IsBusy) _ = CheckAsync(); }
+
     private async Task CheckAsync()
     {
         try { await CheckCoreAsync(); }

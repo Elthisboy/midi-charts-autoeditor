@@ -96,6 +96,7 @@ public partial class MainWindow : Window
             {
                 CommitEditHandler();
                 if (!vm.ConfirmDiscardChanges()) e.Cancel = true;
+                else if (_aiInstall is { } install && !install.ConfirmStop()) e.Cancel = true;
             }
         };
     }
@@ -390,6 +391,19 @@ public partial class MainWindow : Window
         _library.Show();
     }
 
+    private AiInstallWindow? _aiInstall;
+
+    private void OnOpenAiInstaller(object sender, RoutedEventArgs e) => ShowAiInstaller();
+
+    /// <summary>«IA → Instalar la IA»: one window; the installation goes on while the user works.</summary>
+    public void ShowAiInstaller()
+    {
+        if (_aiInstall is { IsLoaded: true }) { _aiInstall.Activate(); return; }
+        _aiInstall = new AiInstallWindow(new AiInstallViewModel()) { Owner = this };
+        _aiInstall.Closed += (_, _) => _aiInstall = null;
+        _aiInstall.Show();
+    }
+
     private void OnBatchUltraStarRequested()
     {
         if (_batch is { IsLoaded: true }) { _batch.Activate(); return; }
@@ -403,10 +417,10 @@ public partial class MainWindow : Window
     {
         PlaybackManager.Instance.StopAll();
         foreach (var window in Application.Current.Windows.OfType<Window>()
-                     .Where(w => !ReferenceEquals(w, this) && w is not UrlImportWindow and not BatchImportWindow and not LibraryWindow).ToList())
+                     .Where(w => !ReferenceEquals(w, this) && w is not UrlImportWindow and not BatchImportWindow and not LibraryWindow and not AiInstallWindow).ToList())
             window.Close();
         return !Application.Current.Windows.OfType<Window>()
-            .Any(w => !ReferenceEquals(w, this) && w is not UrlImportWindow and not BatchImportWindow and not LibraryWindow);
+            .Any(w => !ReferenceEquals(w, this) && w is not UrlImportWindow and not BatchImportWindow and not LibraryWindow and not AiInstallWindow);
     }
 
     private UrlImportWindow? _fromUrl;
@@ -552,7 +566,7 @@ public partial class MainWindow : Window
                   $"Los .ogg quedan junto al chart y los .opus originales se guardan en los datos del editor de la canción («{OpusConverter.BackupFolder}»).";
         if (!OpusConverter.CanConvert)
         {
-            MessageBox.Show(this, msg + "\n\nPara convertir hace falta el motor de IA (Voces → Generar voz con IA → Instalar).", "Audio .opus",
+            MessageBox.Show(this, msg + "\n\nPara convertir hace falta el motor de IA (IA → Instalar la IA).", "Audio .opus",
                             MessageBoxButton.OK, MessageBoxImage.Information);
             return false;
         }

@@ -13,7 +13,8 @@ namespace MidiLyricEditor.Services.VocalAi;
 /// </summary>
 public static class VocalAiEnvironment
 {
-    public static string AiRoot => RootIn(
+    /// <summary>MLE_AI_ROOT points a test at another folder.</summary>
+    public static string AiRoot => Environment.GetEnvironmentVariable("MLE_AI_ROOT") is { Length: > 0 } other ? other : RootIn(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Edition.FolderName);
 
     /// <summary>
@@ -85,10 +86,19 @@ public static class VocalAiEnvironment
         return candidates.FirstOrDefault(File.Exists);
     }
 
+    private static int _pythons;
+
     /// <summary>
-    /// Creates or refreshes the environment: uv (downloaded if missing) → Python 3.11 →
-    /// venv → PyTorch (CUDA) → the rest. Several GB the first time. Idempotent.
+    /// Only one install at a time, also between two open editors: the lock is a file nobody else can open, and
+    /// Windows lets go of it if the program dies.
     /// </summary>
+    public static IDisposable BeginInstall()
+    {
+        Directory.CreateDirectory(AiRoot);
+        try { return new FileStream(Path.Combine(AiRoot, "install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
+        catch (IOException) { throw new InvalidOperationException("Ya hay otra instalación de la IA en marcha: espera a que termine."); }
+    }
+
     /// <summary>
     /// The extras for songs from a link: yt-dlp (downloads from YouTube) and imageio-ffmpeg (an ffmpeg to turn
     /// the audio into .ogg). Kept out of requirements.txt so the main environment does not need reinstalling.
@@ -97,6 +107,7 @@ public static class VocalAiEnvironment
     {
         if (!File.Exists(PythonExe)) throw new InvalidOperationException("El motor de IA no está instalado.");
         var uv = FindUv() ?? throw new InvalidOperationException("No se encuentra uv (reinstala el motor de IA).");
+        using var only = BeginInstall();
         log.Report("Instalando yt-dlp y ffmpeg en el motor de IA…");
         int code = await RunAsync(uv, $"pip install --python \"{PythonExe}\" --upgrade \"yt-dlp[default]\" imageio-ffmpeg", log, ct);
         if (code != 0) throw new InvalidOperationException($"No se pudo instalar yt-dlp (código {code}). Mira el registro.");
@@ -106,14 +117,25 @@ public static class VocalAiEnvironment
     public static async Task UpdateDownloaderAsync(IProgress<string>? log, CancellationToken ct)
     {
         var uv = FindUv() ?? throw new InvalidOperationException("No se encuentra uv (reinstala el motor de IA).");
+        using var only = BeginInstall();
         int code = await RunAsync(uv, $"pip install --python \"{PythonExe}\" --upgrade \"yt-dlp[default]\"", log, ct);
         if (code != 0) throw new InvalidOperationException($"No se pudo actualizar yt-dlp (código {code}).");
     }
 
-    public static async Task InstallAsync(IProgress<string> log, CancellationToken ct)
+    /// <summary>
+    /// Creates or refreshes the environment: uv (downloaded if missing) → Python 3.11 →
+    /// venv → PyTorch (CUDA) → the rest. Several GB the first time. Idempotent.
+    /// </summary>
+    public static async Task InstallAsync(IProgress<string> log, CancellationToken ct, IProgress<VocalAiProgress>? progress = null)
     {
         if (!HasTools) throw new InvalidOperationException($"No se encuentra tools\\vocalai junto a la aplicación ({ToolsDir}).");
-        Directory.CreateDirectory(AiRoot);
+        using var only = BeginInstall();
+        // the open windows look at the engine for a moment when they open; a generation takes minutes
+        for (int i = 0; Volatile.Read(ref _pythons) > 0; i++)
+        {
+            if (i == 20) throw new InvalidOperationException("La IA está trabajando en otra ventana: espera a que termine y vuelve a intentarlo.");
+            await Task.Delay(1000, ct);
+        }
 
         var uv = FindUv();
         if (uv is null)
@@ -130,17 +152,20 @@ public static class VocalAiEnvironment
         }
         log.Report($"uv: {uv}");
 
-        await Step(uv, "python install 3.11", "Instalando Python 3.11…");
+        // stopped halfway, the environment must not pass for a good one
+        File.Delete(StampPath);
+        await Step(uv, "python install 3.11", "Instalando Python 3.11…", 3);
         if (!File.Exists(PythonExe))
-            await Step(uv, $"venv \"{VenvDir}\" --python 3.11 --seed", "Creando el entorno virtual…");
+            await Step(uv, $"venv \"{VenvDir}\" --python 3.11 --seed", "Creando el entorno virtual…", 6);
         var torch = await TorchRequirementsAsync(ct);
         await Step(uv, $"pip install --python \"{PythonExe}\" -r \"{Path.Combine(ToolsDir, torch)}\"",
-                   "Instalando PyTorch con CUDA (~3 GB, puede tardar varios minutos)…");
+                   "Instalando PyTorch con CUDA (~3 GB, puede tardar varios minutos)…", 8);
         await Step(uv, $"pip install --python \"{PythonExe}\" -r \"{Path.Combine(ToolsDir, "requirements.txt")}\"",
-                   "Instalando los modelos de voz, tono y alineación…");
+                   "Instalando los modelos de voz, tono y alineación…", 65);
         await Step(uv, $"pip install --python \"{PythonExe}\" --no-deps -r \"{Path.Combine(ToolsDir, "requirements-demucs.txt")}\"",
-                   "Instalando Demucs, Resemblyzer y Basic Pitch…");
+                   "Instalando Demucs, Resemblyzer y Basic Pitch…", 88);
 
+        progress?.Report(new VocalAiProgress("engine", 93, "Comprobando que todo funciona…"));
         // A package can be half-deleted on disk while uv still sees it as installed (its metadata survived):
         // if something fails to import now, reinstall the whole requirement set from scratch once.
         var check = await VocalAiRunner.CheckAsync(ct);
@@ -148,18 +173,19 @@ public static class VocalAiEnvironment
         {
             log.Report("Hay paquetes rotos (" + string.Join(", ", check.Missing) + "): reinstalando el entorno…");
             await Step(uv, $"pip install --python \"{PythonExe}\" --reinstall -r \"{Path.Combine(ToolsDir, "requirements.txt")}\"",
-                       "Reinstalando los paquetes (puede tardar unos minutos)…");
+                       "Reinstalando los paquetes (puede tardar unos minutos)…", 94);
             await Step(uv, $"pip install --python \"{PythonExe}\" --reinstall --no-deps -r \"{Path.Combine(ToolsDir, "requirements-demucs.txt")}\"",
-                       "Reinstalando Demucs, Resemblyzer y Basic Pitch…");
+                       "Reinstalando Demucs, Resemblyzer y Basic Pitch…", 97);
             check = await VocalAiRunner.CheckAsync(ct);
             if (!check.Ok) throw new InvalidOperationException("El entorno sigue incompleto: " + check.Summary);
         }
         File.WriteAllText(StampPath, RequirementsHash);
         log.Report("Entorno listo.");
 
-        async Task Step(string exe, string args, string title)
+        async Task Step(string exe, string args, string title, double pct)
         {
             log.Report(title);
+            progress?.Report(new VocalAiProgress("engine", pct, title));
             int code = await RunAsync(exe, args, log, ct);
             if (code != 0) throw new InvalidOperationException($"Falló: uv {args.Split(' ')[0]} {args.Split(' ')[1]} (código {code}). Mira el registro.");
         }
@@ -207,6 +233,10 @@ public static class VocalAiEnvironment
         p.ErrorDataReceived  += (_, e) => { if (e.Data is not null && e.Data.Trim().Length > 0) log?.Report(e.Data); };
         AppLog.Write($"vocalai: {exe} {args}");
         p.Start();
+        bool python = exe == PythonExe;
+        if (python) Interlocked.Increment(ref _pythons);
+        // killed right here: when the program is closing nothing after an await runs any more
+        using var kill = ct.Register(() => { try { p.Kill(entireProcessTree: true); } catch { /* already gone */ } });
         p.BeginOutputReadLine();
         p.BeginErrorReadLine();
         if (stdin is not null)
@@ -218,11 +248,7 @@ public static class VocalAiEnvironment
         {
             await p.WaitForExitAsync(ct);
         }
-        catch (OperationCanceledException)
-        {
-            try { p.Kill(entireProcessTree: true); } catch { /* already gone */ }
-            throw;
-        }
+        finally { if (python) Interlocked.Decrement(ref _pythons); }
         return p.ExitCode;
     }
 }

@@ -1126,7 +1126,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         if (WorkDir is null) { SetAction("Esta canción no tiene carpeta de trabajo."); return; }
         if (!VocalAiEnvironment.IsInstalled)
         {
-            SetAction("Falta el motor de IA: instálalo desde «Generar voz con IA» y vuelve a intentarlo.");
+            SetAction("Falta el motor de IA: instálalo desde IA → Instalar la IA y vuelve a intentarlo.");
             return;
         }
         IsDetectingPitch = true;

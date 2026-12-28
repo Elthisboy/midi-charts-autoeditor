@@ -57,6 +57,9 @@
                                 <TextBlock Text="Buscar canciones" />
                             </StackPanel>
                         </Button>
+                        <Button Content="Instalar todo…" Click="OnOpenAiInstaller" Style="{StaticResource TbBtn}" Margin="0,6,0,0"
+                                Visibility="{Binding CanInstallAll, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="InstalarTodo"
+                                ToolTip="Abre el instalador rápido: el motor, los modelos y el descargador de YouTube, de una vez" />
                         <Button Content="Instalar el descargador" Command="{Binding InstallCommand}" Style="{StaticResource TbBtn}" Margin="0,6,0,0"
                                 Visibility="{Binding NeedsInstall, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="InstalarDescargador"
                                 ToolTip="yt-dlp (descarga de YouTube) y ffmpeg (convierte el audio a .ogg) en el motor de IA, unos 40 MB" />

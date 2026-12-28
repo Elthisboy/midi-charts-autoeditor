@@ -13,6 +13,8 @@ public partial class VocalAiWindow : Window
     {
         InitializeComponent();
         DataContext = vm;
+        Services.VocalAi.AiInstaller.Changed += vm.Recheck;
+        Closed += (_, _) => Services.VocalAi.AiInstaller.Changed -= vm.Recheck;
         vm.BrowseRequested += Browse;
         vm.Imported += Close;
         vm.GoToLineRequested += GoToLine;
@@ -97,4 +99,6 @@ public partial class VocalAiWindow : Window
     }
 
     private void OnClose(object sender, RoutedEventArgs e) => Close();
+
+    private void OnOpenAiInstaller(object sender, RoutedEventArgs e) => (Application.Current.MainWindow as MainWindow)?.ShowAiInstaller();
 }

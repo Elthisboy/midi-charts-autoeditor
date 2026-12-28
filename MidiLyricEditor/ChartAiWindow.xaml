@@ -112,6 +112,9 @@
                 <TextBlock Text="1 · MOTOR DE IA" Style="{StaticResource SectionTitle}"
                            ToolTip="STRUM (opria123, MIT): red neuronal de dos etapas para la batería (pro drums) y su detector de ataques + Basic Pitch para bajo, guitarra y teclado. Los colores, sostenidos y dificultades se construyen aquí con reglas medidas en charts reales. Los modelos se descargan de GitHub y Hugging Face y se guardan junto al motor." />
                 <DockPanel>
+                    <Button Content="Instalar todo…" Click="OnOpenAiInstaller" Style="{StaticResource TbBtn}" Margin="8,0,0,0"
+                            Visibility="{Binding NeedsInstall, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="InstalarTodo" DockPanel.Dock="Right"
+                            ToolTip="Abre el instalador rápido: el motor, los modelos y el descargador de YouTube, de una vez" />
                     <Button DockPanel.Dock="Right" Command="{Binding InstallCommand}" Style="{StaticResource TbBtn}" Margin="8,0,0,0"
                             Visibility="{Binding NeedsInstall, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Instalar">
                         <StackPanel Orientation="Horizontal">

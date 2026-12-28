@@ -1065,7 +1065,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         }
         if (!Services.VocalAi.LipsyncRunner.IsAvailable)
         {
-            Notify("El lipsync usa el motor de IA: instálalo desde IA → Generar la voz con IA.", ToastKind.Error);
+            Notify("El lipsync usa el motor de IA: instálalo desde IA → Instalar la IA.", ToastKind.Error);
             return;
         }
         var temp = Path.Combine(Path.GetTempPath(), $"mle-lipsync-{Guid.NewGuid():N}.mid");

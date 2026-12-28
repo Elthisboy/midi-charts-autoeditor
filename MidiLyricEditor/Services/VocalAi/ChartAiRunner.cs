@@ -309,6 +309,7 @@ public static class ChartAiRunner
     {
         string? error = null;
         bool done = false;
+        using var only = VocalAiEnvironment.BeginInstall();
         int code = await VocalAiEnvironment.RunAsync(VocalAiEnvironment.PythonExe,
             $"\"{ScriptPath}\" install --strum-dir \"{StrumDir}\"", log, ct, onStdout: line => Handle(line, progress, log, ref error, ref done));
         if (error is not null) throw new InvalidOperationException(error);

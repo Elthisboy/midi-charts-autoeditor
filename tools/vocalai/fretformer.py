@@ -35,6 +35,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+import verify
+
 AUTOCHART_SHA = "7827eb3f9abb5efba9ac96630f66a6631cd3dbcb"      # Autochart 0.3.0, 2026-12-08
 SOURCE_ZIP = f"https://codeload.github.com/dvar0/autochart/zip/{AUTOCHART_SHA}"
 MARKER = ".mle-autochart"
@@ -50,10 +52,38 @@ def root(ai_root: Path) -> Path:
     return Path(os.environ.get("MLE_AUTOCHART_DIR") or (ai_root / "autochart"))
 
 
+NODE_VERSION = "24.21.0"
+NODE_SHA256 = "158f7685b44de51f6c0df1d153526cbcd3e1bc739a8dfc607721cef75de9e541"      # node-v24.21.0-win-x64.zip
+
+
+def own_node(ai_root: Path) -> Path:
+    return ai_root / "node" / f"node-v{NODE_VERSION}-win-x64"
+
+
+def install_node(ai_root: Path):
+    """A Node.js of our own next to the engine, for a computer that has none (nothing is installed in Windows)."""
+    home = own_node(ai_root)
+    if home.exists():
+        shutil.rmtree(home)
+    tmp = verify.fetch(f"https://nodejs.org/dist/v{NODE_VERSION}/{home.name}.zip", home.parent / "node.zip", NODE_SHA256)
+    part = home.parent / "unpack.part"
+    shutil.rmtree(part, ignore_errors=True)
+    with zipfile.ZipFile(tmp) as z:
+        z.extractall(part)
+    (part / home.name).rename(home)
+    shutil.rmtree(part, ignore_errors=True)
+    tmp.unlink(missing_ok=True)
+    if node_ok():
+        raise RuntimeError("Node.js se ha descargado, pero no se puede usar")
+
+
 def node_ok() -> str | None:
-    """Why Fretformer cannot run here (None = it can)."""
+    """Why Fretformer cannot run here (None = it can). The user's Node.js first, then the installer's."""
+    home = own_node(Path(os.environ.get("MLE_AI_DIR") or Path(sys.prefix).parent))
+    if not shutil.which("node") and (home / "node.exe").exists():
+        os.environ["PATH"] = f"{home}{os.pathsep}{os.environ.get('PATH', '')}"
     if not shutil.which("node") or not (shutil.which("npm") or shutil.which("npm.cmd")):
-        return "Fretformer necesita Node.js (nodejs.org) y no está instalado"
+        return "Fretformer necesita Node.js y no está instalado: ponlo desde IA → Instalar la IA (o desde nodejs.org)"
     return None
 
 
@@ -111,16 +141,24 @@ def _patch_decoder(src: Path):
     p.write_text(s.replace(old, new), encoding="utf-8")
 
 
+def source_ready(base: Path) -> bool:
+    try:
+        return (base / "src" / "package.json").exists() and \
+            json.loads((base / MARKER).read_text(encoding="utf-8")).get("sha") == AUTOCHART_SHA
+    except (OSError, ValueError):
+        return False
+
+
 def install_source(base: Path, progress) -> Path:
     """Engine source at the pinned commit + its Node dependencies (models come with the first run)."""
     src = base / "src"
-    if (src / "package.json").exists() and (base / MARKER).exists() and \
-            json.loads((base / MARKER).read_text(encoding="utf-8")).get("sha") == AUTOCHART_SHA:
+    if source_ready(base):
         return src
     base.mkdir(parents=True, exist_ok=True)
     progress("fretformer", 2, "Descargando el motor de Autochart (Fretformer 3)…")
     tmp = base / "src.zip.part"
     urllib.request.urlretrieve(SOURCE_ZIP, tmp)
+    (base / MARKER).unlink(missing_ok=True)
     if src.exists():
         shutil.rmtree(src)
     with zipfile.ZipFile(tmp) as z:

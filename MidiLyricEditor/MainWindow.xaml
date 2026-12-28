@@ -252,6 +252,8 @@
                 <MenuItem Header="Ana_lizar una carpeta de canciones…" Command="{Binding LibraryCommand}"
                           ToolTip="Lista todas las canciones de una carpeta con lo que falla en cada una (audio, dificultades, carátula, datos) y lo que se puede aligerar, y lo arregla" />
                 <Separator />
+                <MenuItem Header="_Instalar la IA (motor y modelos)…" Click="OnOpenAiInstaller"
+                          ToolTip="Todo de una vez: el motor, los modelos de voz e instrumentos y el descargador de YouTube. Dice qué está puesto y qué falta" />
                 <MenuItem Header="_Aprender de tus correcciones…" Command="{Binding AppSettingsCommand}"
                           ToolTip="En Ajustes generales: el modelo de voz aprende de las voces generadas que corriges y guardas" />
             </MenuItem>
@@ -461,7 +463,8 @@
                         </Border>
                     </DockPanel>
 
-                    <StackPanel Grid.Column="2" VerticalAlignment="Top">
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" VerticalAlignment="Top" Focusable="False">
+                    <StackPanel>
                         <TextBlock Text="Empezar" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text.Dim}" Margin="10,0,0,8" />
                         <Border Background="{StaticResource Panel.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="1"
                                 CornerRadius="8" Padding="4">
@@ -513,6 +516,18 @@
                                 </Button>
                             </StackPanel>
                         </Border>
+                        <Border Background="{StaticResource Panel.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="1"
+                                CornerRadius="8" Padding="4" Margin="0,10,0,0">
+                            <Button Click="OnOpenAiInstaller" Style="{StaticResource RowBtn}" AutomationProperties.Name="InicioInstalarIA">
+                                <DockPanel>
+                                    <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="#9DB7F5" Margin="0,2,12,0" VerticalAlignment="Top" />
+                                    <StackPanel>
+                                        <TextBlock Text="Instalar la IA" FontSize="14" FontWeight="SemiBold" />
+                                        <TextBlock Text="Motor, modelos y descargador de YouTube, todo de una vez" FontSize="11" Foreground="{StaticResource Text.Dim}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Button>
+                        </Border>
                         <Border BorderBrush="{StaticResource Panel.Border}" BorderThickness="1" CornerRadius="8" Margin="0,14,0,0" Padding="14,16" Background="#0E101A">
                             <StackPanel HorizontalAlignment="Center">
                                 <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="22" Foreground="{StaticResource Text.Faint}" HorizontalAlignment="Center" />
@@ -521,6 +536,7 @@
                         </Border>
                         <TextBlock Text="F1 · atajos de teclado" FontSize="11" Foreground="{StaticResource Text.Faint}" Margin="10,12,0,0" />
                     </StackPanel>
+                    </ScrollViewer>
                 </Grid>
             </Grid>
 

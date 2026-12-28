@@ -42,6 +42,9 @@
         <Border DockPanel.Dock="Top" Style="{StaticResource Section}">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Instalar todo…" Click="OnOpenAiInstaller" Style="{StaticResource TbBtn}" Margin="8,0,0,0"
+                            Visibility="{Binding NeedsInstall, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="InstalarTodo"
+                            ToolTip="Abre el instalador rápido: el motor, los modelos y el descargador de YouTube, de una vez" />
                     <Button Command="{Binding InstallCommand}" Style="{StaticResource TbBtn}" Margin="8,0,0,0"
                             Visibility="{Binding NeedsInstall, Converter={StaticResource BoolToVis}}"
                             AutomationProperties.Name="Instalar" ToolTip="{Binding InstallHint}">

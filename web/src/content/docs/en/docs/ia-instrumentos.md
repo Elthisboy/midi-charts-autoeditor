@@ -14,7 +14,7 @@ Open **IA → Generar batería, bajo, guitarra y teclado con IA…** (Generate d
 
 | Engine | Used for | Needs |
 |---|---|---|
-| Fretformer 3 | Guitar, bass and drums. Recommended for guitar and drums | Node.js and a download per instrument |
+| Fretformer 3 | Guitar, bass and drums. Recommended for guitar and drums | Downloaded separately |
 | Modelo propio (our own model) | Guitar, bass and drums. Recommended for bass | MERT download (≈ 380 MB) |
 | STRUM and our own detector | An alternative for guitar, bass and drums | STRUM download |
 | Basic Pitch | Keys | Included in the AI engine |

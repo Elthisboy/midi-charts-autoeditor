@@ -23,8 +23,8 @@ description: "Soluciones a los fallos más comunes al abrir, escuchar o generar.
 ## La IA no se instala
 
 - Comprueba la conexión y el espacio libre: solo la base ocupa unos 8 GB.
-- Vuelve a pulsar **Instalar / actualizar el motor**: aprovecha lo que ya se descargó.
-- Fretformer 3 necesita además [Node.js](https://nodejs.org/).
+- Abre **IA → Instalar la IA** y vuelve a pulsar el botón: solo instala lo que falta.
+- Si Fretformer 3 dice que le falta Node.js, márcalo en **IA → Instalar la IA**: lo pone el instalador.
 
 ## Quiero deshacer algo ya guardado
 

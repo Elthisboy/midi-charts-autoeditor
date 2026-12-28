@@ -89,13 +89,21 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
     // ── the tools ─────────────────────────────────────────────────────
 
     public string EnvStatus { get => _envStatus; private set { _envStatus = value; OnPropertyChanged(); } }
+    /// <summary>The engine or the instrument models are missing: the quick installer puts them all.</summary>
+    public bool CanInstallAll => _checked && !(_toolsReady && _engineReady);
+    private bool _checked;
     public bool NeedsInstall => VocalAiEnvironment.IsInstalled && !_toolsReady;
+
+    /// <summary>The quick installer finished: look again.</summary>
+    public void Recheck() { if (!IsBusy && !_installing) _ = CheckAsync(); }
 
     private async Task CheckAsync()
     {
         if (!VocalAiEnvironment.IsInstalled)
         {
-            EnvStatus = "El motor de IA no está instalado: instálalo desde «Generar voz con IA» y vuelve aquí.";
+            _checked = true;
+            OnPropertyChanged(nameof(CanInstallAll));
+            EnvStatus = "El motor de IA no está instalado: instálalo desde IA → Instalar la IA.";
             return;
         }
         EnvStatus = "Comprobando el motor…";
@@ -104,7 +112,9 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
         catch { _engineReady = false; }
         EnvStatus = !_toolsReady
             ? "Falta el descargador (yt-dlp y ffmpeg, unos 45 MB): pulsa «Instalar el descargador»."
-            : _engineReady ? "Listo." : "Faltan los modelos de instrumentos: descárgalos desde «Generar instrumentos con IA».";
+            : _engineReady ? "Listo." : "Faltan los modelos de instrumentos: descárgalos desde IA → Instalar la IA.";
+        _checked = true;
+        OnPropertyChanged(nameof(CanInstallAll));
         OnPropertyChanged(nameof(NeedsInstall));
         Raise();
     }

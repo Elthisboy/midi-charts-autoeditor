@@ -3,13 +3,21 @@ title: "Instalar la IA"
 description: "Requisitos, descargas y dónde se guardan los modelos."
 ---
 
-La IA es opcional. Se instala desde la propia ventana de generación, con **Instalar / actualizar el motor**.
+La IA es opcional. Se instala toda de una vez desde **IA → Instalar la IA**, o con el botón de la pantalla de inicio.
+
+1. Abre **IA → Instalar la IA**. Lo recomendado ya está marcado.
+2. Quita lo que no vayas a usar; por ejemplo, la letra en inglés.
+3. Pulsa **Instalar**. Puedes seguir usando el editor mientras tanto.
+
+Si algo falla, queda marcado: pulsa **Reintentar lo que falló**. Con **Parar** se conserva lo que ya estaba terminado.
+
+También puedes instalar solo el motor desde las ventanas de generación, con **Instalar / actualizar el motor**. Los modelos que falten se descargan la primera vez que se usan.
 
 ## Qué necesitas
 
 - Conexión a internet para la primera instalación.
-- Unos 20 GB libres durante la instalación. La base ocupa unos 8 GB y la voz añade unos 2 GB de modelos; cada instrumento con Fretformer 3, unos 600–700 MB más.
-- [Node.js](https://nodejs.org/) para usar Fretformer 3, con unos 600 a 710 MB por instrumento.
+- Unos 25 GB libres para instalarlo todo. Se descargan unos 12 GB; el motor ya instalado ocupa unos 8 GB y los modelos, unos 9 GB.
+- Nada más: el Node.js que necesita Fretformer 3 lo pone el instalador si no lo tienes.
 - Una tarjeta NVIDIA es muy recomendable. Sin ella funciona con el procesador, bastante más despacio.
 
 ## Dónde se guarda

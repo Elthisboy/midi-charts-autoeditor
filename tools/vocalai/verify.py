@@ -83,31 +83,61 @@ def demucs_weights(name: str) -> None:
             fetch(DEMUCS_URL + f, folder / f, SHA256[f])
 
 
+def hf_marker(repo_folder: Path) -> Path:
+    return repo_folder / ".mle-downloading"
+
+
 def hf_snapshot(repo: str) -> str:
     """The local folder of a model in HF, downloaded and checked if it was not there."""
-    from huggingface_hub import snapshot_download
+    from huggingface_hub import constants, snapshot_download
+    mark = hf_marker(Path(constants.HF_HUB_CACHE) / f"models--{repo.replace('/', '--')}")
     rev, files = HF[repo]
     need = {"revision": rev, "allow_patterns": ["*.json", "*.yaml", "*.py", "*.txt", "*.ckpt", "pytorch_model.bin"]}
     try:                                                   # already here: no network needed
         folder = Path(snapshot_download(repo, local_files_only=True, **need))
-        if all((folder / f).exists() for f in files):
+        if not mark.exists() and all((folder / f).exists() for f in files):
             return str(folder)
     except Exception:  # noqa: BLE001
         pass
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.write_text("")                                    # stopped before the check: checked the next time
     folder = Path(snapshot_download(repo, **need))
     for f, sha256 in files.items():
         check(folder / f, sha256)
+    mark.unlink(missing_ok=True)
     return str(folder)
+
+
+def separator_marker(folder: Path, name: str) -> Path:
+    return folder / (name + ".downloading")
+
+
+def separator_files(name: str) -> list[str]:
+    return [name, CONFIG.get(name) or name.removesuffix(".ckpt") + ("_config.yaml" if "karaoke" in name else ".yaml")]
+
+
+def separator_download(sep, name: str) -> None:
+    """audio-separator writes straight to the final name: a marker tells a download that was stopped halfway."""
+    folder = Path(sep.model_file_dir)
+    files, mark = separator_files(name), separator_marker(folder, name)
+    if mark.exists():
+        for f in files:
+            if (folder / f).exists():
+                try:
+                    check(folder / f, SHA256[f])
+                except RuntimeError:
+                    pass                       # check deleted it
+    new = [folder / f for f in files if not (folder / f).exists()]
+    if new:
+        mark.write_text("")
+        sep.download_model_files(name)
+        for p in new:
+            check(p, SHA256[p.name])
+    mark.unlink(missing_ok=True)
 
 
 def separator_model(sep, name: str) -> None:
     """audio-separator's download + load, checking the files this run downloads. Other models load as before."""
     if name in SHA256:
-        folder = Path(sep.model_file_dir)
-        files = [name, CONFIG.get(name) or name.removesuffix(".ckpt") + ("_config.yaml" if "karaoke" in name else ".yaml")]
-        new = [folder / f for f in files if not (folder / f).exists()]
-        if new:
-            sep.download_model_files(name)
-            for p in new:
-                check(p, SHA256[p.name])
+        separator_download(sep, name)
     sep.load_model(name)

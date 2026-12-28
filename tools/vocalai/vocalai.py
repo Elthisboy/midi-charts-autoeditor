@@ -170,6 +170,18 @@ def cmd_check(_args):
     emit(done=True, **info)
 
 
+def cmd_models(args):
+    import installer
+    store = installer.Store(AI_ROOT)
+    if args.install:
+        if args.install not in installer.INSTALLS:
+            fail(f"Componente desconocido: {args.install}")
+        installer.install(store, args.install, progress)
+        emit(done=True, id=args.install)
+    else:
+        emit(done=True, components=installer.check_all(store))
+
+
 # ── separate (Demucs) ────────────────────────────────────────────────────
 
 OPT_SEP = {"shifts": 2, "overlap": 0.5}
@@ -3199,6 +3211,10 @@ def main(argv=None):
 
     sub.add_parser("check")
 
+    p = sub.add_parser("models", help="what the generators download on first use (installer.py)")
+    p.add_argument("--check", action="store_true")
+    p.add_argument("--install", default="", help="the id of one component")
+
     p = sub.add_parser("separate")
     p.add_argument("--in", dest="inp", required=True)
     p.add_argument("--out", required=True)
@@ -3295,7 +3311,7 @@ def main(argv=None):
     try:
         {"check": cmd_check, "separate": cmd_separate, "pitch": cmd_pitch, "align": cmd_align,
          "notes": cmd_notes, "karaoke": cmd_karaoke, "convert": cmd_convert, "tempo": cmd_tempo, "run": cmd_run,
-         "learn": cmd_learn, "url": cmd_url, "sync": cmd_sync}[args.cmd](args)
+         "learn": cmd_learn, "url": cmd_url, "sync": cmd_sync, "models": cmd_models}[args.cmd](args)
     except SystemExit:
         raise
     except KeyboardInterrupt:

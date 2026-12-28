@@ -11,6 +11,8 @@ public partial class ChartAiWindow : Window
     {
         InitializeComponent();
         DataContext = vm;
+        Services.VocalAi.AiInstaller.Changed += vm.Recheck;
+        Closed += (_, _) => Services.VocalAi.AiInstaller.Changed -= vm.Recheck;
         vm.Imported += Close;
         Closing += (_, e) =>
         {
@@ -49,4 +51,6 @@ public partial class ChartAiWindow : Window
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
         catch (Exception ex) { MessageBox.Show("No se pudo abrir el navegador: " + ex.Message + "\n\n" + url, "Generar instrumentos con IA"); }
     }
+
+    private void OnOpenAiInstaller(object sender, RoutedEventArgs e) => (Application.Current.MainWindow as MainWindow)?.ShowAiInstaller();
 }

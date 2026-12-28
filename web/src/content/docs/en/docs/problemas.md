@@ -23,8 +23,8 @@ description: "Fixes for common problems when opening, playing or generating."
 ## The AI doesn't install
 
 - Check your connection and free space: the base alone takes about 8 GB.
-- Click **Instalar / actualizar el motor** (Install / update the engine) again: it reuses what was already downloaded.
-- Fretformer 3 also needs [Node.js](https://nodejs.org/).
+- Open **IA → Instalar la IA** (AI → Install the AI) and click the button again: it only installs what is missing.
+- If Fretformer 3 says Node.js is missing, tick it in **IA → Instalar la IA**: the installer adds it.
 
 ## I want to undo something I already saved
 

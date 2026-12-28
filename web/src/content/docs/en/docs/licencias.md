@@ -32,6 +32,7 @@ The Fretformer 3 models belong to the [Autochart project](https://github.com/dva
 | [Chorus Male-Female BS-RoFormer](https://huggingface.co/Sucial/Chorus_Male_Female_BS_Roformer) | Separate the voices of a duet | CC BY-NC-SA 4.0 |
 | [MERT](https://huggingface.co/m-a-p/MERT-v1-95M) | Hearing the song for our own model | CC BY-NC 4.0 |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Songs from a link | Unlicense |
+| [Node.js](https://github.com/nodejs/node) | Running Fretformer 3, if you do not have it | MIT |
 | CMUdict | English pronunciation | Its own licence, included |
 
 The names YARG, Clone Hero and UltraStar belong to their owners and are used only to show compatibility.

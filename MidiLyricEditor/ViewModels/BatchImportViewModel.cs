@@ -240,13 +240,13 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
             if (!VocalAiEnvironment.IsInstalled)
             {
                 EnvReady = false;
-                EnvStatus = "El motor de IA no está instalado: instálalo desde «Generar instrumentos con IA» y vuelve aquí. " +
+                EnvStatus = "El motor de IA no está instalado: instálalo desde IA → Instalar la IA y vuelve aquí. " +
                             "Sin él se pueden convertir las voces, pero no generar instrumentos.";
                 return;
             }
             var models = await ChartAiRunner.CheckAsync(CancellationToken.None);
             EnvReady = models.Ready;
-            EnvStatus = models.Ready ? "Motor de IA listo." : models.Summary + " Descárgalos desde «Generar instrumentos con IA».";
+            EnvStatus = models.Ready ? "Motor de IA listo." : models.Summary + " Descárgalos desde IA → Instalar la IA.";
         }
         catch (Exception ex)
         {

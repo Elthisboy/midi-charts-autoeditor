@@ -28,7 +28,7 @@ public static class OpusConverter
     public static async Task<List<string>> ConvertAsync(IReadOnlyList<string> opusFiles, IProgress<string>? progress, CancellationToken ct)
     {
         if (!CanConvert)
-            throw new InvalidOperationException("Para convertir .opus hace falta el motor de IA: instálalo desde Voces → Generar voz con IA.");
+            throw new InvalidOperationException("Para convertir .opus hace falta el motor de IA: instálalo desde IA → Instalar la IA.");
         if (!VocalAiEnvironment.IsInstalled)
         {
             progress?.Report("Actualizando el motor de IA (hace falta el conversor de .opus)…");

@@ -178,6 +178,7 @@ public static class AppSettings
         windowPrefs["EnginesVersion"] = EnginesVersion;
         windowPrefs["ExportLipsync"] = _exportLipsync;
         windowPrefs["Highway3D"] = _highway3D;
+        windowPrefs["CheckUpdates"] = _checkUpdates;
         return windowPrefs;
     }
 }

@@ -3,6 +3,14 @@ title: "Novedades"
 description: "Cambios de cada versión publicada."
 ---
 
+## 1.21.1
+
+- **Instalador rápido de la IA:** en **IA → Instalar la IA**, y también en la pantalla de inicio. Pone de una vez el motor, los modelos de voz e instrumentos y el descargador de YouTube, y dice qué está instalado, qué falta y cuánto ocupa.
+- Puedes parar la instalación y seguir otro día, y volver a intentar solo lo que falló.
+- **Node.js ya no hay que instalarlo aparte** para usar Fretformer 3: si no lo tienes, lo pone el instalador.
+- Si paras una descarga a medias, el modelo ya no queda roto.
+- Desactivar la búsqueda de actualizaciones al iniciar ya no se olvida.
+
 ## 1.21.0
 
 - **Duetos de un hombre y una mujer:** cada uno sale con su letra y su propio tono, también cuando cantan a la vez o se responden. Revisa quién canta cada frase. El primer dueto descarga un modelo de 527 MB.

@@ -15,6 +15,8 @@ public partial class UrlImportWindow : Window
     {
         InitializeComponent();
         DataContext = _vm = vm;
+        Services.VocalAi.AiInstaller.Changed += vm.Recheck;
+        Closed += (_, _) => Services.VocalAi.AiInstaller.Changed -= vm.Recheck;
         Height = Math.Min(960, SystemParameters.WorkArea.Height - 20);
         vm.DestinationRequested += PickDestination;
         // the run may have been left alone: a sound, and the window shows what is missing
@@ -49,4 +51,6 @@ public partial class UrlImportWindow : Window
     }
 
     private void OnClose(object sender, RoutedEventArgs e) => Close();
+
+    private void OnOpenAiInstaller(object sender, RoutedEventArgs e) => (Application.Current.MainWindow as MainWindow)?.ShowAiInstaller();
 }

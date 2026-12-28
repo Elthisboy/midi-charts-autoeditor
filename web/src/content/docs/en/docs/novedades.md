@@ -3,6 +3,14 @@ title: "Changelog"
 description: "Changes in each published version."
 ---
 
+## 1.21.1
+
+- **Quick AI installer:** in **IA → Instalar la IA** (AI → Install the AI), and on the start screen. It installs the engine, the vocal and instrument models and the YouTube downloader in one go, and shows what is installed, what is missing and how big it is.
+- You can stop the installation and carry on another day, and retry only what failed.
+- **You no longer need to install Node.js yourself** to use Fretformer 3: if you don't have it, the installer adds it.
+- Stopping a download halfway no longer leaves a broken model.
+- Turning off the update check at startup is no longer forgotten.
+
 ## 1.21.0
 
 - **Duets between a man and a woman:** each one gets their own lyrics and pitch, even when they sing at once or answer each other. Check who sings each line. The first duet downloads a 527 MB model.

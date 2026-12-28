@@ -738,6 +738,9 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
         ? "Se instalan Python 3.11, PyTorch (CUDA) y los modelos en una carpeta propia (~5 GB). Solo la primera vez."
         : $"Falta la carpeta tools\\vocalai junto a la aplicación ({VocalAiEnvironment.ToolsDir}).";
 
+    /// <summary>The quick installer finished: look again.</summary>
+    public void Recheck() { if (!IsBusy) _ = CheckEnvironmentAsync(); }
+
     private async Task CheckEnvironmentAsync()
     {
         if (!VocalAiEnvironment.HasTools) { EnvStatus = "Faltan los archivos del motor (tools\\vocalai)."; EnvReady = false; return; }
