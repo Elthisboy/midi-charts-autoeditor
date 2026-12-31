@@ -28,6 +28,28 @@ public class LanguageTests
         try { a(); } finally { L.Use(L.Spanish); }
     }
 
+    /// <summary>1.22.0 sent «backing» instead of «coros» in English and the engine stopped.</summary>
+    [Fact]
+    public void WhatTheEngineIsToldDoesNotChangeWithTheLanguage() => InEnglish(() =>
+    {
+        var py = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Source())!, "tools", "vocalai", "vocalai.py"));
+        var choices = Regex.Match(py, @"""--arrangement"".*?choices=\[(.*?)\]", RegexOptions.Singleline).Groups[1].Value;
+        foreach (var a in Enum.GetValues<VocalArrangement>())
+        {
+            Assert.Contains($"\"{a.Flag()}\"", choices);
+            Assert.Equal(a, VocalAiOptions.ParseArrangement(a.Flag()));
+        }
+    });
+
+    [Fact]
+    public void OneIsSingularInEnglish() => InEnglish(() =>
+    {
+        Assert.Equal("1 song found · 1 ticked", L.F($"{1} canciones encontradas · {1} marcadas"));
+        Assert.Equal("11 songs found · 1 ticked", L.F($"{11} canciones encontradas · {1} marcadas"));
+        Assert.Equal("Downloaded", L.Engine("Descargada"));
+        Assert.Equal("Harmonies from our own model — V2: 146 notes", L.Engine("Armonías del modelo propio — V2: 146 notas"));
+    });
+
     [Theory]
     [InlineData(null, "es-CL", "es")]
     [InlineData("auto", "es-ES", "es")]

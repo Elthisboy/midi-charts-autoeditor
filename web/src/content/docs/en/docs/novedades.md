@@ -3,6 +3,11 @@ title: "Changelog"
 description: "Changes in each published version."
 ---
 
+## 1.22.1
+
+- **Fixed:** with the program in English, generating vocals with backing vocals, or creating a song from a link with **Harmonies** ticked, stopped with an error.
+- A few texts that were still in Spanish in the English version.
+
 ## 1.22.0
 
 - **In English or Spanish:** the program uses your computer's language. Change it in **File → General settings → Idioma / Language**.

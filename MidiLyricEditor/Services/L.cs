@@ -103,7 +103,16 @@ public static class L
     public static string F(FormattableString es) => X(es.Format, es.GetArguments());
 
     /// <summary>The same with the text and its values apart.</summary>
-    public static string X(string es, params object?[] args) => string.Format(CultureInfo.CurrentCulture, T(es), args);
+    public static string X(string es, params object?[] args)
+    {
+        var text = string.Format(CultureInfo.CurrentCulture, T(es), args);
+        return IsEnglish ? One.Replace(text, "1 $1") : text;
+    }
+
+    private static readonly Regex Size = new(@"^(.*) (\d+) de (\d+) MB$", RegexOptions.Singleline | RegexOptions.CultureInvariant);
+
+    /// <summary>«1 songs found».</summary>
+    private static readonly Regex One = new(@"(?<![\d.,:/])1 (song|note|phrase|line|syllable|warning|problem|suggestion|section|track|measure|beat|file|word|link|extension|semitone)s\b", RegexOptions.CultureInvariant);
 
     // ── what the AI engine says ───────────────────────────────────────
 
@@ -115,6 +124,8 @@ public static class L
     {
         if (Word(es) is { } exact) return exact;
         if (depth > 3) return null;
+        // the installer adds how much is there: «Descargando el modelo… 12 de 380 MB»
+        if (Size.Match(es) is { Success: true } mb) return (Said(mb.Groups[1].Value, depth + 1) ?? mb.Groups[1].Value) + $" {mb.Groups[2].Value} of {mb.Groups[3].Value} MB";
         foreach (var (rx, to) in _templates)
         {
             var m = rx.Match(es);

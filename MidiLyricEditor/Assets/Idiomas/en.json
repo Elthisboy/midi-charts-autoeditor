@@ -1484,7 +1484,7 @@
   "1 aviso": "1 warning",
   "{0} avisos": "{0} warnings",
   "lenta": "slower",
-  "de {0}": "of {0}",
+  "de {0}": "by {0}",
   "de {0} a {1}": "from {0} to {1}",
   "{0} habladas": "{0} spoken",
   "{0} de Star Power": "{0} of Star Power",
@@ -2774,6 +2774,13 @@
   "sección": "section",
   "modelo propio": "own model",
   "Fretformer 3 + modelo propio": "Fretformer 3 + own model",
-  "riff": "riff"
+  "riff": "riff",
+  "Descargada": "Downloaded",
+  "Descargada (sin letra ni en LRCLIB ni en los subtítulos)": "Downloaded (no lyrics on LRCLIB or in the subtitles)",
+  "Listo": "Done",
+  "{0} listo": "{0} done",
+  "Cancelado": "Cancelled",
+  "1 compás": "1 measure",
+  "{0} notas": "{0} notes"
  }
 }

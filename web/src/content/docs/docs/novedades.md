@@ -3,6 +3,11 @@ title: "Novedades"
 description: "Cambios de cada versión publicada."
 ---
 
+## 1.22.1
+
+- **Arreglado:** con el programa en inglés, generar la voz con coros, o crear una canción desde un enlace con **Armonías** marcada, se paraba con un error.
+- Algunos textos que seguían en español en la versión en inglés.
+
 ## 1.22.0
 
 - **En español o en inglés:** el programa usa el idioma de tu equipo. Se cambia en **Archivo → Ajustes generales… → Idioma / Language**.

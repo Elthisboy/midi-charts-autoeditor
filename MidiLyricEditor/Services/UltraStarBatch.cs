@@ -591,9 +591,9 @@ public sealed class UltraStarBatchRunner
         var inner = new Progress<VocalAiProgress>(p =>
         {
             if (p.Stage == "warn") { log.Report(L.T("AVISO: ") + p.Message); return; }
-            var label = stageNames.GetValueOrDefault(p.Stage, p.Stage);
             // the AI is most of the work of a song: 10 % … 85 %
-            stage($"{label}: {p.Message}", 10 + 0.75 * Math.Clamp(p.Pct, 0, 100));
+            // the other stages (Fretformer 3, own model…) already say who is speaking
+            stage(stageNames.TryGetValue(p.Stage, out var label) ? $"{label}: {p.Message}" : p.Message, 10 + 0.75 * Math.Clamp(p.Pct, 0, 100));
         });
         ChartAiResult result;
         try

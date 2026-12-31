@@ -59,7 +59,7 @@ public sealed class VocalAiOptions
 
     public static VocalArrangement ParseArrangement(string? flag) => flag switch
     {
-        "solo" => VocalArrangement.Solo, "coros" => VocalArrangement.Coros, "duet-alt" => VocalArrangement.DuetAlt,
+        "solo" => VocalArrangement.Solo, "coros" or "backing" => VocalArrangement.Coros, "duet-alt" => VocalArrangement.DuetAlt,
         "duet-harm" => VocalArrangement.DuetHarm, "trio" => VocalArrangement.Trio, _ => VocalArrangement.Auto,
     };
 }

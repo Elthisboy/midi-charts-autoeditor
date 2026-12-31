@@ -84,7 +84,7 @@ public static class VocalArrangementInfo
 {
     public static string Flag(this VocalArrangement a) => a switch
     {
-        VocalArrangement.Solo => "solo", VocalArrangement.Coros => L.T("coros"), VocalArrangement.DuetAlt => "duet-alt",
+        VocalArrangement.Solo => "solo", VocalArrangement.Coros => "coros", VocalArrangement.DuetAlt => "duet-alt",
         VocalArrangement.DuetHarm => "duet-harm", VocalArrangement.Trio => "trio", _ => "auto",
     };
     public static int Voices(this VocalArrangement a) => a switch

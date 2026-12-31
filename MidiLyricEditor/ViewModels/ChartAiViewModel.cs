@@ -525,9 +525,9 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
     {
         if (p.Stage == "warn") { AppendLog(L.T("AVISO: ") + p.Message); return; }
         if (p.Stage == "install") { Progress = p.Pct; StageText = p.Message; return; }
-        var label = p.Stage switch { "stems" or "stems6" => L.T("Pistas"), "drums" => L.T("Batería"), "bass" => L.T("Bajo"), "guitar" => L.T("Guitarra"), "keys" => L.T("Teclado"), "fretformer" => "Fretformer", "muscriptor" => "MuScriptor", "charter" => L.T("Modelo propio"), _ => p.Stage };
+        var label = p.Stage switch { "stems" or "stems6" => L.T("Pistas"), "drums" => L.T("Batería"), "bass" => L.T("Bajo"), "guitar" => L.T("Guitarra"), "keys" => L.T("Teclado"), _ => null };   // the others already say who is speaking
         _stageWeights["muscriptor"] = MsSize == "large" ? 250 : 60;      // its share of the wait
-        StageText = $"{label}: {p.Message}";
+        StageText = label is null ? p.Message : $"{label}: {p.Message}";
         _stageDone[p.Stage] = p.Pct;
         double total = 0, done = 0;
         foreach (var (stage, w) in _stageWeights)
