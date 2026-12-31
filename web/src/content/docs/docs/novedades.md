@@ -7,6 +7,8 @@ description: "Cambios de cada versión publicada."
 
 - **Arreglado:** al abrir una canción desde las recientes, con **Abrir archivo** o arrastrando su `.mid`, salía «La canción no tiene audio» aunque lo tuviera, o seguía puesto el audio de la canción anterior. Ahora se carga siempre el suyo.
 - Cuando no hay sonido, el aviso dice por qué: no hay audio en la carpeta, está en `.opus`, no se pudo cargar o no está claro que sea de esa canción.
+- **Vista 3D, notas rápidas:** las notas muy seguidas del mismo carril ya no se mezclan ni parpadean. La más cercana se ve siempre entera, también en batería.
+- **Vista 3D, notas tocadas:** al reproducir, cada nota suelta un destello y un anillo de su color. Las largas brillan con chispas mientras duran, el bombo ilumina la pista a lo ancho y con Star Power todo va en cian.
 
 ## 1.22.1
 

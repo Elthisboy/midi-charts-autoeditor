@@ -7,6 +7,8 @@ description: "Changes in each published version."
 
 - **Fixed:** opening a song from the recent ones, with **Open file** or by dragging its `.mid` showed “The song has no audio” even when it had some, or kept the previous song's audio. Now its own audio is always loaded.
 - When there is no sound, the message says why: there is no audio in the folder, it is in `.opus`, it could not be loaded, or it is not clear that it belongs to that song.
+- **3D view, fast notes:** notes close together in the same lane no longer blend or flicker. The nearest one is always seen whole, on drums too.
+- **3D view, notes being hit:** while playing, each note gives off a flash and a ring in its colour. Long notes glow with sparks while they last, the kick lights up the width of the road, and with Star Power it is all cyan.
 
 ## 1.22.1
 

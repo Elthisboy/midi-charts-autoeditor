@@ -17,9 +17,9 @@ namespace MidiLyricEditor.Controls;
 /// as metal discs, drum pads as bars, the kick as a bar across the road, sustains as glowing strips,
 /// fret buttons that light up, star power notes in cyan. It is a view for playing back and looking at
 /// the chart (the default highway since v1.20.0); a click switches to the 2D highway to edit, the mouse
-/// wheel moves through the song. Models are reused from frame to frame (see the scene notes below).
+/// wheel moves through the song. While it plays, notes light up as they are hit (Highway3DControl.Effects.cs). Models are reused from frame to frame (see the scene notes below).
 /// </summary>
-public sealed class Highway3DControl : Border
+public sealed partial class Highway3DControl : Border
 {
     // world units: a lane is 1 wide; time runs along −z (ahead = into the screen)
     private const double LaneW = 1.0;
@@ -66,7 +66,10 @@ public sealed class Highway3DControl : Border
         bg.GradientStops.Add(new GradientStop(Color.FromRgb(30, 30, 28), 0));
         bg.GradientStops.Add(new GradientStop(Color.FromRgb(19, 19, 18), 1));
         Background = bg;
-        _view.Camera = new PerspectiveCamera(new Point3D(0, 4.3, 5.4), new Vector3D(0, -0.52, -1), new Vector3D(0, 1, 0), 52);
+        _view.Camera = new PerspectiveCamera(new Point3D(0, 4.3, 5.4), new Vector3D(0, -0.52, -1), new Vector3D(0, 1, 0), 52)
+        {
+            NearPlaneDistance = 1, FarPlaneDistance = 60,   // the road is 3 to 32 units away: more depth precision than 0.125 to infinity
+        };
         var lights = new Model3DGroup();
         lights.Children.Add(new AmbientLight(Color.FromRgb(70, 74, 92)));
         lights.Children.Add(new DirectionalLight(Color.FromRgb(235, 235, 245), new Vector3D(-0.35, -1, -0.55)));
@@ -243,8 +246,21 @@ public sealed class Highway3DControl : Border
     private static readonly MeshGeometry3D UnitBox = Box(0, 0, 0, 1, 1, 1);
 
     private static Transform3D Frozen(Transform3D t) { t.Freeze(); return t; }
-    private static readonly Transform3D GemLift = Frozen(new TranslateTransform3D(0, 0.01, 0));
-    private static readonly Transform3D CymbalLift = Frozen(new TranslateTransform3D(0, 0.06, 0));
+
+    // Notes closer together than their own size overlap. Flat tops at one height would share a plane and
+    // flicker, so every note leans a little towards the player: its top falls by Lean per unit of z. Two
+    // notes in a lane are then parallel planes with the nearer one above by Lean × their distance, wherever
+    // they are on the road and at any zoom, like laid roof tiles, and no note ever changes height.
+    // The heights of the kinds keep them apart where they cross: fret buttons 0.06 < kick 0.10 < drum pads
+    // and cymbals 0.15 (a pad or cymbal can only meet a kick less than 0.47 away, 0.047 of lean).
+    internal const double Lean = 0.1;
+    private const double FretH = 0.06;
+    private static Transform3D Leaning(double lift) =>
+        Frozen(new MatrixTransform3D(new Matrix3D(1, 0, 0, 0, 0, 1, 0, 0, 0, -Lean, 1, 0, 0, lift, 0, 1)));
+    private static readonly Transform3D GemLean = Leaning(0.045);
+    private static readonly Transform3D CymbalLean = Leaning(0.116);
+    private static readonly Transform3D PadLean = Leaning(0.03);
+    private static readonly Transform3D KickLean = Leaning(0.012);
 
     /// <summary>How a note looks; notes with the same look share pooled visuals.</summary>
     private readonly record struct NoteLook(int Kind, string Sprite, Color Color);
@@ -291,10 +307,11 @@ public sealed class Highway3DControl : Border
         foreach (double edge in new[] { -half - 0.06, half })
             _static.Children.Add(Model(Box(edge, -0.06, -AheadUnits, edge + 0.06, 0.08, BehindUnits), Mat(Color.FromRgb(175, 182, 200), 80)));
         // strikeline bar
-        _static.Children.Add(Model(Box(-half - 0.1, 0.0, 0.42, half + 0.1, 0.05, 0.58), Mat(Color.FromRgb(150, 156, 175), 90)));
+        _static.Children.Add(Model(Box(-half - 0.1, 0.0, 0.42, half + 0.1, 0.03, 0.58), Mat(Color.FromRgb(150, 156, 175), 90)));
         _static.Children.Add(_lines);
         _static.Children.Add(_frets);
         _static.Children.Add(_notes);
+        _static.Children.Add(_effects);   // last: they add light on top of what is already drawn
 
         // fret buttons: built once, they only change material when lit
         _frets.Children.Clear();
@@ -305,7 +322,7 @@ public sealed class Highway3DControl : Border
             int lane = inst == InstrumentType.Drums ? road + 1 : road;
             var c = YargLaneControl.LaneColor(inst, lane);
             var sprite = "top_fret_" + YargLaneControl.SpriteColor(inst, lane, false);
-            var (top, side) = Cylinder(0.42, 0.1);
+            var (top, side) = Cylinder(0.42, FretH);
             var t = Frozen(new TranslateTransform3D(LaneX(road, lanes), 0, 0.15));
             var mt = Model(top, Face(sprite, c), t);
             var ms = Model(side, Mat(Dark(c, 0.5), 40), t);
@@ -319,6 +336,7 @@ public sealed class Highway3DControl : Border
         _notes.Children.Clear();
         _visible.Clear();
         _free.Clear();
+        ResetEffects();
         _builtFor = track;
         _builtLanes = lanes;
     }
@@ -327,7 +345,7 @@ public sealed class Highway3DControl : Border
     internal void RenderNow() => Refresh(true);
 
     /// <summary>Models on screen that change from frame to frame (notes, beat lines, fret buttons).</summary>
-    internal int ModelCount => _notes.Children.Count + _lines.Children.Count + _frets.Children.Count;
+    internal int ModelCount => _notes.Children.Count + _lines.Children.Count + _frets.Children.Count + _effects.Children.Count;
 
     /// <summary>Models created since the track was built: stays flat while a song plays when the pools work.</summary>
     internal int PooledVisuals => _visible.Count + _free.Values.Sum(s => s.Count);
@@ -348,26 +366,30 @@ public sealed class Highway3DControl : Border
         switch (look.Kind)
         {
             case KindKick:   // an orange bar across the road with white ends
-                v.Gem.Children.Add(Model(CachedBox(-half + 0.15, 0, -0.09, half - 0.15, 0.1, 0.09), Mat(c, 60)));
-                v.Gem.Children.Add(Model(CachedBox(-half + 0.05, 0, -0.1, -half + 0.4, 0.11, 0.1), Mat(Color.FromRgb(235, 238, 245), 80)));
-                v.Gem.Children.Add(Model(CachedBox(half - 0.4, 0, -0.1, half - 0.05, 0.11, 0.1), Mat(Color.FromRgb(235, 238, 245), 80)));
+                v.Gem.Children.Add(Model(CachedBox(-half + 0.15, 0, -0.09, half - 0.15, 0.088, 0.09), Mat(c, 60)));
+                v.Gem.Children.Add(Model(CachedBox(-half + 0.05, 0, -0.1, -half + 0.4, 0.092, 0.1), Mat(Color.FromRgb(235, 238, 245), 80)));
+                v.Gem.Children.Add(Model(CachedBox(half - 0.4, 0, -0.1, half - 0.05, 0.092, 0.1), Mat(Color.FromRgb(235, 238, 245), 80)));
+                v.Gem.Transform = KickLean;
                 break;
             case KindCymbal:
             {
                 var (top, side) = Cylinder(0.37, 0.035);
-                v.Gem.Children.Add(Model(top, Face("top_cymbal_" + look.Sprite, Color.FromRgb(200, 204, 216)), CymbalLift));
-                v.Gem.Children.Add(Model(side, Mat(Color.FromRgb(150, 154, 170), 80), CymbalLift));
+                v.Gem.Children.Add(Model(top, Face("top_cymbal_" + look.Sprite, Color.FromRgb(200, 204, 216))));
+                v.Gem.Children.Add(Model(side, Mat(Color.FromRgb(150, 154, 170), 80)));
+                v.Gem.Transform = CymbalLean;
                 break;
             }
             case KindPad:
                 v.Gem.Children.Add(Model(CachedBox(-0.42, 0, -0.14, 0.42, 0.12, 0.14), Mat(c, 70)));
-                v.Gem.Children.Add(Model(CachedBox(-0.3, 0.12, -0.07, 0.3, 0.125, 0.07), Mat(Dark(c, 0.35), 20)));
+                v.Gem.Children.Add(Model(CachedBox(-0.3, 0.12, -0.07, 0.3, 0.122, 0.07), Mat(Dark(c, 0.35), 20)));
+                v.Gem.Transform = PadLean;
                 break;
             default:
             {
                 var (top, side) = Cylinder(GemR, GemH);
-                v.Gem.Children.Add(Model(top, Face((look.Kind == KindHopo ? "top_hopo_" : "top_gem_") + look.Sprite, c), GemLift));
-                v.Gem.Children.Add(Model(side, Mat(Dark(c, 0.55), 60), GemLift));
+                v.Gem.Children.Add(Model(top, Face((look.Kind == KindHopo ? "top_hopo_" : "top_gem_") + look.Sprite, c)));
+                v.Gem.Children.Add(Model(side, Mat(Dark(c, 0.55), 60)));
+                v.Gem.Transform = GemLean;
                 break;
             }
         }
@@ -392,6 +414,7 @@ public sealed class Highway3DControl : Border
         {
             _static.Children.Clear();
             _builtFor = null;
+            ResetEffects();
             return;
         }
         int lanes = YargLaneControl.RoadLanes(track);
@@ -406,6 +429,7 @@ public sealed class Highway3DControl : Border
         double tFar = now + AheadUnits / unitsPerMs, tNear = now - BehindUnits / unitsPerMs;
         var sp = track.PhrasesOf(PhraseKind.StarPower).ToList();
         _frame++;
+        BeginEffects(track, playing, cur);
 
         // beat and bar lines: pooled unit boxes, stretched by a matrix
         int used = 0;
@@ -427,18 +451,24 @@ public sealed class Highway3DControl : Border
         Span<bool> lit = stackalloc bool[8];
         foreach (var n in track.Notes)
         {
-            bool held = playing && n.IsSustain && n.StartMs <= cur && n.EndMs > cur;
+            bool held = playing && !drums && n.IsSustain && n.StartMs <= cur && n.EndMs > cur;
             int litRoad = drums ? n.Lane - 1 : n.Lane;
-            if ((n.IsHit || held) && litRoad >= 0 && litRoad < lit.Length) lit[litRoad] = true;
+            double age = playing ? HitAge(n.StartMs, cur) : -1;
+            // while playing the button follows the song time, so each note of a fast run blinks on its own
+            if ((held || (playing ? age is >= 0 and < ButtonMs : n.IsHit)) && litRoad >= 0 && litRoad < lit.Length) lit[litRoad] = true;
+            if (age >= 0 || held)
+            {
+                int at = YargLaneControl.RoadIndex(inst, n.Lane, lanes);
+                AddHit(at, at < 0 ? 0 : LaneX(at, lanes), HitColor(sp, n, inst), age, held, cur - n.StartMs, n.EndMs - cur);
+            }
             if (n.EndMs < tNear || n.StartMs > tFar) continue;
             if (playing && !held && n.StartMs < cur - 5) continue;
 
-            bool star = false;
-            foreach (var p in sp) if (p.Contains(n.StartMs)) { star = true; break; }
+            bool star = InStarPower(sp, n);
             int road = YargLaneControl.RoadIndex(inst, n.Lane, lanes);
             int kind = road < 0 ? KindKick : drums ? (n.Lane >= 2 && !n.IsTom ? KindCymbal : KindPad) : n.IsHopo ? KindHopo : KindGem;
             var look = new NoteLook(kind, YargLaneControl.SpriteColor(inst, n.Lane, star),
-                                    star ? Color.FromRgb(120, 230, 255) : YargLaneControl.LaneColor(inst, n.Lane));
+                                    star ? StarColor : YargLaneControl.LaneColor(inst, n.Lane));
             if (_visible.TryGetValue(n, out var v) && v.Look != look) { Release(v); _visible.Remove(n); v = null; }
             if (v is null)
             {
@@ -484,6 +514,8 @@ public sealed class Highway3DControl : Border
                 v.GemShown = showGem;
             }
         }
+        ShowEffects(half);
+
         // notes that left the screen go back to the pool
         List<InstrumentNote>? gone = null;
         foreach (var (note, v) in _visible)
