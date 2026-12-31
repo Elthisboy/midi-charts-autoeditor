@@ -43,14 +43,14 @@ public sealed class YargLaneControl : FrameworkElement
     private const double EdgeHitZone   = 7.0;    // tolerance for tail-top resize hit
     private const double MinNoteMs     = 20.0;
 
-    // ── Palette (Autochart-like: slate background, navy road, saturated lane colours) ──
+    // ── Palette (Autochart-like: neutral background like the other screens, navy road, saturated lane colours) ──
     private static readonly Color SpColor   = Color.FromRgb(120, 230, 255);   // star power notes / rails
     private static readonly Color SoloColor = Color.FromRgb(110, 150, 255);
     private static readonly Color FillColor = Color.FromRgb(200, 140, 255);
 
     private static readonly Brush BgBrush         = BuildBackground();
-    private static readonly Brush BgGlowA         = BuildGlow(Color.FromArgb(70, 170, 150, 255), 0.25, 0.15);
-    private static readonly Brush BgGlowB         = BuildGlow(Color.FromArgb(55, 255, 160, 200), 0.85, 0.30);
+    private static readonly Brush BgGlowA         = BuildGlow(Color.FromArgb(26, 200, 196, 186), 0.25, 0.15);
+    private static readonly Brush BgGlowB         = BuildGlow(Color.FromArgb(18, 200, 196, 186), 0.85, 0.30);
     private static readonly LinearGradientBrush RoadGradient = BuildRoadGradient();
     private static readonly Brush RoadSheen       = BuildRoadSheen();
     private static readonly Brush HazeBrush       = BuildHaze();
@@ -88,8 +88,8 @@ public sealed class YargLaneControl : FrameworkElement
     private static readonly Pen CymbalRimPen   = FP(new Pen(new SolidColorBrush(Color.FromArgb(230, 235, 240, 250)), 1.6));
     private static readonly Pen AccentPen      = FP(new Pen(new SolidColorBrush(Color.FromArgb(230, 255, 255, 255)), 1.6));
     private static readonly Pen KeyRimPen      = FP(new Pen(new SolidColorBrush(Color.FromArgb(235, 240, 244, 255)), 2));
-    private static readonly Typeface LabelTypeface = new("Segoe UI");
-    private static readonly Typeface BoldTypeface  = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+    private static readonly Typeface LabelTypeface = new("Bahnschrift, Segoe UI");
+    private static readonly Typeface BoldTypeface  = new(new FontFamily("Bahnschrift, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
 
     // ── Per-lane brush cache ──────────────────────────────────────────
     private record LaneBrushSet(Color Base, Brush LaneBg, Brush Ring, Brush RingSel, Brush Side, Brush TailBody, Brush TailCore,
@@ -138,9 +138,9 @@ public sealed class YargLaneControl : FrameworkElement
     private static Brush BuildBackground()
     {
         var b = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
-        b.GradientStops.Add(new GradientStop(Color.FromRgb(40, 47, 72), 0.0));
-        b.GradientStops.Add(new GradientStop(Color.FromRgb(30, 35, 56), 0.55));
-        b.GradientStops.Add(new GradientStop(Color.FromRgb(22, 25, 42), 1.0));
+        b.GradientStops.Add(new GradientStop(Color.FromRgb(30, 30, 28), 0.0));
+        b.GradientStops.Add(new GradientStop(Color.FromRgb(24, 24, 23), 0.55));
+        b.GradientStops.Add(new GradientStop(Color.FromRgb(19, 19, 18), 1.0));
         b.Freeze();
         return b;
     }
@@ -179,9 +179,9 @@ public sealed class YargLaneControl : FrameworkElement
     private static Brush BuildHaze()
     {
         var b = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
-        b.GradientStops.Add(new GradientStop(Color.FromArgb(255, 34, 40, 64), 0));
-        b.GradientStops.Add(new GradientStop(Color.FromArgb(150, 34, 40, 64), 0.45));
-        b.GradientStops.Add(new GradientStop(Color.FromArgb(0, 34, 40, 64), 1));
+        b.GradientStops.Add(new GradientStop(Color.FromArgb(255, 28, 28, 26), 0));
+        b.GradientStops.Add(new GradientStop(Color.FromArgb(150, 28, 28, 26), 0.45));
+        b.GradientStops.Add(new GradientStop(Color.FromArgb(0, 28, 28, 26), 1));
         b.Freeze();
         return b;
     }
@@ -904,7 +904,7 @@ public sealed class YargLaneControl : FrameworkElement
             }
             if (drums)
             {
-                var ft = new FormattedText("Bombo: barra de abajo · Mayús+clic para ponerlo", CultureInfo.InvariantCulture,
+                var ft = new FormattedText(L.T("Bombo: barra de abajo · Mayús+clic para ponerlo"), CultureInfo.InvariantCulture,
                     FlowDirection.LeftToRight, LabelTypeface, 9.5, TimeLabelBrush, dpi);
                 dc.DrawText(ft, new Point(P.Cx - ft.Width / 2, labelY + 16));
             }
@@ -920,7 +920,7 @@ public sealed class YargLaneControl : FrameworkElement
             dc.DrawText(ft, new Point(w - ft.Width - 10, 8));
             if (!playing)
             {
-                var hint = new FormattedText("pausa · las notas ya tocadas se ven atenuadas bajo la línea",
+                var hint = new FormattedText(L.T("pausa · las notas ya tocadas se ven atenuadas bajo la línea"),
                     CultureInfo.InvariantCulture, FlowDirection.LeftToRight, LabelTypeface, 9, TimeLabelBrush, dpi);
                 dc.DrawText(hint, new Point(w - hint.Width - 10, 8 + ft.Height + 2));
             }
@@ -997,7 +997,7 @@ public sealed class YargLaneControl : FrameworkElement
     private void DrawEmptyState(DrawingContext dc, double w, double h)
     {
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        const string msg = "Abre un archivo MIDI para comenzar";
+        string msg = L.T("Abre un archivo MIDI para comenzar");
         var ft = new FormattedText(msg, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, LabelTypeface, 14, EmptyStateBrush, dpi);
         dc.DrawText(ft, new Point((w - ft.Width) / 2, (h - ft.Height) / 2));
     }

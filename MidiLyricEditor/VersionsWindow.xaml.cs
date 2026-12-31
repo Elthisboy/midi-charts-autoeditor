@@ -17,7 +17,7 @@ public partial class VersionsWindow : Window
     {
         InitializeComponent();
         _songPath = songPath;
-        Title = "Versiones guardadas — " + Path.GetFileName(songPath);
+        Title = L.X("Versiones guardadas — {0}", Path.GetFileName(songPath));
         Reload();
     }
 
@@ -31,9 +31,8 @@ public partial class VersionsWindow : Window
     {
         if (List.SelectedItem is not SongVersions.Version v) return;
         var answer = MessageBox.Show(this,
-            $"Se va a dejar la canción como estaba el {v.When:dd/MM/yyyy} a las {v.When:HH:mm:ss}.\n\n" +
-            "La versión de ahora se guarda antes, así que esto también se puede deshacer. ¿Seguir?",
-            "Restaurar una versión", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            L.X("Se va a dejar la canción como estaba el {0:dd/MM/yyyy} a las {1:HH:mm:ss}.\n\nLa versión de ahora se guarda antes, así que esto también se puede deshacer. ¿Seguir?", v.When, v.When),
+            L.T("Restaurar una versión"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
         try
         {
@@ -43,7 +42,7 @@ public partial class VersionsWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "No se pudo restaurar: " + ex.Message, "Versiones", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, L.X("No se pudo restaurar: {0}", ex.Message), L.T("Versiones"), MessageBoxButton.OK, MessageBoxImage.Warning);
             AppLog.Error("restore version", ex);
         }
     }

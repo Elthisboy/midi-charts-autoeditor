@@ -25,19 +25,36 @@ public class VoiceForegroundConverter : IValueConverter
         => throw new NotSupportedException();
 }
 
+/// <summary>
+/// What an AI engine does, without its measurements (the whole text is the tooltip). What it downloads, what it
+/// needs and the credits always stay.
+/// </summary>
+public class ShortHintConverter : IValueConverter
+{
+    public static string Shorten(string text)
+    {
+        var kept = new List<string>();
+        foreach (var part in text.Split(". ", StringSplitOptions.RemoveEmptyEntries))
+        {
+            var s = part.TrimEnd('.');
+            if (!s.Contains('%')) { kept.Add(s); continue; }
+            int colon = s.IndexOf(':');
+            if (kept.Count == 0 && colon > 0 && !s[..colon].Contains('%')) kept.Add(s[..colon]);
+        }
+        return kept.Count == 0 ? text : string.Join(". ", kept) + ".";
+    }
+
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is string s ? Shorten(s) : "";
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
 /// <summary>Maps <see cref="ViewModels.ToastKind"/> to the toast background brush.</summary>
 public class ToastBrushConverter : IValueConverter
 {
-    private static readonly Brush Info    = Freeze(Color.FromRgb(0x2A, 0x3A, 0x70));
-    private static readonly Brush Success = Freeze(Color.FromRgb(0x1F, 0x5A, 0x3A));
-    private static readonly Brush Error   = Freeze(Color.FromRgb(0x7A, 0x2A, 0x2A));
-
-    private static Brush Freeze(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
-
     public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
         value is ViewModels.ToastKind k
-            ? k switch { ViewModels.ToastKind.Success => Success, ViewModels.ToastKind.Error => Error, _ => Info }
-            : Info;
+            ? k switch { ViewModels.ToastKind.Success => Services.Theme.Brush("Toast.Success"), ViewModels.ToastKind.Error => Services.Theme.Brush("Toast.Error"), _ => Services.Theme.Brush("Toast.Info") }
+            : Services.Theme.Brush("Toast.Info");
 
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
         throw new NotSupportedException();
@@ -61,30 +78,6 @@ public class InstrumentAiAudioConverter : IValueConverter
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
         => throw new NotSupportedException();
-}
-
-/// <summary>A song chip's colours by <see cref="Services.PartState"/>: ConverterParameter «bg» or «fg».</summary>
-public class PartStateBrushConverter : IValueConverter
-{
-    private static SolidColorBrush B(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
-    private static readonly SolidColorBrush DoneBg = B(0x1B, 0x36, 0x2A), DoneFg = B(0x86, 0xE0, 0xA8);
-    private static readonly SolidColorBrush PartBg = B(0x3A, 0x30, 0x1C), PartFg = B(0xF2, 0xC2, 0x6B);
-    private static readonly SolidColorBrush MissBg = B(0x40, 0x22, 0x27), MissFg = B(0xFF, 0x96, 0x96);
-    private static readonly SolidColorBrush InfoBg = B(0x24, 0x27, 0x36), InfoFg = B(0xA9, 0xB0, 0xC8);
-
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-    {
-        bool bg = (parameter as string) == "bg";
-        return value switch
-        {
-            Services.PartState.Done => bg ? DoneBg : DoneFg,
-            Services.PartState.Partial => bg ? PartBg : PartFg,
-            Services.PartState.Missing => bg ? MissBg : MissFg,
-            _ => bg ? InfoBg : InfoFg,
-        };
-    }
-
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
 /// <summary>True → Collapsed, false → Visible.</summary>

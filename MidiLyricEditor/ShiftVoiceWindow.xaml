@@ -1,22 +1,23 @@
 <Window x:Class="MidiLyricEditor.ShiftVoiceWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Desplazar voz en el tiempo"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:MidiLyricEditor.Services"
+        Title="{l:T 'Desplazar voz en el tiempo'}"
         SizeToContent="WidthAndHeight"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource Win.Bg}">
+        Background="{DynamicResource Win.Bg}"
+        Foreground="{DynamicResource Text.Fg}" FontFamily="{StaticResource UiFont}" FontSize="{StaticResource T.Note}" UseLayoutRounding="True">
     <StackPanel Margin="14" MinWidth="420">
-        <TextBlock Text="Mueve todas las notas y frases de una voz. Reproduce la canción y pulsa los botones hasta que la letra caiga donde se canta."
-                   TextWrapping="Wrap" Foreground="{StaticResource Text.Dim}" FontSize="12" Margin="0,0,0,10" />
+        <TextBlock Text="{l:T 'Mueve todas las notas y frases de una voz. Reproduce la canción y pulsa los botones hasta que la letra caiga donde se canta.'}"
+                   TextWrapping="Wrap" Foreground="{DynamicResource Text.Dim}" FontSize="{StaticResource T.Note}" Margin="0,0,0,10" />
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-            <TextBlock Text="Voz:" Style="{StaticResource TbLabel}" VerticalAlignment="Center" />
-            <ToggleButton x:Name="V0" Content="V0" Click="OnVoiceClick" Tag="0" Style="{StaticResource TbToggle}" Foreground="#00B4FF" />
-            <ToggleButton x:Name="V1" Content="V1" Click="OnVoiceClick" Tag="1" Style="{StaticResource TbToggle}" Foreground="#FF5050" />
-            <ToggleButton x:Name="V2" Content="V2" Click="OnVoiceClick" Tag="2" Style="{StaticResource TbToggle}" Foreground="#FFC832" />
-            <ToggleButton x:Name="V3" Content="V3" Click="OnVoiceClick" Tag="3" Style="{StaticResource TbToggle}" Foreground="#5ADC82" />
+            <TextBlock Text="{l:T 'Voz:'}" Style="{StaticResource TbLabel}" VerticalAlignment="Center" />
+            <ToggleButton x:Name="V0" Content="V0" Click="OnVoiceClick" Tag="0" Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V0}" />
+            <ToggleButton x:Name="V1" Content="V1" Click="OnVoiceClick" Tag="1" Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V1}" />
+            <ToggleButton x:Name="V2" Content="V2" Click="OnVoiceClick" Tag="2" Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V2}" />
+            <ToggleButton x:Name="V3" Content="V3" Click="OnVoiceClick" Tag="3" Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V3}" />
             <TextBlock x:Name="VoiceInfo" Style="{StaticResource TbLabel}" VerticalAlignment="Center" Margin="10,0,0,0" />
         </StackPanel>
 
@@ -24,19 +25,19 @@
             <Button Content="−1 s"  Click="OnNudge" Tag="-1000" Style="{StaticResource TbBtn}" MinWidth="52" />
             <Button Content="−100"  Click="OnNudge" Tag="-100"  Style="{StaticResource TbBtn}" MinWidth="52" />
             <Button Content="−10"   Click="OnNudge" Tag="-10"   Style="{StaticResource TbBtn}" MinWidth="52" />
-            <Border Width="90" Margin="6,0" Background="{StaticResource Panel.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="1" CornerRadius="4">
-                <TextBlock x:Name="TotalLabel" Text="0 ms" FontFamily="Consolas" FontSize="14" Foreground="{StaticResource Text.Fg}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Border Width="90" Margin="6,0" Background="{DynamicResource Panel.Bg}" BorderBrush="{DynamicResource Panel.Border}" BorderThickness="1" CornerRadius="3">
+                <TextBlock x:Name="TotalLabel" Text="0 ms" FontSize="{StaticResource T.Body}" Foreground="{DynamicResource Text.Fg}" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <Button Content="+10"   Click="OnNudge" Tag="10"   Style="{StaticResource TbBtn}" MinWidth="52" />
             <Button Content="+100"  Click="OnNudge" Tag="100"  Style="{StaticResource TbBtn}" MinWidth="52" />
             <Button Content="+1 s"  Click="OnNudge" Tag="1000" Style="{StaticResource TbBtn}" MinWidth="52" />
         </StackPanel>
-        <TextBlock Text="Negativo = la voz suena antes · positivo = después" FontSize="11" Foreground="{StaticResource Text.Faint}" HorizontalAlignment="Center" Margin="0,6,0,12" />
+        <TextBlock Text="{l:T 'Negativo = la voz suena antes · positivo = después'}" FontSize="{StaticResource T.Note}" Foreground="{DynamicResource Text.Faint}" HorizontalAlignment="Center" Margin="0,6,0,12" />
 
         <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="Deshacer todo" Click="OnRevert" Style="{StaticResource TbBtn}" Margin="0,0,6,0" ToolTip="Vuelve a dejar la voz donde estaba al abrir esta ventana" />
-                <Button Content="Cerrar" Click="OnClose" Style="{StaticResource TbBtn}" MinWidth="80" />
+                <Button Content="{l:T 'Deshacer todo'}" Click="OnRevert" Style="{StaticResource TbBtn}" Margin="0,0,6,0" ToolTip="{l:T 'Vuelve a dejar la voz donde estaba al abrir esta ventana'}" />
+                <Button Content="{l:T 'Cerrar'}" Click="OnClose" Style="{StaticResource TbBtn}" MinWidth="80" />
             </StackPanel>
             <Button Content="{Binding PlayPauseLabel}" Command="{Binding PlayPauseCommand}" Style="{StaticResource TbBtn}" MinWidth="110" HorizontalAlignment="Left" />
         </DockPanel>

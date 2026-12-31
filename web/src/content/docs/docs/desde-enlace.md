@@ -27,6 +27,7 @@ De Spotify solo se leen los nombres: el audio se busca en YouTube. Mira que la d
 - **Artista y título:** corrígelos si vienen mal. De ellos depende encontrar la letra.
 - **Letra:** si está vacía, se busca sola en LRCLIB al crear la canción. **Buscar la letra** la trae ahora. También puedes pegarla tú, una línea por frase.
 - **Dueto:** márcalo si cantan dos personas. Mira [Duetos](../duetos/).
+- **Buscar quién canta en los duetos** (desde la 1.22.0, en las opciones de abajo): consulta [AMLL](https://github.com/amll-dev/amll-ttml-db), una colección libre de letras. Tiene pocas canciones y casi ninguna en español.
 - **Solo instrumentos:** crea la canción sin voces ni karaoke.
 
 Si no hay letra en ningún sitio, el programa avisa. Pégala antes de crear la canción.

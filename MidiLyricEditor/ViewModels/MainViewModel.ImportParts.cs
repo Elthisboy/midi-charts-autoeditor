@@ -30,7 +30,7 @@ public partial class MainViewModel
     public PartImportReport ImportParts(MidiFile source, IReadOnlyDictionary<InstrumentType, IReadOnlyCollection<Difficulty>> parts,
                                         PartTimeMap map, bool snap)
     {
-        if (_service.File is null) throw new InvalidOperationException("No hay ninguna canción abierta.");
+        if (_service.File is null) throw new InvalidOperationException(L.T("No hay ninguna canción abierta."));
         InstrumentMidiParser.ApplyTracks(_service.File, InstrumentTracks);
         var whole = parts.Where(p => p.Value.Distinct().Count() == 4).Select(p => p.Key).ToList();
         var report = PartImporter.Import(_service.File, source, whole, map, snap);

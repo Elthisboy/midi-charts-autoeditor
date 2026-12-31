@@ -3,6 +3,17 @@ title: "Novedades"
 description: "Cambios de cada versión publicada."
 ---
 
+## 1.22.0
+
+- **En español o en inglés:** el programa usa el idioma de tu equipo. Se cambia en **Archivo → Ajustes generales… → Idioma / Language**.
+- **Interfaz nueva:** colores grafito, botones más claros y textos más cortos. En **Vista → Tema** hay también un tema **Oscuro**. El icono también es nuevo.
+- **Ventana principal:** la letra se lee por frases (las sílabas siguen a un clic), cada parte tiene su canal con volumen, **Editar** y **Generar**, y la vista del juego queda siempre a la derecha.
+- **Pantalla de inicio:** pega un enlace de YouTube o Spotify ahí mismo. Cuando la canción está lista, **Abrir en el editor** la abre.
+- **Exportar** enseña antes los avisos y te lleva a cada uno. No impide exportar.
+- **Slides en las voces:** donde la voz pasa de un tono a otro sin cortar la sílaba, el juego dibuja una línea en vez de un salto. En el editor de voces, **K** convierte notas en slide y **Mayús+K** lo quita.
+- **Octavas en las voces:** la IA comprueba con la voz cantada que ninguna sílaba quede una octava arriba o abajo, y **Revisar las voces** avisa si una canción ya hecha tiene un salto así.
+- **Duetos:** antes de importar puedes revisar quién canta cada línea, corregir unas pocas y pulsar **Reconocer el resto**. También sirven como pista un karaoke de UltraStar o una letra con los nombres.
+
 ## 1.21.2
 
 - **Mini recorrido:** al abrir el programa, cinco pasos cortos explican cómo ir de una canción vacía a una lista para jugar. Marca **No volver a mostrar** para que no salga más. Lo tienes siempre en **Ayuda → Mini recorrido**.

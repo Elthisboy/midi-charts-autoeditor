@@ -79,12 +79,12 @@ public sealed class SongSummary
 
     private static readonly InstrumentType[] Order = [InstrumentType.Guitar, InstrumentType.Bass, InstrumentType.Drums, InstrumentType.Keys];
 
-    private static string DiffName(Difficulty d) => d switch
+    internal static string DiffName(Difficulty d) => d switch
     {
-        Difficulty.Expert => "Experto",
-        Difficulty.Hard => "Difícil",
-        Difficulty.Medium => "Medio",
-        _ => "Fácil",
+        Difficulty.Expert => L.T("Experto"),
+        Difficulty.Hard => L.T("Difícil"),
+        Difficulty.Medium => L.T("Medio"),
+        _ => L.T("Fácil"),
     };
 
     /// <summary>
@@ -106,15 +106,15 @@ public sealed class SongSummary
             chips.Add(have.Count == 4
                 ? new PartChip(name, PartState.Done, tip)
                 : have.Count == 1
-                    ? new PartChip($"{name}: solo {DiffName(have[0])}", PartState.Partial, tip + " — faltan dificultades (Instrumentos → reducir)")
-                    : new PartChip($"{name}: {have.Count} de 4 dificultades", PartState.Partial, tip));
+                    ? new PartChip(L.F($"{name}: solo {DiffName(have[0])}"), PartState.Partial, L.X("{0} — faltan dificultades (Instrumentos → reducir)", tip))
+                    : new PartChip(L.F($"{name}: {have.Count} de 4 dificultades"), PartState.Partial, tip));
         }
         chips.Add(vocals > 0
-            ? new PartChip($"Voces · {vocals} notas", PartState.Done)
-            : new PartChip("Sin voces", PartState.Missing, "La canción no tiene notas en PART VOCALS"));
+            ? new PartChip(L.F($"Voces · {vocals} notas"), PartState.Done)
+            : new PartChip(L.T("Sin voces"), PartState.Missing, L.T("La canción no tiene notas en PART VOCALS")));
         if (harm2 > 0)
-            chips.Add(new PartChip(harm3 > 0 ? "Armonías V2 + V3" : "Armonía V2", PartState.Done,
-                                   $"V2 {harm2} notas" + (harm3 > 0 ? $" · V3 {harm3} notas" : "")));
+            chips.Add(new PartChip(harm3 > 0 ? L.T("Armonías V2 + V3") : L.T("Armonía V2"), PartState.Done,
+                                   L.F($"V2 {harm2} notas") + (harm3 > 0 ? L.F($" · V3 {harm3} notas") : "")));
         return chips;
     }
 
@@ -209,9 +209,9 @@ public sealed class SongSummary
     {
         var today = (now ?? DateTime.Now).Date;
         var days = (today - when.Date).Days;
-        return days <= 0 ? "hoy"
-             : days == 1 ? "ayer"
-             : days < 7 ? $"hace {days} días"
+        return days <= 0 ? L.T("hoy")
+             : days == 1 ? L.T("ayer")
+             : days < 7 ? L.F($"hace {days} días")
              : when.ToString("d MMM", new System.Globalization.CultureInfo("es-ES"));
     }
 

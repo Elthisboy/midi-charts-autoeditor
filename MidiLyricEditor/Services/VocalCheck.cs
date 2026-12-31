@@ -18,7 +18,7 @@ public sealed class CheckIssue
     public string Icon => Level switch { CheckLevel.Error => "⛔", CheckLevel.Warning => "⚠", _ => "ℹ" };
     public string TimeLabel => MidiLyricService.FormatMs(AtMs);
     public string VoiceLabel => VoiceConfig.GetShortLabel(Voice);
-    public string FixLabel => CanFix ? "se puede arreglar solo" : "";
+    public string FixLabel => CanFix ? L.T("se puede arreglar solo") : "";
 }
 
 /// <summary>
@@ -56,7 +56,7 @@ public static class VocalCheck
                 issues.Add(new CheckIssue
                 {
                     Level = CheckLevel.Warning, Kind = "short", Voice = voice, AtMs = n.StartMs, CanFix = true,
-                    Message = $"Nota de {n.EndMs - n.StartMs:0} ms («{Text(n)}»): el juego casi no la puede puntuar (mínimo cómodo: {MinNoteMs:0} ms).",
+                    Message = L.F($"Nota de {n.EndMs - n.StartMs:0} ms («{Text(n)}»): el juego casi no la puede puntuar (mínimo cómodo: {MinNoteMs:0} ms)."),
                 });
             }
 
@@ -69,7 +69,7 @@ public static class VocalCheck
                 issues.Add(new CheckIssue
                 {
                     Level = CheckLevel.Error, Kind = "overlap", Voice = voice, AtMs = mine[i].StartMs, CanFix = true,
-                    Message = $"«{Text(mine[i - 1])}» y «{Text(mine[i])}» se solapan: una voz no puede cantar dos notas a la vez.",
+                    Message = L.F($"«{Text(mine[i - 1])}» y «{Text(mine[i])}» se solapan: una voz no puede cantar dos notas a la vez."),
                 });
             }
 
@@ -82,7 +82,7 @@ public static class VocalCheck
                 issues.Add(new CheckIssue
                 {
                     Level = CheckLevel.Error, Kind = "outside", Voice = voice, AtMs = n.StartMs, CanFix = true,
-                    Message = $"«{Text(n)}» está fuera de toda frase: el juego no la muestra ni la puntúa.",
+                    Message = L.F($"«{Text(n)}» está fuera de toda frase: el juego no la muestra ni la puntúa."),
                 });
             }
 
@@ -94,7 +94,21 @@ public static class VocalCheck
                 issues.Add(new CheckIssue
                 {
                     Level = CheckLevel.Error, Kind = "range", Voice = voice, AtMs = n.StartMs, CanFix = false,
-                    Message = $"«{Text(n)}» está en {PitchName(n.MidiPitch)}, fuera del rango cantable (C2–C6).",
+                    Message = L.F($"«{Text(n)}» está en {PitchName(n.MidiPitch)}, fuera del rango cantable (C2–C6)."),
+                });
+            }
+
+            // 4b. an octave inside a syllable, or up and back within a few notes: nearly always the wrong octave
+            int octaves = 0;
+            foreach (var (at, text, slide) in OctaveJumps(mine))
+            {
+                if (++octaves > PerRuleCap) break;
+                issues.Add(new CheckIssue
+                {
+                    Level = CheckLevel.Warning, Kind = "octave", Voice = voice, AtMs = at, CanFix = false,
+                    Message = slide
+                        ? L.F($"«{text}» salta una octava dentro de la sílaba: en el juego sale una rampa enorme. Casi siempre una de las dos notas está en la octava equivocada (súbela o bájala 12 semitonos).")
+                        : L.F($"«{text}» sube una octava y vuelve a bajar enseguida: escucha si de verdad se canta así o si está una octava arriba."),
                 });
             }
 
@@ -106,7 +120,7 @@ public static class VocalCheck
                 issues.Add(new CheckIssue
                 {
                     Level = CheckLevel.Warning, Kind = "nolyric", Voice = voice, AtMs = n.StartMs, CanFix = false,
-                    Message = "Nota sin letra: en el juego saldrá vacía. Escríbele la sílaba o márcala como «+» (ligado).",
+                    Message = L.T("Nota sin letra: en el juego saldrá vacía. Escríbele la sílaba o márcala como «+» (ligado)."),
                 });
             }
 
@@ -118,13 +132,13 @@ public static class VocalCheck
                     issues.Add(new CheckIssue
                     {
                         Level = CheckLevel.Warning, Kind = "emptyphrase", Voice = voice, AtMs = p.StartMs, CanFix = true,
-                        Message = "Frase sin ninguna nota dentro: en el juego aparece un hueco que no se puede cantar.",
+                        Message = L.T("Frase sin ninguna nota dentro: en el juego aparece un hueco que no se puede cantar."),
                     });
                 else if (p.EndMs - p.StartMs > LongPhraseMs)
                     issues.Add(new CheckIssue
                     {
                         Level = CheckLevel.Info, Kind = "longphrase", Voice = voice, AtMs = p.StartMs, CanFix = false,
-                        Message = $"Frase de {(p.EndMs - p.StartMs) / 1000:0} s: conviene partirla donde el cantante respira (Shift+F).",
+                        Message = L.F($"Frase de {(p.EndMs - p.StartMs) / 1000:0} s: conviene partirla donde el cantante respira (Shift+F)."),
                     });
             }
 
@@ -134,7 +148,7 @@ public static class VocalCheck
                     issues.Add(new CheckIssue
                     {
                         Level = CheckLevel.Warning, Kind = "phraseoverlap", Voice = voice, AtMs = myPhrases[i].StartMs, CanFix = false,
-                        Message = "Dos frases se solapan: el juego se queda con una y la puntuación se descuadra.",
+                        Message = L.T("Dos frases se solapan: el juego se queda con una y la puntuación se descuadra."),
                     });
         }
 
@@ -146,7 +160,7 @@ public static class VocalCheck
             issues.Add(new CheckIssue
             {
                 Level = CheckLevel.Error, Kind = "noharm1", Voice = VoiceId.Harmony1, AtMs = harmNotes[0].StartMs, CanFix = false,
-                Message = "Hay notas en V2 / V3 pero V1 está vacía: el juego necesita HARM1 para mostrar las demás armonías (Voces → Duplicar V0 → V1).",
+                Message = L.T("Hay notas en V2 / V3 pero V1 está vacía: el juego necesita HARM1 para mostrar las demás armonías (Voces → Duplicar V0 → V1)."),
             });
         else
         {
@@ -158,7 +172,7 @@ public static class VocalCheck
                 issues.Add(new CheckIssue
                 {
                     Level = CheckLevel.Error, Kind = "harmphrase", Voice = n.Voice, AtMs = n.StartMs, CanFix = true,
-                    Message = $"«{Text(n)}» cae fuera de las frases de V1: YARG puntúa V2 y V3 dentro de las frases de HARM1, así que no se verá.",
+                    Message = L.F($"«{Text(n)}» cae fuera de las frases de V1: YARG puntúa V2 y V3 dentro de las frases de HARM1, así que no se verá."),
                 });
             }
         }
@@ -172,14 +186,49 @@ public static class VocalCheck
                 issues.Add(new CheckIssue
                 {
                     Level = CheckLevel.Warning, Kind = "overdrive", Voice = VoiceId.Main, AtMs = od.StartMs, CanFix = false,
-                    Message = "Un tramo de Star Power no coincide con una frase entera: en vocales el Star Power va por frases (Editores → Star Power automático).",
+                    Message = L.T("Un tramo de Star Power no coincide con una frase entera: en vocales el Star Power va por frases (Editores → Star Power automático)."),
                 });
         }
 
         return issues.OrderBy(i => i.AtMs).ThenBy(i => i.Level).ToList();
     }
 
-    private static string Text(VocalNote n) => string.IsNullOrWhiteSpace(n.Text) ? "sin letra" : n.Text.Trim();
+    /// <summary>Notes this close (ms) follow each other.</summary>
+    private const double NearMs = 600;
+    /// <summary>An octave, with a semitone of margin: «59 → 72» is one too.</summary>
+    private static bool IsOctave(int semitones) => Math.Abs(semitones) is >= 11 and <= 13;
+
+    /// <summary>
+    /// The octave jumps an official chart hardly ever has (of 2651: a slide of an octave in 106, up and back within
+    /// four notes in 59), in time order. The notes must be of one voice and sorted.
+    /// </summary>
+    internal static IEnumerable<(double AtMs, string Text, bool Slide)> OctaveJumps(IReadOnlyList<VocalNote> notes)
+    {
+        bool Follows(int i) => i > 0 && i < notes.Count && notes[i].StartMs - notes[i - 1].EndMs < NearMs
+                               && notes[i].MidiPitch > 0 && notes[i - 1].MidiPitch > 0;
+        for (int i = 1; i < notes.Count; i++)
+        {
+            int step = notes[i].MidiPitch - notes[i - 1].MidiPitch;
+            if (!Follows(i) || !IsOctave(step)) continue;
+            if (VocalSlides.IsSlide(notes[i].Text))
+            {
+                int s = i - 1;
+                while (s > 0 && VocalSlides.IsSlide(notes[s].Text)) s--;
+                yield return (notes[s].StartMs, Text(notes[s]), true);
+                continue;
+            }
+            if (step < 0) continue;
+            for (int j = i + 1; j <= i + 4 && Follows(j); j++)
+            {
+                int back = notes[j].MidiPitch - notes[j - 1].MidiPitch;
+                if (back > 0 || !IsOctave(back)) continue;
+                if (!VocalSlides.IsSlide(notes[j].Text)) yield return (notes[i].StartMs, Text(notes[i]), false);
+                break;
+            }
+        }
+    }
+
+    private static string Text(VocalNote n) => string.IsNullOrWhiteSpace(n.Text) ? L.T("sin letra") : n.Text.Trim();
 
     private static string PitchName(int midi)
     {

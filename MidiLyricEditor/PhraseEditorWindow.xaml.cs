@@ -1,3 +1,4 @@
+using MidiLyricEditor.Services;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -27,23 +28,23 @@ public partial class PhraseEditorWindow : Window
 
         var win = new Window
         {
-            Title = "Pegar letra completa", Width = 640, Height = 520,
+            Title = L.T("Pegar letra completa"), Width = 640, Height = 520,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = this,
-            Background = (System.Windows.Media.Brush)FindResource("Win.Bg"),
+            Background = Services.Theme.Brush("Win.Bg"), Foreground = Services.Theme.Brush("Text.Fg"), FontFamily = (System.Windows.Media.FontFamily)FindResource("UiFont"),
         };
         var dock = new DockPanel { Margin = new Thickness(12) };
         dock.Children.Add(new TextBlock
         {
-            Text = $"Una línea por frase, en el mismo orden que la canción ({vm.Rows.Count} frases). Las líneas vacías se ignoran.",
+            Text = L.F($"Una línea por frase, en el mismo orden que la canción ({vm.Rows.Count} frases). Las líneas vacías se ignoran."),
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
         });
         DockPanel.SetDock(dock.Children[0], Dock.Top);
 
-        var ok = new Button { Content = "Asignar a las frases", Style = (Style)FindResource("TbBtn"), Margin = new Thickness(8, 0, 0, 0), IsDefault = false };
+        var ok = new Button { Content = L.T("Asignar a las frases"), Style = (Style)FindResource("TbBtn"), Margin = new Thickness(8, 0, 0, 0), IsDefault = false };
         var fix = new Button
         {
-            Content = "Arreglar letra", Style = (Style)FindResource("TbBtn"),
-            ToolTip = "Números a letras según el idioma («21» → «veintiuno» / «twenty one»), «x2» y encabezados [Coro], apóstrofos y espacios dobles",
+            Content = L.T("Arreglar letra"), Style = (Style)FindResource("TbBtn"),
+            ToolTip = L.T("Números a letras según el idioma («21» → «veintiuno» / «twenty one»), «x2» y encabezados [Coro], apóstrofos y espacios dobles"),
         };
         var fixInfo = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Opacity = 0.75, TextWrapping = TextWrapping.Wrap };
         var bottom = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
@@ -72,13 +73,12 @@ public partial class PhraseEditorWindow : Window
                 _ => Services.LyricsCheck.DetectLanguage(tb.Text) ?? "en",
             };
             var r = Services.LyricsFixer.Fix(tb.Text, lang);
-            if (!r.Changed) { fixInfo.Text = "Nada que arreglar."; return; }
+            if (!r.Changed) { fixInfo.Text = L.T("Nada que arreglar."); return; }
             // through the selection, so Ctrl+Z in the box undoes it
             tb.Focus();
             tb.SelectAll();
             tb.SelectedText = r.Text;
-            fixInfo.Text = $"{r.Changes.Count} cambio{(r.Changes.Count == 1 ? "" : "s")} (Ctrl+Z para deshacer): "
-                           + string.Join(", ", r.Changes.Take(4).Select(c => c.To.Length == 0 ? $"sin «{c.From}»" : $"{c.From} → {c.To}")) + (r.Changes.Count > 4 ? "…" : "");
+            fixInfo.Text = L.X("{0} cambio{1} (Ctrl+Z para deshacer): {2}{3}", r.Changes.Count, r.Changes.Count == 1 ? "" : "s", string.Join(", ", r.Changes.Take(4).Select(c => c.To.Length == 0 ? L.F($"sin «{c.From}»") : $"{c.From} → {c.To}")), r.Changes.Count > 4 ? "…" : "");
         };
         win.Content = dock;
         win.Loaded += (_, _) => { tb.Focus(); tb.SelectAll(); };

@@ -63,21 +63,75 @@ public sealed class ExportSongViewModel : INotifyPropertyChanged
             _folderName += " (export)";
 
         BrowseCommand = new RelayCommand(() => BrowseRequested?.Invoke());
+        EditDataCommand = new RelayCommand(() => { _editingData = !_editingData; OnPropertyChanged(nameof(IsEditingData)); });
+        FixVoicesCommand = new RelayCommand(() => { Status = _main.FixVocalIssues(); RefreshWarnings(); });
+        SeeCommand = new RelayCommand<ExportWarning>(w => { GoTo = w; CloseRequested?.Invoke(); });
+        Cover = SongSummary.LoadCover(_sourceFolder is null ? null : SongSummary.FindCover(_sourceFolder), 280);
+        if (_sourceFolder is null || !Directory.EnumerateFiles(_sourceFolder).Any(SongExporter.IsAudio)) Missing.Add(L.T("La carpeta no tiene audio: la canción no sonará."));
+        if (Cover is null) Missing.Add(L.T("No tiene carátula (album.png o album.jpg)."));
+        RefreshWarnings();
         ExportCommand = new RelayCommand(Export, () => _folderName.Trim().Length > 0 && _baseFolder.Trim().Length > 0);
     }
 
     public event Action? BrowseRequested;
     public event Action<string>? Exported;
+    public event Action? CloseRequested;
+
+    // ── what is exported and what is wrong with it ────────────────────
+
+    public System.Windows.Media.ImageSource? Cover { get; }
+    public bool HasNoCover => Cover is null;
+    public string ArtistLine => string.Join(", ", new[] { _artist.Trim(), _year.Trim() }.Where(s => s.Length > 0));
+    public IReadOnlyList<PartLight> Parts
+    {
+        get
+        {
+            int harmonies = VoiceIds.Harmonies.Count(v => _main.Notes.Any(n => n.Voice == v));
+            var list = new List<PartLight>
+            {
+                new(L.T("Voz"), _main.Notes.Any(n => n.Voice == VoiceId.Main), VocalsInfo),
+                new(harmonies == 1 ? L.T("1 armonía") : harmonies == 0 ? L.T("Armonías") : L.F($"{harmonies} armonías"), harmonies > 0, VocalsInfo),
+            };
+            list.AddRange(_main.InstrumentTracks.Select(t => new PartLight(InstrumentMeta.DisplayName(t.Instrument), t.NotesByDifficulty.Values.Any(c => c.Count > 0),
+                L.F($"{t.NotesByDifficulty[Difficulty.Expert].Count} notas en Experto"))));
+            return list;
+        }
+    }
+
+    public ICommand EditDataCommand { get; }
+    private bool _editingData;
+    /// <summary>The credits are already in the project settings: here they only open when they have to change.</summary>
+    public bool IsEditingData => _editingData;
+
+    public ICommand FixVoicesCommand { get; }
+    public ICommand SeeCommand { get; }
+    /// <summary>The problem to show in the editor once the window is closed («Ver»).</summary>
+    public ExportWarning? GoTo { get; private set; }
+    /// <summary>Things that are not in the folder (audio, cover): nothing to jump to.</summary>
+    public List<string> Missing { get; } = [];
+    public IReadOnlyList<ExportWarning> Warnings { get => _warnings; private set { _warnings = value; OnPropertyChanged(); } }
+    private IReadOnlyList<ExportWarning> _warnings = [];
+    public string WarningsLabel => _warnings.Count + Missing.Count == 0 ? L.T("todo en orden") : _main.WarningCount + Missing.Count is 1 ? L.T("1 aviso") : L.F($"{_main.WarningCount + Missing.Count} avisos");
+    public bool HasNoWarnings => _warnings.Count + Missing.Count == 0;
+    public bool CanFixVoices => _warnings.Any(w => w.CanFix);
+
+    private void RefreshWarnings()
+    {
+        Warnings = _main.CollectWarnings();
+        OnPropertyChanged(nameof(WarningsLabel));
+        OnPropertyChanged(nameof(HasNoWarnings));
+        OnPropertyChanged(nameof(CanFixVoices));
+    }
 
     public ICommand BrowseCommand { get; }
     public ICommand ExportCommand { get; }
 
-    public string SourceInfo => _sourceFolder is null ? "Sin carpeta de origen." : $"Origen: {_sourceFolder}";
+    public string SourceInfo => _sourceFolder is null ? L.T("Sin carpeta de origen.") : L.F($"Origen: {_sourceFolder}");
 
     // ── destination ───────────────────────────────────────────────────
 
-    public string BaseFolder { get => _baseFolder; set { _baseFolder = value; OnPropertyChanged(); OnPropertyChanged(nameof(Destination)); Raise(); } }
-    public string FolderName { get => _folderName; set { _folderName = value; OnPropertyChanged(); OnPropertyChanged(nameof(Destination)); Raise(); } }
+    public string BaseFolder { get => _baseFolder; set { _baseFolder = value; OnPropertyChanged(); OnPropertyChanged(nameof(Destination)); OnPropertyChanged(nameof(FullPath)); Raise(); } }
+    public string FolderName { get => _folderName; set { _folderName = value; OnPropertyChanged(); OnPropertyChanged(nameof(Destination)); OnPropertyChanged(nameof(FullPath)); Raise(); } }
     /// <summary>Folder name as typed, minus the characters Windows refuses (?, :, *, …).</summary>
     public string SafeFolderName
     {
@@ -89,21 +143,35 @@ public sealed class ExportSongViewModel : INotifyPropertyChanged
         }
     }
     public string Destination => Path.Combine(_baseFolder.Trim(), SafeFolderName);
+    /// <summary>Where the song goes, as one path: the last folder is the one that is created.</summary>
+    public string FullPath
+    {
+        get => Path.Combine(_baseFolder.Trim(), _folderName);
+        set
+        {
+            var path = (value ?? "").Trim().TrimEnd('\\', '/');
+            int cut = path.LastIndexOfAny(['\\', '/']);
+            _baseFolder = cut < 0 ? "" : path[..cut] is { Length: 2 } drive ? drive + "\\" : path[..cut];
+            _folderName = path[(cut + 1)..];
+            OnPropertyChanged(nameof(BaseFolder)); OnPropertyChanged(nameof(FolderName)); OnPropertyChanged(nameof(Destination));
+            Raise();
+        }
+    }
     public bool DestinationExists => Directory.Exists(Destination);
 
     // ── metadata ──────────────────────────────────────────────────────
 
     public string Name { get => _name; set { _name = value; OnPropertyChanged(); SuggestFolder(); } }
-    public string Artist { get => _artist; set { _artist = value; OnPropertyChanged(); SuggestFolder(); } }
+    public string Artist { get => _artist; set { _artist = value; OnPropertyChanged(); OnPropertyChanged(nameof(ArtistLine)); SuggestFolder(); } }
     public string Album { get => _album; set { _album = value; OnPropertyChanged(); } }
     public string Genre { get => _genre; set { _genre = value; OnPropertyChanged(); } }
-    public string Year { get => _year; set { _year = value; OnPropertyChanged(); } }
+    public string Year { get => _year; set { _year = value; OnPropertyChanged(); OnPropertyChanged(nameof(ArtistLine)); } }
     public string Charter { get => _charter; set { _charter = value; OnPropertyChanged(); } }
     public string LoadingPhrase { get => _loadingPhrase; set { _loadingPhrase = value; OnPropertyChanged(); } }
 
     public List<KeyValuePair<int, string>> DiffLevels { get; } =
     [
-        new(-1, "Sin pista"), new(0, "0 · Sin dificultad"), new(1, "1"), new(2, "2"), new(3, "3"), new(4, "4"), new(5, "5"), new(6, "6 · Máxima"),
+        new(-1, L.T("Sin pista")), new(0, L.T("0 · Sin dificultad")), new(1, "1"), new(2, "2"), new(3, "3"), new(4, "4"), new(5, "5"), new(6, L.T("6 · Máxima")),
     ];
     public int DiffVocals { get => _diffVocals; set { _diffVocals = value; OnPropertyChanged(); } }
     public int DiffVocalsHarm { get => _diffVocalsHarm; set { _diffVocalsHarm = value; OnPropertyChanged(); } }
@@ -114,8 +182,8 @@ public sealed class ExportSongViewModel : INotifyPropertyChanged
         {
             int v0 = _main.Notes.Count(n => n.Voice == VoiceId.Main);
             var harms = VoiceIds.Harmonies.Where(v => _main.Notes.Any(n => n.Voice == v)).Select(VoiceConfig.GetShortLabel).ToList();
-            return v0 == 0 ? "La canción no tiene notas de voz todavía." :
-                $"Voz principal: {v0} notas" + (harms.Count > 0 ? $" · armonías: {string.Join(", ", harms)}" : " · sin armonías");
+            return v0 == 0 ? L.T("La canción no tiene notas de voz todavía.") :
+                L.X("Voz principal: {0} notas{1}", v0, harms.Count > 0 ? L.F($" · armonías: {string.Join(", ", harms)}") : L.T(" · sin armonías"));
         }
     }
 
@@ -145,7 +213,7 @@ public sealed class ExportSongViewModel : INotifyPropertyChanged
     private bool _generateLipsync = AppSettings.ExportLipsync;
 
     public List<KeyValuePair<string, string>> LipsyncLanguages { get; } =
-        [new("auto", "Automático"), new("es", "Español"), new("en", "Inglés")];
+        [new("auto", L.T("Automático")), new("es", L.T("Español")), new("en", L.T("Inglés"))];
     /// <summary>Chosen per song: every export starts at "auto", so one song's choice never leaks into another.</summary>
     public string LipsyncLanguage
     {
@@ -155,10 +223,10 @@ public sealed class ExportSongViewModel : INotifyPropertyChanged
     private string _lipsyncLanguage = "auto";
 
     public string LipsyncHint =>
-        OwnLipsync is not null ? $"La canción ya trae lipsync propio ({OwnLipsync}): no se genera otro; se copia con «otros archivos»." :
-        !HasLeadVocals ? "Sin notas de voz no hay lipsync que generar." :
-        !LipsyncAvailable ? "Requiere el motor de IA (se instala desde IA → Generar la voz con IA)." :
-        "Escribe generated-lipsync.milo_xbox: el cantante de YARG mueve los labios con la letra (inglés con el diccionario CMU, español con reglas de pronunciación). Tarda un segundo.";
+        OwnLipsync is not null ? L.F($"La canción ya trae lipsync propio ({OwnLipsync}): no se genera otro; se copia con «otros archivos».") :
+        !HasLeadVocals ? L.T("Sin notas de voz no hay lipsync que generar.") :
+        !LipsyncAvailable ? L.T("Necesita la IA instalada (menú IA).") :
+        L.T("El cantante de YARG mueve los labios con la letra.");
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
 
     private void SuggestFolder()
@@ -207,17 +275,17 @@ public sealed class ExportSongViewModel : INotifyPropertyChanged
                 CopyAudio = _copyAudio, CopyImagesAndVideo = _copyMedia, CopyOtherFiles = _copyOther, IncludeChart = _includeChart,
             }, _main.ExportMidiTo);
 
-            Status = $"Exportado: {report.Copied.Count} archivos ({report.Bytes / 1_048_576.0:0.#} MB) en {report.Folder}";
+            Status = L.F($"Exportado: {report.Copied.Count} archivos ({report.Bytes / 1_048_576.0:0.#} MB) en {report.Folder}");
             AppLog.Write($"export: {report.Folder} — {string.Join(", ", report.Copied)}");
             string lipsyncNote = "";
             if (GenerateLipsync)
             {
-                Status = "Exportado. Generando el lipsync para YARG…";
+                Status = L.T("Exportado. Generando el lipsync para YARG…");
                 var lip = await Services.VocalAi.LipsyncRunner.RunAsync(report.Folder, null, LipsyncLanguage);
                 lipsyncNote = " " + lip.Describe();
                 Status = lip.Describe();
             }
-            _main.Notify($"Canción exportada a {report.Folder} ({report.Copied.Count} archivos).{lipsyncNote}", ToastKind.Success);
+            _main.Notify(L.F($"Canción exportada a {report.Folder} ({report.Copied.Count} archivos).{lipsyncNote}"), ToastKind.Success);
             if (_openAfter)
             {
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{report.Folder}\"") { UseShellExecute = true }); }
@@ -227,7 +295,7 @@ public sealed class ExportSongViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            Status = "Error: " + ex.Message;
+            Status = L.X("Error: {0}", ex.Message);
             AppLog.Error("export", ex);
         }
         finally

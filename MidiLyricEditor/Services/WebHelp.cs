@@ -6,15 +6,15 @@ namespace MidiLyricEditor.Services;
 /// <summary>The guide on the web (web/src/content/docs/docs): each window opens its own page.</summary>
 public static class WebHelp
 {
-    private const string Docs = "https://elthisboy.github.io/midi-charts-autoeditor/docs/";
+    private const string Site = "https://elthisboy.github.io/midi-charts-autoeditor/";
 
     public const string Start = "introduccion";
     public const string InstallAi = "ia-instalar";
     public const string VocalAi = "ia-voz";
     public const string ChartAi = "ia-instrumentos";
-    public const string FromUrl = "primera-cancion/#desde-un-enlace";
+    public static string FromUrl => "primera-cancion/#" + (L.IsEnglish ? "from-a-link" : "desde-un-enlace");
 
-    public static string Url(string page) => Docs + page + (page.Contains('#') ? "" : "/");
+    public static string Url(string page) => Site + (L.IsEnglish ? "en/docs/" : "docs/") + page + (page.Contains('#') ? "" : "/");
 
     /// <summary>Opens a page in the default browser.</summary>
     public static void Open(string page)
@@ -22,7 +22,7 @@ public static class WebHelp
         try { Process.Start(new ProcessStartInfo(Url(page)) { UseShellExecute = true })?.Dispose(); }
         catch (Exception ex)
         {
-            MessageBox.Show("No se pudo abrir el navegador: " + ex.Message + "\n\nLa guía está en:\n" + Url(page), "Guía de uso");
+            MessageBox.Show(L.X("No se pudo abrir el navegador: {0}\n\nLa guía está en:\n{1}", ex.Message, Url(page)), L.T("Guía de uso"));
         }
     }
 }

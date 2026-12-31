@@ -38,9 +38,9 @@ public sealed class AudioQualityReport
         var worse = new List<string>();
         if (other.Level > Level && other.Problems.Count > 0) worse.Add(other.Problems[0]);
         double mine = CutoffHz ?? SampleRate / 2.0, theirs = other.CutoffHz ?? other.SampleRate / 2.0;
-        if (theirs < mine - 1500 && theirs < 18_500) worse.Add($"menos agudos (hasta {theirs / 1000:0.#} kHz; el actual llega a {mine / 1000:0.#})");
-        if (other.IsMono && !IsMono) worse.Add("suena en mono y el actual en estéreo");
-        if (other.ClippedShare > 0.003 && other.ClippedShare > ClippedShare * 2) worse.Add("está más saturado");
+        if (theirs < mine - 1500 && theirs < 18_500) worse.Add(L.F($"menos agudos (hasta {theirs / 1000:0.#} kHz; el actual llega a {mine / 1000:0.#})"));
+        if (other.IsMono && !IsMono) worse.Add(L.T("suena en mono y el actual en estéreo"));
+        if (other.ClippedShare > 0.003 && other.ClippedShare > ClippedShare * 2) worse.Add(L.T("está más saturado"));
         return worse;
     }
 
@@ -71,7 +71,7 @@ public static class AudioQuality
         catch (Exception ex)
         {
             AppLog.Write($"audio quality {Path.GetFileName(path)}: {ex.Message}");
-            return new AudioQualityReport { Level = AudioQualityLevel.Bad, Problems = ["no se puede leer el audio"] };
+            return new AudioQualityReport { Level = AudioQualityLevel.Bad, Problems = [L.T("no se puede leer el audio")] };
         }
     }
 
@@ -143,7 +143,7 @@ public static class AudioQuality
         if (used == 0)
             return new AudioQualityReport
             {
-                Level = AudioQualityLevel.Bad, Problems = ["el audio está vacío o es demasiado corto"],
+                Level = AudioQualityLevel.Bad, Problems = [L.T("el audio está vacío o es demasiado corto")],
                 SampleRate = rate, Channels = ch, DurationMs = durMs, Kbps = kbps,
             };
 
@@ -167,24 +167,24 @@ public static class AudioQuality
         var bad = new List<string>();
         var fair = new List<string>();
         if (lyricsEndMs > 0 && durMs > 0 && durMs + 2000 < lyricsEndMs)
-            bad.Add($"el audio acaba antes que la letra ({MidiLyricService.FormatMs(durMs)} de {MidiLyricService.FormatMs(lyricsEndMs)})");
+            bad.Add(L.F($"el audio acaba antes que la letra ({MidiLyricService.FormatMs(durMs)} de {MidiLyricService.FormatMs(lyricsEndMs)})"));
         if (rate < 32_000)
-            bad.Add($"frecuencia de muestreo baja ({rate / 1000.0:0.#} kHz)");
+            bad.Add(L.F($"frecuencia de muestreo baja ({rate / 1000.0:0.#} kHz)"));
         else if (cutoff is { } c && c < BadCutoffHz)
-            bad.Add($"agudos cortados en {c / 1000:0.#} kHz (muy comprimido)");
+            bad.Add(L.F($"agudos cortados en {c / 1000:0.#} kHz (muy comprimido)"));
         else if (cutoff is { } c2 && c2 < FairCutoffHz)
-            fair.Add($"agudos cortados en {c2 / 1000:0.#} kHz");
-        if (clipShare > 0.01) bad.Add($"saturado ({clipShare * 100:0.#} % de muestras al máximo)");
-        else if (clipShare > 0.003) fair.Add("algo saturado");
-        if (opposite) bad.Add("canales en contrafase (en mono no se oye)");
-        if (deadChannel) bad.Add($"solo suena el canal {(left > right ? "izquierdo" : "derecho")}");
-        if (rmsDb < -35) bad.Add($"volumen muy bajo ({rmsDb:0} dB)");
-        else if (rmsDb < -28) fair.Add($"volumen bajo ({rmsDb:0} dB)");
-        if (lossy && kbps > 0 && kbps < 96 && bad.Count == 0) fair.Add($"bitrate bajo ({kbps} kbps)");
+            fair.Add(L.F($"agudos cortados en {c2 / 1000:0.#} kHz"));
+        if (clipShare > 0.01) bad.Add(L.F($"saturado ({clipShare * 100:0.#} % de muestras al máximo)"));
+        else if (clipShare > 0.003) fair.Add(L.T("algo saturado"));
+        if (opposite) bad.Add(L.T("canales en contrafase (en mono no se oye)"));
+        if (deadChannel) bad.Add(L.F($"solo suena el canal {(left > right ? L.T("izquierdo") : L.T("derecho"))}"));
+        if (rmsDb < -35) bad.Add(L.F($"volumen muy bajo ({rmsDb:0} dB)"));
+        else if (rmsDb < -28) fair.Add(L.F($"volumen bajo ({rmsDb:0} dB)"));
+        if (lossy && kbps > 0 && kbps < 96 && bad.Count == 0) fair.Add(L.F($"bitrate bajo ({kbps} kbps)"));
 
         var notes = new List<string>();
-        if (mono) notes.Add("mono");
-        if (upscaled) notes.Add($"re-codificado desde una copia peor: pesa como una buena, pero los agudos acaban en {cutoff!.Value / 1000:0.#} kHz");
+        if (mono) notes.Add(L.T("mono"));
+        if (upscaled) notes.Add(L.F($"re-codificado desde una copia peor: pesa como una buena, pero los agudos acaban en {cutoff!.Value / 1000:0.#} kHz"));
 
         return new AudioQualityReport
         {

@@ -17,7 +17,7 @@ public sealed class InstrumentIssue
     public string Icon => Level switch { CheckLevel.Error => "⛔", CheckLevel.Warning => "⚠", _ => "ℹ" };
     public string TimeLabel => MidiLyricService.FormatMs(AtMs);
     public string PartLabel => $"{InstrumentMeta.DisplayName(Instrument)} {InstrumentCheck.Letter(Difficulty)}";
-    public string FixLabel => CanFix ? "se puede arreglar solo" : "";
+    public string FixLabel => CanFix ? L.T("se puede arreglar solo") : "";
 }
 
 /// <summary>
@@ -37,18 +37,18 @@ public static class InstrumentCheck
     /// <summary>What a fix of each family did, for the summary line.</summary>
     private static readonly Dictionary<string, string> FixNames = new()
     {
-        [Duplicate] = "notas repetidas quitadas",
-        [Overlap] = "sostenidos recortados",
-        [Chord] = "acordes reducidos",
-        [Shape] = "acordes cambiados a una forma cómoda",
-        [Hands] = "golpes de más quitados (batería)",
-        [AfterEnd] = "notas después del final quitadas",
-        [Empty] = "dificultades creadas desde Expert",
-        [Stale] = "dificultades rehechas desde Expert",
-        [SpEmpty] = "Star Power vacíos quitados",
-        [SpOverlap] = "Star Power solapados unidos",
-        [SoloEmpty] = "solos vacíos quitados",
-        [NoStarPower] = "pistas con Star Power nuevo",
+        [Duplicate] = L.T("notas repetidas quitadas"),
+        [Overlap] = L.T("sostenidos recortados"),
+        [Chord] = L.T("acordes reducidos"),
+        [Shape] = L.T("acordes cambiados a una forma cómoda"),
+        [Hands] = L.T("golpes de más quitados (batería)"),
+        [AfterEnd] = L.T("notas después del final quitadas"),
+        [Empty] = L.T("dificultades creadas desde Expert"),
+        [Stale] = L.T("dificultades rehechas desde Expert"),
+        [SpEmpty] = L.T("Star Power vacíos quitados"),
+        [SpOverlap] = L.T("Star Power solapados unidos"),
+        [SoloEmpty] = L.T("solos vacíos quitados"),
+        [NoStarPower] = L.T("pistas con Star Power nuevo"),
     };
 
     /// <summary>Most issues per rule, track and difficulty, so a broken chart does not print ten thousand lines.</summary>
@@ -117,7 +117,7 @@ public static class InstrumentCheck
                 {
                     if (d != Difficulty.Expert && expert.Count > 0)
                         Add(issues, track, d, CheckLevel.Error, Empty, expert[0].StartMs, true,
-                            $"{Name(d)} está vacía: quien la elija no tendrá nada que tocar. Se puede hacer desde Expert.");
+                            L.F($"{Name(d)} está vacía: quien la elija no tendrá nada que tocar. Se puede hacer desde Expert."));
                     continue;
                 }
                 CheckDifficulty(issues, track, d, notes, songEndMs);
@@ -127,7 +127,7 @@ public static class InstrumentCheck
             {
                 var first = TopDown.Select(d => Sorted(track, d)).First(l => l.Count > 0)[0];
                 Add(issues, track, Difficulty.Expert, CheckLevel.Error, NoExpert, first.StartMs, false,
-                    "Expert está vacía pero hay notas en otras dificultades: el juego espera Expert. «Generar instrumentos con IA» la hace desde el audio siguiendo las que ya hay, sin tocarlas (sin audio no se puede).");
+                    L.T("Expert está vacía pero hay notas en otras dificultades: el juego espera Expert. «Generar instrumentos con IA» la hace desde el audio siguiendo las que ya hay, sin tocarlas (sin audio no se puede)."));
             }
             else
             {
@@ -138,7 +138,7 @@ public static class InstrumentCheck
             double firstMs = track.NotesByDifficulty.Values.SelectMany(c => c).Min(n => n.StartMs);
             if (firstMs < EarlyMs)
                 Add(issues, track, Difficulty.Expert, CheckLevel.Info, Early, firstMs, false,
-                    $"La primera nota llega a los {firstMs / 1000:0.0} s: el jugador apenas la ve venir. Si el audio lo permite, deja un par de segundos de entrada.");
+                    L.F($"La primera nota llega a los {firstMs / 1000:0.0} s: el jugador apenas la ve venir. Si el audio lo permite, deja un par de segundos de entrada."));
         }
         return issues.OrderBy(i => i.AtMs).ThenBy(i => i.Level).ToList();
     }
@@ -155,7 +155,7 @@ public static class InstrumentCheck
         foreach (var (a, b) in SameLanePairs(notes))
             if (Math.Abs(b.StartMs - a.StartMs) < 1 && ++n1 <= PerRuleCap)
                 Add(issues, track, d, CheckLevel.Error, Duplicate, b.StartMs, true,
-                    $"Dos notas iguales en {LaneName(inst, b.Lane)} en el mismo instante: el juego solo ve una.");
+                    L.F($"Dos notas iguales en {LaneName(inst, b.Lane)} en el mismo instante: el juego solo ve una."));
 
         // 2. a sustain still held when the next note of its own colour arrives
         if (!drums)
@@ -164,7 +164,7 @@ public static class InstrumentCheck
             foreach (var (a, b) in SameLanePairs(notes))
                 if (b.StartMs - a.StartMs >= 1 && b.StartMs < a.EndMs - 1 && ++n2 <= PerRuleCap)
                     Add(issues, track, d, CheckLevel.Error, Overlap, b.StartMs, true,
-                        $"El sostenido de {LaneName(inst, a.Lane)} sigue cuando llega la siguiente nota del mismo color: el juego corta una de las dos.");
+                        L.F($"El sostenido de {LaneName(inst, a.Lane)} sigue cuando llega la siguiente nota del mismo color: el juego corta una de las dos."));
         }
 
         var onsets = Onsets(notes);
@@ -179,7 +179,7 @@ public static class InstrumentCheck
                 int pads = lanes.Count(l => l != 0);
                 if (pads > DifficultyReducer.DrumPadsMax && ++n5 <= PerRuleCap)
                     Add(issues, track, d, CheckLevel.Error, Hands, on[0].StartMs, true,
-                        $"{pads} pads a la vez: con dos manos no se puede. Se quedan dos.");
+                        L.F($"{pads} pads a la vez: con dos manos no se puede. Se quedan dos."));
                 continue;
             }
             int limit = ChordLimit(inst, d);
@@ -187,14 +187,13 @@ public static class InstrumentCheck
             {
                 if (++n3 <= PerRuleCap)
                     Add(issues, track, d, CheckLevel.Warning, Chord, on[0].StartMs, d != Difficulty.Expert,
-                        $"Acorde de {lanes.Count} notas en {Name(d)}: ningún chart oficial pasa de {limit} aquí.");
+                        L.F($"Acorde de {lanes.Count} notas en {Name(d)}: ningún chart oficial pasa de {limit} aquí."));
                 continue;
             }
             if (strings && d is Difficulty.Hard or Difficulty.Medium && lanes.Count <= DifficultyReducer.ChordMax(inst, d)
                 && !DifficultyReducer.LegalChord(lanes, d).SequenceEqual(lanes) && ++n4 <= PerRuleCap)
                 Add(issues, track, d, CheckLevel.Warning, Shape, on[0].StartMs, true,
-                    $"Acorde {string.Join("+", lanes.Select(l => LaneName(inst, l)))} en {Name(d)}: " +
-                    "la mano tiene que abrirse demasiado para esta dificultad; los charts oficiales casi nunca lo usan.");
+                    L.X("Acorde {0} en {1}: la mano tiene que abrirse demasiado para esta dificultad; los charts oficiales casi nunca lo usan.", string.Join("+", lanes.Select(l => LaneName(inst, l))), Name(d)));
         }
 
         // 4. density: the busiest second, against the densest official charts
@@ -207,8 +206,7 @@ public static class InstrumentCheck
         }
         if (best > dense)
             Add(issues, track, d, CheckLevel.Warning, Dense, onsets[at][0].StartMs, false,
-                $"{best} notas en un segundo: más que cualquier chart oficial en {Name(d)} (hasta {dense}). " +
-                (d == Difficulty.Expert ? "Comprueba que no sobra un trémolo o una ráfaga." : "Si viene de un Expert editado, rehazla desde Expert."));
+                L.X("{0} notas en un segundo: más que cualquier chart oficial en {1} (hasta {2}). {3}", best, Name(d), dense, d == Difficulty.Expert ? L.T("Comprueba que no sobra un trémolo o una ráfaga.") : L.T("Si viene de un Expert editado, rehazla desde Expert.")));
 
         // 5. notes after the audio ends
         if (songEndMs > 0)
@@ -217,7 +215,7 @@ public static class InstrumentCheck
             foreach (var n in notes.Where(n => n.StartMs > songEndMs))
                 if (++n6 <= PerRuleCap)
                     Add(issues, track, d, CheckLevel.Error, AfterEnd, n.StartMs, true,
-                        "Nota después del final del audio: la canción termina antes de llegar a ella.");
+                        L.T("Nota después del final del audio: la canción termina antes de llegar a ella."));
         }
     }
 
@@ -230,7 +228,7 @@ public static class InstrumentCheck
             var onsets = OnsetTimes(Sorted(track, d));
             if (!IsStale(onsets, expertOnsets, out int missing)) continue;
             Add(issues, track, d, CheckLevel.Warning, Stale, onsets.First(t => !Near(expertOnsets, t, SameOnsetMs)), true,
-                $"El {100.0 * missing / onsets.Count:0} % de las notas de {Name(d)} no están en Expert: parece que Expert se editó después. Se puede rehacer desde Expert.");
+                L.F($"El {100.0 * missing / onsets.Count:0} % de las notas de {Name(d)} no están en Expert: parece que Expert se editó después. Se puede rehacer desde Expert."));
         }
     }
 
@@ -242,19 +240,19 @@ public static class InstrumentCheck
         var sp = track.PhrasesOf(PhraseKind.StarPower).OrderBy(p => p.StartMs).ToList();
         foreach (var p in sp.Where(p => !AnyNote(p)))
             Add(issues, track, Difficulty.Expert, CheckLevel.Error, SpEmpty, p.StartMs, true,
-                "Star Power sin ninguna nota dentro: no se puede ganar.");
+                L.T("Star Power sin ninguna nota dentro: no se puede ganar."));
         for (int i = 1; i < sp.Count; i++)
             if (sp[i].StartMs < sp[i - 1].EndMs - 1)
                 Add(issues, track, Difficulty.Expert, CheckLevel.Error, SpOverlap, sp[i].StartMs, true,
-                    "Dos frases de Star Power se solapan: el juego las cuenta mal.");
+                    L.T("Dos frases de Star Power se solapan: el juego las cuenta mal."));
 
         foreach (var p in track.PhrasesOf(PhraseKind.Solo).Where(p => !AnyNote(p)))
             Add(issues, track, Difficulty.Expert, CheckLevel.Warning, SoloEmpty, p.StartMs, true,
-                "Solo sin notas: el juego enseña el porcentaje de un solo que no existe.");
+                L.T("Solo sin notas: el juego enseña el porcentaje de un solo que no existe."));
 
         if (sp.Count == 0 && Onsets(expert).Count >= StarPowerMinOnsets)
             Add(issues, track, Difficulty.Expert, CheckLevel.Info, NoStarPower, expert[0].StartMs, true,
-                "Sin Star Power: el jugador nunca podrá activarlo en esta pista.");
+                L.T("Sin Star Power: el jugador nunca podrá activarlo en esta pista."));
     }
 
     // ── Fix ───────────────────────────────────────────────────────────
@@ -328,8 +326,8 @@ public static class InstrumentCheck
             }
         }
 
-        return done.Count == 0 ? "No había nada que se pudiera arreglar solo."
-            : "Arreglado: " + string.Join(" · ", done.Select(kv => $"{kv.Value} {FixNames[kv.Key]}")) + ". Ctrl+Z lo deshace.";
+        return done.Count == 0 ? L.T("No había nada que se pudiera arreglar solo.")
+            : L.X("Arreglado: {0}. Ctrl+Z lo deshace.", string.Join(" · ", done.Select(kv => $"{kv.Value} {FixNames[kv.Key]}")));
     }
 
     private static int FixDuplicates(IList<InstrumentNote> coll)
@@ -485,7 +483,7 @@ public static class InstrumentCheck
     private static string LaneName(InstrumentType inst, int lane)
     {
         var names = InstrumentMeta.LaneNames(inst);
-        return lane >= 0 && lane < names.Length ? names[lane].ToLowerInvariant() : $"carril {lane + 1}";
+        return lane >= 0 && lane < names.Length ? names[lane].ToLowerInvariant() : L.F($"carril {lane + 1}");
     }
 
     private static void Add(List<InstrumentIssue> issues, InstrumentTrack track, Difficulty d, CheckLevel level, string kind,

@@ -5,7 +5,7 @@ description: "What the program does, how a song is organised and where to start.
 
 Midi Charts AutoEditor is a chart editor for YARG and Clone Hero. Use it to fix a song you already have or to make one from scratch: lyrics, vocal notes, harmonies and instruments.
 
-The program's interface is in Spanish. This guide writes each button as you see it, with the translation next to it.
+The program is in English or Spanish. It uses your computer's language, and you can change it in **File → General settings**.
 
 ## The basics
 
@@ -39,7 +39,7 @@ If this is your first chart, this is enough to get going:
 4. **Check it** against the game's rules.
 5. **Export** to the game's song folder and play it.
 
-Inside the program, **Ayuda → Mini recorrido** (Help → Quick tour) sums up these steps and **Ayuda → Guía de uso (web)** (User guide) opens this guide.
+Inside the program, **Help → Mini tour** sums up these steps and **Help → User guide (web)** opens this guide.
 
 ## Good to know
 

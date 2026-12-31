@@ -20,7 +20,7 @@ public sealed class TrimSongViewModel : INotifyPropertyChanged
     private bool _fadeOut = true;
     private int _quality = 1;
     private bool _isBusy;
-    private string _status = "Indica cuánto quitar del principio y/o dónde debe acabar.";
+    private string _status = L.T("Indica cuánto quitar del principio y/o dónde debe acabar.");
     private string _log = "";
 
     public TrimSongViewModel(MainViewModel main)
@@ -49,7 +49,7 @@ public sealed class TrimSongViewModel : INotifyPropertyChanged
     private double Duration => _main.AudioDurationMs;
 
     public string SongInfo =>
-        $"Duración {MidiLyricService.FormatMs(Duration)}  ·  primera nota en {MidiLyricService.FormatMs(_main.FirstNoteMs)}  ·  última en {MidiLyricService.FormatMs(_main.LastNoteMs)}";
+        L.F($"Duración {MidiLyricService.FormatMs(Duration)}  ·  primera nota en {MidiLyricService.FormatMs(_main.FirstNoteMs)}  ·  última en {MidiLyricService.FormatMs(_main.LastNoteMs)}");
 
     public string FilesInfo
     {
@@ -57,7 +57,7 @@ public sealed class TrimSongViewModel : INotifyPropertyChanged
         {
             var files = SongAudioEditor.SongAudio(_main.SongFolder ?? "");
             var names = string.Join(", ", files.Select(System.IO.Path.GetFileName));
-            return files.Count == 0 ? "" : $"Se recortan {files.Count} archivo(s) de audio: {names}. Los originales se guardan en {SongAudioEditor.BackupFolder}.";
+            return files.Count == 0 ? "" : L.F($"Se recortan {files.Count} archivo(s) de audio: {names}. Los originales se guardan en {SongAudioEditor.BackupFolder}.");
         }
     }
 
@@ -124,7 +124,7 @@ public sealed class TrimSongViewModel : INotifyPropertyChanged
         set { _quality = Math.Clamp(value, 0, 2); OnPropertyChanged(); }
     }
 
-    public string[] QualityNames { get; } = ["Normal (~130 kbps)", "Alta (~160 kbps)", "Sin pérdida (.wav, ocupa mucho)"];
+    public string[] QualityNames { get; } = ["Normal (~130 kbps)", L.T("Alta (~160 kbps)"), L.T("Sin pérdida (.wav, ocupa mucho)")];
 
     /// <summary>The .ogg quality asked for; index 2 writes .wav and this is not used.</summary>
     private float QualityValue => _quality == 0 ? 0.4f : AudioEdit.MaxQuality;
@@ -145,22 +145,22 @@ public sealed class TrimSongViewModel : INotifyPropertyChanged
     }
 
     public string StartLabel => _startMs <= 0.5
-        ? "No se corta el principio"
-        : $"Corta en {MidiLyricService.FormatMs(SnappedStart)} (compás {_grid.Label(SnappedStart)})";
+        ? L.T("No se corta el principio")
+        : L.F($"Corta en {MidiLyricService.FormatMs(SnappedStart)} (compás {_grid.Label(SnappedStart)})");
 
     public string EndLabel => _endMs <= 0.5
-        ? "No se corta el final"
-        : $"Acaba en {MidiLyricService.FormatMs(SnappedEnd!.Value)} (compás {_grid.Label(SnappedEnd.Value)})";
+        ? L.T("No se corta el final")
+        : L.F($"Acaba en {MidiLyricService.FormatMs(SnappedEnd!.Value)} (compás {_grid.Label(SnappedEnd.Value)})");
 
     public string Summary
     {
         get
         {
             double newLength = (SnappedEnd ?? Duration) - SnappedStart;
-            if (newLength <= 0) return "El recorte no deja nada de canción.";
-            var parts = new List<string> { $"La canción pasa de {MidiLyricService.FormatMs(Duration)} a {MidiLyricService.FormatMs(newLength)}" };
+            if (newLength <= 0) return L.T("El recorte no deja nada de canción.");
+            var parts = new List<string> { L.F($"La canción pasa de {MidiLyricService.FormatMs(Duration)} a {MidiLyricService.FormatMs(newLength)}") };
             var (before, after) = _main.NotesOutside(SnappedStart, SnappedEnd);
-            if (before + after > 0) parts.Add($"se pierden {before + after} notas ({before} antes del corte, {after} después)");
+            if (before + after > 0) parts.Add(L.F($"se pierden {before + after} notas ({before} antes del corte, {after} después)"));
             return string.Join("  ·  ", parts);
         }
     }
@@ -171,14 +171,14 @@ public sealed class TrimSongViewModel : INotifyPropertyChanged
         {
             var lines = new List<string>();
             if (_startMs > 0.5 && _main.FirstNoteMs > 0 && SnappedStart > _main.FirstNoteMs)
-                lines.Add("El corte del principio se lleva notas por delante: revisa si es lo que quieres.");
+                lines.Add(L.T("El corte del principio se lleva notas por delante: revisa si es lo que quieres."));
             if (_endMs > 0.5 && SnappedEnd < _main.LastNoteMs)
-                lines.Add("El final se corta antes de la última nota del chart.");
+                lines.Add(L.T("El final se corta antes de la última nota del chart."));
             var folder = _main.SongFolder;
             if (folder is not null && System.IO.Directory.GetFiles(folder).Any(f => new[] { ".webm", ".mp4", ".avi", ".mpeg", ".mpg", ".ogv" }.Contains(System.IO.Path.GetExtension(f).ToLowerInvariant())))
-                lines.Add("El vídeo de fondo no se recorta: quedará desfasado.");
+                lines.Add(L.T("El vídeo de fondo no se recorta: quedará desfasado."));
             foreach (var opus in SongAudioEditor.Unreadable(folder ?? ""))
-                lines.Add($"{System.IO.Path.GetFileName(opus)} no se puede recortar (.opus): conviértelo a .ogg primero.");
+                lines.Add(L.F($"{System.IO.Path.GetFileName(opus)} no se puede recortar (.opus): conviértelo a .ogg primero."));
             return string.Join(Environment.NewLine, lines);
         }
     }
@@ -198,7 +198,7 @@ public sealed class TrimSongViewModel : INotifyPropertyChanged
         if (!_main.SaveBeforeFileWork()) return;
 
         IsBusy = true;
-        Status = "Recortando la canción…";
+        Status = L.T("Recortando la canción…");
         try
         {
             _main.ReleaseAudioFiles();
@@ -216,13 +216,13 @@ public sealed class TrimSongViewModel : INotifyPropertyChanged
 
             _main.ReloadSongFromDisk();
             foreach (var line in report.Lines) Append(line);
-            _main.Notify("Canción recortada  ·  " + report.Summary, ToastKind.Success);
+            _main.Notify(L.X("Canción recortada  ·  {0}", report.Summary), ToastKind.Success);
             Finished?.Invoke();
         }
         catch (Exception ex)
         {
             AppLog.Error("trim song", ex);
-            Status = "No se pudo recortar: " + ex.Message;
+            Status = L.X("No se pudo recortar: {0}", ex.Message);
             Append(Status);
             _main.ReloadSongFromDisk();
         }

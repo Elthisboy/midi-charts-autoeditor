@@ -1,3 +1,4 @@
+using MidiLyricEditor.Services;
 using System.Windows.Media;
 
 namespace MidiLyricEditor.Models;
@@ -12,22 +13,22 @@ public static class InstrumentMeta
 {
     public static string[] LaneNames(InstrumentType t) => t switch
     {
-        InstrumentType.Guitar => ["Verde", "Rojo", "Amarillo", "Azul", "Naranja"],
-        InstrumentType.Bass   => ["Verde", "Rojo", "Amarillo", "Azul", "Naranja"],
+        InstrumentType.Guitar => [L.T("Verde"), L.T("Rojo"), L.T("Amarillo"), L.T("Azul"), L.T("Naranja")],
+        InstrumentType.Bass   => [L.T("Verde"), L.T("Rojo"), L.T("Amarillo"), L.T("Azul"), L.T("Naranja")],
         // pro drums (MIDI 96–100): kick, red (snare), yellow, blue, green — yellow / blue / green are a cymbal
         // or, with a tom marker, a tom; the 6th lane only exists in five-lane charts
-        InstrumentType.Drums  => ["Bombo", "Rojo (caja)", "Amarillo", "Azul", "Verde", "5.º pad"],
-        InstrumentType.Keys   => ["Verde", "Rojo", "Amarillo", "Azul", "Naranja"],
-        _                     => ["Carril 1"],
+        InstrumentType.Drums  => [L.T("Bombo"), L.T("Rojo (caja)"), L.T("Amarillo"), L.T("Azul"), L.T("Verde"), L.T("5.º pad")],
+        InstrumentType.Keys   => [L.T("Verde"), L.T("Rojo"), L.T("Amarillo"), L.T("Azul"), L.T("Naranja")],
+        _                     => [L.T("Carril 1")],
     };
 
     /// <summary>Name shown in the track list and in the messages (the UI is in Spanish).</summary>
     public static string DisplayName(InstrumentType t) => t switch
     {
-        InstrumentType.Guitar => "Guitarra",
-        InstrumentType.Bass   => "Bajo",
-        InstrumentType.Drums  => "Batería",
-        InstrumentType.Keys   => "Teclado",
+        InstrumentType.Guitar => L.T("Guitarra"),
+        InstrumentType.Bass   => L.T("Bajo"),
+        InstrumentType.Drums  => L.T("Batería"),
+        InstrumentType.Keys   => L.T("Teclado"),
         _                     => t.ToString(),
     };
 

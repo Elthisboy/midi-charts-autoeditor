@@ -25,7 +25,7 @@ public partial class BatchImportWindow : Window
     {
         var dlg = new OpenFolderDialog
         {
-            Title = "Elegir la carpeta con las canciones de UltraStar",
+            Title = L.T("Elegir la carpeta con las canciones de UltraStar"),
             Multiselect = true,
             InitialDirectory = UltraStarLibrary(),
         };
@@ -39,8 +39,8 @@ public partial class BatchImportWindow : Window
         if ((sender as FrameworkElement)?.DataContext is not BatchSong song) return;
         var dlg = new OpenFileDialog
         {
-            Title = "Otro audio para " + song.Display,
-            Filter = "Audio|*.mp3;*.ogg;*.opus;*.wav;*.flac;*.m4a|Todos los archivos|*.*",
+            Title = L.X("Otro audio para {0}", song.Display),
+            Filter = L.T("Audio|*.mp3;*.ogg;*.opus;*.wav;*.flac;*.m4a|Todos los archivos|*.*"),
         };
         if (dlg.ShowDialog(this) == true) _vm.UseAudio(song, dlg.FileName);
     }
@@ -49,7 +49,7 @@ public partial class BatchImportWindow : Window
     {
         var dlg = new OpenFolderDialog
         {
-            Title = "Carpeta donde se guardarán las canciones convertidas",
+            Title = L.T("Carpeta donde se guardarán las canciones convertidas"),
             InitialDirectory = Directory.Exists(_vm.Destination) ? _vm.Destination : "",
         };
         if (dlg.ShowDialog(this) == true) _vm.Destination = dlg.FolderName;
@@ -70,8 +70,8 @@ public partial class BatchImportWindow : Window
     {
         if (_vm.IsBusy)
         {
-            var r = MessageBox.Show(this, "La conversión sigue en marcha. ¿Pararla y cerrar?",
-                                    "Convertir en lote", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            var r = MessageBox.Show(this, L.T("La conversión sigue en marcha. ¿Pararla y cerrar?"),
+                                    L.T("Convertir en lote"), MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (r != MessageBoxResult.Yes) { e.Cancel = true; return; }
             _vm.CancelCommand.Execute(null);
         }

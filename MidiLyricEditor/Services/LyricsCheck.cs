@@ -8,7 +8,7 @@ public enum LyricIssueKind { Header, Repeat, Marks, Long, Word }
 /// <summary>Something in a pasted lyrics text that the generator would sing wrong. <see cref="Line"/> is the 0-based text line.</summary>
 public sealed record LyricIssue(int Line, LyricIssueKind Kind, string Message)
 {
-    public string Label => $"Línea {Line + 1}: {Message}";
+    public string Label => L.F($"Línea {Line + 1}: {Message}");
 }
 
 /// <summary>
@@ -50,11 +50,11 @@ public static class LyricsCheck
             if (raw.Length == 0 || raw.StartsWith("//")) continue;
             if (IsHeader(raw))
             {
-                issues.Add(new(i, LyricIssueKind.Header, $"«{Short(raw)}» parece un encabezado de sección: se cantaría como letra. Bórralo (o pulsa «Arreglar letra»)."));
+                issues.Add(new(i, LyricIssueKind.Header, L.F($"«{Short(raw)}» parece un encabezado de sección: se cantaría como letra. Bórralo (o pulsa «Arreglar letra»).")));
                 continue;
             }
             if (Repeat.IsMatch(raw))
-                issues.Add(new(i, LyricIssueKind.Repeat, "marca de repetición («x2», «bis»): escribe la línea tantas veces como se canta."));
+                issues.Add(new(i, LyricIssueKind.Repeat, L.T("marca de repetición («x2», «bis»): escribe la línea tantas veces como se canta.")));
 
             var body = Prefix.Replace(raw, "", 1);
             var marks = UnbalancedMarks(body);
@@ -64,7 +64,7 @@ public static class LyricsCheck
             int n;
             try { n = Syllabifier.Count(plain, syl); } catch { n = 0; }
             if (n > LongSyllables)
-                issues.Add(new(i, LyricIssueKind.Long, $"frase muy larga ({n} sílabas): en el juego se lee mejor partida en dos líneas."));
+                issues.Add(new(i, LyricIssueKind.Long, L.F($"frase muy larga ({n} sílabas): en el juego se lee mejor partida en dos líneas.")));
 
             var odd = OddWord(plain);
             if (odd is not null) issues.Add(new(i, LyricIssueKind.Word, odd));
@@ -83,8 +83,8 @@ public static class LyricsCheck
                 case '(' or '[' or '{' or '<': stack.Push(c); break;
                 case ')' or ']' or '}' or '>':
                     char open = c switch { ')' => '(', ']' => '[', '}' => '{', _ => '<' };
-                    if (stack.Count == 0) return $"«{c}» cierra algo que no se abrió en esta línea (las marcas no pasan de una línea a otra).";
-                    if (stack.Peek() != open) return $"«{stack.Peek()}» se cierra con «{c}»: las marcas no cuadran.";
+                    if (stack.Count == 0) return L.F($"«{c}» cierra algo que no se abrió en esta línea (las marcas no pasan de una línea a otra).");
+                    if (stack.Peek() != open) return L.F($"«{stack.Peek()}» se cierra con «{c}»: las marcas no cuadran.");
                     stack.Pop();
                     break;
             }
@@ -93,7 +93,7 @@ public static class LyricsCheck
         {
             char o = stack.Peek();
             char close = o switch { '(' => ')', '[' => ']', '{' => '}', _ => '>' };
-            return $"falta cerrar «{o}» con «{close}»: la marca seguiría hasta el final de la línea.";
+            return L.F($"falta cerrar «{o}» con «{close}»: la marca seguiría hasta el final de la línea.");
         }
         return null;
     }
@@ -106,18 +106,18 @@ public static class LyricsCheck
             var w = tok.Trim(".,;:!?¡¿\"'«»“”‘’…—–".ToCharArray());
             if (w.Length == 0) continue;
             if (w.Any(char.IsDigit))
-                return $"«{Short(w)}» lleva cifras: escríbelo con letras como se canta (o pulsa «Arreglar letra»).";
+                return L.F($"«{Short(w)}» lleva cifras: escríbelo con letras como se canta (o pulsa «Arreglar letra»).");
             if (w.Contains("--") || w.StartsWith('-') || w.EndsWith('-'))
-                return $"«{Short(w)}»: guion suelto o doble; los guiones van entre sílabas («can-tan-do»).";
+                return L.F($"«{Short(w)}»: guion suelto o doble; los guiones van entre sílabas («can-tan-do»).");
             if (w.Contains('-') && w.Split('-').Any(p => p.Length > 0 && !p.Any(IsVowel)))
-                return $"«{Short(w)}»: hay una sílaba sin vocal; revisa dónde van los guiones.";
+                return L.F($"«{Short(w)}»: hay una sílaba sin vocal; revisa dónde van los guiones.");
             var letters = w.Replace("-", "").Replace("'", "");
             if (letters.Length >= 3 && !letters.Any(IsVowel) && letters.All(char.IsLetter) && !IsKnownNoVowel(letters))
-                return $"«{Short(w)}» no tiene vocales: ¿una sigla o una errata?";
+                return L.F($"«{Short(w)}» no tiene vocales: ¿una sigla o una errata?");
             if (!w.Contains('-') && letters.Length > 18)
-                return $"«{Short(w)}» es muy larga: ¿faltan espacios?";
+                return L.F($"«{Short(w)}» es muy larga: ¿faltan espacios?");
             if (w.IndexOfAny(['*', '/', '\\', '=', '_', '@', '$', '%']) >= 0)
-                return $"«{Short(w)}» lleva símbolos que no se cantan.";
+                return L.F($"«{Short(w)}» lleva símbolos que no se cantan.");
         }
         return null;
     }

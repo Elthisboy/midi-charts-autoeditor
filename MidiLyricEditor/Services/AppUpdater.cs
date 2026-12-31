@@ -94,12 +94,12 @@ public sealed class AppUpdater(HttpClient http, string appDir, Version current)
     /// <summary>Downloads, checks and unpacks a version. Nothing of the program in use is touched.</summary>
     public async Task DownloadAsync(AppRelease release, IProgress<double>? progress, CancellationToken ct)
     {
-        if (release.Sha256.Length != 64 || release.Size is <= 0 or > MaxSize) throw new InvalidDataException("GitHub no da la suma de comprobación del archivo.");
+        if (release.Sha256.Length != 64 || release.Size is <= 0 or > MaxSize) throw new InvalidDataException(L.T("GitHub no da la suma de comprobación del archivo."));
         Directory.CreateDirectory(Root);
         // another window of the program may be downloading it too
         await using var gate = new FileStream(Path.Combine(Root, ".descarga"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
         if (Ready() == release.Version) return;
-        if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(Root))!).AvailableFreeSpace < release.Size * 5) throw new IOException("no hay espacio en el disco");
+        if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(Root))!).AvailableFreeSpace < release.Size * 5) throw new IOException(L.T("no hay espacio en el disco"));
         File.Delete(Path.Combine(Root, "lista.txt"));
         if (Directory.Exists(NewDir)) Directory.Delete(NewDir, true);
         var zip = Path.Combine(Root, "descarga.zip");
@@ -114,19 +114,19 @@ public sealed class AppUpdater(HttpClient http, string appDir, Version current)
                 long got = 0;
                 for (int n; (n = await from.ReadAsync(buf, ct)) > 0;)
                 {
-                    if ((got += n) > release.Size) throw new InvalidDataException("La descarga no coincide con la publicada.");
+                    if ((got += n) > release.Size) throw new InvalidDataException(L.T("La descarga no coincide con la publicada."));
                     await to.WriteAsync(buf.AsMemory(0, n), ct);
                     progress?.Report(100.0 * got / release.Size);
                 }
             }
             await using (var f = File.OpenRead(zip))
                 if (Convert.ToHexString(await SHA256.HashDataAsync(f, ct)).ToLowerInvariant() != release.Sha256)
-                    throw new InvalidDataException("La descarga no coincide con la publicada.");
+                    throw new InvalidDataException(L.T("La descarga no coincide con la publicada."));
             var tmp = Path.Combine(Root, "zip");
             if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
             await Task.Run(() => ZipFile.ExtractToDirectory(zip, tmp), ct);
             var exe = Directory.EnumerateFiles(tmp, ExeName, SearchOption.AllDirectories).FirstOrDefault()
-                      ?? throw new InvalidDataException("El zip no trae el programa.");
+                      ?? throw new InvalidDataException(L.T("El zip no trae el programa."));
             Directory.Move(Path.GetDirectoryName(exe)!, NewDir);
             if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
             File.WriteAllText(Path.Combine(Root, "lista.txt"), release.Version.ToString());

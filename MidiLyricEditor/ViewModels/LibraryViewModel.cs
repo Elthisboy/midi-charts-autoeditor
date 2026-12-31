@@ -44,25 +44,25 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
 
     private static readonly Filter[] Filters =
     [
-        new("Todas", _ => true),
-        new("Con algún problema", s => s.Issues.Any(i => i.Level != CheckLevel.Info)),
-        new("No se pueden jugar", Has(LibraryProblem.Unplayable)),
-        new("Audio de mala calidad", Has(LibraryProblem.BadAudio, LibraryProblem.FairAudio)),
-        new("Faltan dificultades", Has(LibraryProblem.Difficulties, LibraryProblem.NoExpert)),
-        new("Carátula que falta o es mala", Has(LibraryProblem.NoCover, LibraryProblem.PoorCover)),
-        new("Se pueden aligerar", s => s.SavingBytes > 0),
-        new("Notas después del audio", Has(LibraryProblem.LateNotes)),
-        new("Sin Star Power", Has(LibraryProblem.NoStarPower)),
-        new("Datos que faltan (song.ini)", Has(LibraryProblem.Metadata)),
-        new("Repetidas", Has(LibraryProblem.Duplicate)),
-        new("Audio .opus", Has(LibraryProblem.Opus)),
+        new(L.T("Todas"), _ => true),
+        new(L.T("Con algún problema"), s => s.Issues.Any(i => i.Level != CheckLevel.Info)),
+        new(L.T("No se pueden jugar"), Has(LibraryProblem.Unplayable)),
+        new(L.T("Audio de mala calidad"), Has(LibraryProblem.BadAudio, LibraryProblem.FairAudio)),
+        new(L.T("Faltan dificultades"), Has(LibraryProblem.Difficulties, LibraryProblem.NoExpert)),
+        new(L.T("Carátula que falta o es mala"), Has(LibraryProblem.NoCover, LibraryProblem.PoorCover)),
+        new(L.T("Se pueden aligerar"), s => s.SavingBytes > 0),
+        new(L.T("Notas después del audio"), Has(LibraryProblem.LateNotes)),
+        new(L.T("Sin Star Power"), Has(LibraryProblem.NoStarPower)),
+        new(L.T("Datos que faltan (song.ini)"), Has(LibraryProblem.Metadata)),
+        new(L.T("Repetidas"), Has(LibraryProblem.Duplicate)),
+        new(L.T("Audio .opus"), Has(LibraryProblem.Opus)),
     ];
 
     private readonly Func<string?> _openSong;
     private readonly LibraryAudioCache _cache;
     private readonly StringBuilder _log = new();
     private CancellationTokenSource? _cts;
-    private string _root = "", _stage = "Elige la carpeta donde están tus canciones: se analizan todas y no se cambia nada hasta que pulses «Arreglar».";
+    private string _root = "", _stage = L.T("Elige la carpeta donde están tus canciones: se analizan todas y no se cambia nada hasta que pulses «Arreglar».");
     private double _progress;
     private bool _busy;
     private int _filter;
@@ -107,17 +107,17 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<LibraryFixOption> Fixes { get; } =
     [
-        new([LibraryProblem.Difficulties], "Crear las dificultades que faltan desde Experto",
-            "Solo las que están vacías: las que ya existen no se tocan. El chart anterior queda en el historial de versiones", true),
-        new([LibraryProblem.NoCover, LibraryProblem.PoorCover], "Buscar una carátula mejor en Internet",
-            "Busca en Deezer (se le envían el artista, el título y el álbum). Solo se cambia si artista y título coinciden y la imagen es más grande que la actual", false),
-        new([LibraryProblem.Metadata], "Completar song.ini (título, artista, duración)", "Con el nombre de la carpeta y la duración del audio. Lo que ya está escrito no cambia", true),
-        new([LibraryProblem.NoStarPower], "Poner Star Power donde no hay", "Frases repartidas como en los charts oficiales", false),
-        new([LibraryProblem.LosslessAudio], "Comprimir el audio .wav y .flac", "A .ogg de unos 160 kbps. La sincronía se comprueba antes de cambiar nada", true),
-        new([LibraryProblem.HeavyCover], "Aligerar las carátulas muy pesadas", "Como mucho 1024 píxeles, en .jpg", true),
-        new([LibraryProblem.HighBitrate], "Recomprimir el audio de más de 224 kbps", "A unos 160 kbps: ocupa menos, pero pierde un poco de calidad", false),
-        new([LibraryProblem.Video], "Apartar los videos de fondo", "La canción se juega igual, sin video", false),
-        new([LibraryProblem.Leftovers], "Apartar los archivos que el juego no usa", "Paquetes de Rock Band de los que salió el chart, copias .bak y restos de otros programas", false),
+        new([LibraryProblem.Difficulties], L.T("Crear las dificultades que faltan desde Experto"),
+            L.T("Solo las que están vacías: las que ya existen no se tocan. El chart anterior queda en el historial de versiones"), true),
+        new([LibraryProblem.NoCover, LibraryProblem.PoorCover], L.T("Buscar una carátula mejor en Internet"),
+            L.T("Busca en Deezer (se le envían el artista, el título y el álbum). Solo se cambia si artista y título coinciden y la imagen es más grande que la actual"), false),
+        new([LibraryProblem.Metadata], L.T("Completar song.ini (título, artista, duración)"), L.T("Con el nombre de la carpeta y la duración del audio. Lo que ya está escrito no cambia"), true),
+        new([LibraryProblem.NoStarPower], L.T("Poner Star Power donde no hay"), L.T("Frases repartidas como en los charts oficiales"), false),
+        new([LibraryProblem.LosslessAudio], L.T("Comprimir el audio .wav y .flac"), L.T("A .ogg de unos 160 kbps. La sincronía se comprueba antes de cambiar nada"), true),
+        new([LibraryProblem.HeavyCover], L.T("Aligerar las carátulas muy pesadas"), L.T("Como mucho 1024 píxeles, en .jpg"), true),
+        new([LibraryProblem.HighBitrate], L.T("Recomprimir el audio de más de 224 kbps"), L.T("A unos 160 kbps: ocupa menos, pero pierde un poco de calidad"), false),
+        new([LibraryProblem.Video], L.T("Apartar los videos de fondo"), L.T("La canción se juega igual, sin video"), false),
+        new([LibraryProblem.Leftovers], L.T("Apartar los archivos que el juego no usa"), L.T("Paquetes de Rock Band de los que salió el chart, copias .bak y restos de otros programas"), false),
     ];
 
     // ── state ─────────────────────────────────────────────────────────
@@ -145,9 +145,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         {
             if (Songs.Count == 0) return "";
             long saving = Songs.Sum(s => s.SavingBytes);
-            return $"{Songs.Count} canciones · {LibraryCheck.Mb(Songs.Sum(s => s.Bytes))}"
-                 + (saving > 100_000 ? $" · se pueden ahorrar {LibraryCheck.Mb(saving)}" : "")
-                 + $" · {Songs.Count(s => s.Issues.Any(i => i.Level != CheckLevel.Info))} con algún problema · {MarkedCount} marcadas";
+            return L.X("{0} canciones · {1}{2} · {3} con algún problema · {4} marcadas", Songs.Count, LibraryCheck.Mb(Songs.Sum(s => s.Bytes)), saving > 100_000 ? L.F($" · se pueden ahorrar {LibraryCheck.Mb(saving)}") : "", Songs.Count(s => s.Issues.Any(i => i.Level != CheckLevel.Info)), MarkedCount);
         }
     }
 
@@ -168,11 +166,11 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         Progress = 0;
         try
         {
-            Stage = "Buscando canciones…";
+            Stage = L.T("Buscando canciones…");
             var folders = await Task.Run(() => LibraryCheck.FindSongs(root, ct), ct);
             if (folders.Count == 0)
             {
-                Stage = "En esa carpeta no hay canciones de YARG / Clone Hero (para karaokes de UltraStar usa «Convertir karaokes de UltraStar en lote»).";
+                Stage = L.T("En esa carpeta no hay canciones de YARG / Clone Hero (para karaokes de UltraStar usa «Convertir karaokes de UltraStar en lote»).");
                 return;
             }
             // the files of every song first: the list is useful in seconds, the audio takes minutes
@@ -181,7 +179,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
                 var part = folders.Skip(i).Take(40).ToList();
                 foreach (var s in await Task.Run(() => InParallel(part, TryRead, ct), ct)) if (s is not null) Songs.Add(s);
                 Progress = 100.0 * Songs.Count / folders.Count;
-                Stage = $"Leyendo charts y carátulas: {Songs.Count} de {folders.Count}";
+                Stage = L.F($"Leyendo charts y carátulas: {Songs.Count} de {folders.Count}");
                 RaiseCounts(filters: i % 400 == 0);
             }
             LibraryCheck.MarkDuplicates(Songs);
@@ -197,16 +195,16 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
                 int done = i + part.Count;
                 Progress = 100.0 * done / all.Count;
                 double left = clock.Elapsed.TotalSeconds / done * (all.Count - done);
-                Stage = $"Escuchando el audio: {done} de {all.Count}" + (clock.Elapsed.TotalSeconds > 5 && left > 5 ? $" · quedan {Span(left)}" : "");
+                Stage = L.X("Escuchando el audio: {0} de {1}{2}", done, all.Count, clock.Elapsed.TotalSeconds > 5 && left > 5 ? L.F($" · quedan {Span(left)}") : "");
                 RaiseCounts(filters: i % 80 == 0);
             }
-            Stage = "Análisis terminado. Marca canciones, elige qué arreglar y pulsa «Arreglar».";
+            Stage = L.T("Análisis terminado. Marca canciones, elige qué arreglar y pulsa «Arreglar».");
         }
-        catch (OperationCanceledException) { Stage = "Análisis parado: las canciones con el audio «pendiente» no se han escuchado."; }
+        catch (OperationCanceledException) { Stage = L.T("Análisis parado: las canciones con el audio «pendiente» no se han escuchado."); }
         catch (Exception ex)
         {
             AppLog.Error("library", ex);
-            Stage = "No se pudo analizar la carpeta: " + ex.Message;
+            Stage = L.X("No se pudo analizar la carpeta: {0}", ex.Message);
         }
         finally
         {
@@ -292,10 +290,10 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         {
             foreach (var song in queue)
             {
-                Stage = $"Arreglando {done + 1} de {queue.Count}: {song.Display}";
+                Stage = L.F($"Arreglando {done + 1} de {queue.Count}: {song.Display}");
                 if (_openSong() is { } open && string.Equals(Path.GetFullPath(open).TrimEnd('\\'), Path.GetFullPath(song.Folder).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
                 {
-                    song.Status = "abierta en el editor: no se toca";
+                    song.Status = L.T("abierta en el editor: no se toca");
                     warned++;
                 }
                 else
@@ -307,7 +305,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
                     {
                         // what is on the disk now, also when it was stopped halfway
                         await Task.Run(() => { LibraryCheck.ReadFiles(song); TryAudio(song, CancellationToken.None); });
-                        song.Status = said.Count > 0 ? string.Join(" · ", said) : "parada";
+                        song.Status = said.Count > 0 ? string.Join(" · ", said) : L.T("parada");
                         song.Refresh();
                     }
                     if (said.Any(t => t.StartsWith('⚠'))) warned++;
@@ -316,13 +314,13 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
                 Progress = 100.0 * ++done / queue.Count;
                 RaiseCounts();
             }
-            Stage = Result("Listo");
+            Stage = Result(L.T("Listo"));
         }
-        catch (OperationCanceledException) { Stage = Result("Parado"); }
+        catch (OperationCanceledException) { Stage = Result(L.T("Parado")); }
         catch (Exception ex)
         {
             AppLog.Error("library fix", ex);
-            Stage = "Se paró por un error: " + ex.Message;
+            Stage = L.X("Se paró por un error: {0}", ex.Message);
         }
         finally
         {
@@ -335,9 +333,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         string Result(string how)
         {
             long saved = before - queue.Sum(s => s.Bytes);
-            return $"{how}: {done} de {queue.Count} canciones" + (saved > 100_000 ? $", {LibraryCheck.Mb(saved)} menos en la biblioteca" : "")
-                 + (warned > 0 ? $" · {warned} con avisos (mira la columna «Resultado»)" : "")
-                 + (Directory.Exists(fix.RemovedFolder) ? $". Lo que salió está en «{fix.RemovedFolder}»: bórralo tú cuando compruebes que todo va bien." : ".");
+            return L.X("{0}: {1} de {2} canciones{3}{4}{5}", how, done, queue.Count, saved > 100_000 ? L.F($", {LibraryCheck.Mb(saved)} menos en la biblioteca") : "", warned > 0 ? L.F($" · {warned} con avisos (mira la columna «Resultado»)") : "", Directory.Exists(fix.RemovedFolder) ? L.F($". Lo que salió está en «{fix.RemovedFolder}»: bórralo tú cuando compruebes que todo va bien.") : ".");
         }
     }
 

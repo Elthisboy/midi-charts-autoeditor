@@ -1,36 +1,18 @@
 <Window x:Class="MidiLyricEditor.ProjectSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Ajustes del proyecto (song.ini)"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:MidiLyricEditor.Services"
+        Title="{l:T 'Ajustes del proyecto (song.ini)'}"
         Width="760" SizeToContent="Height"
         MinWidth="640"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource Win.Bg}">
+        Background="{DynamicResource Win.Bg}"
+        Foreground="{DynamicResource Text.Fg}" FontFamily="{StaticResource UiFont}" FontSize="{StaticResource T.Note}" UseLayoutRounding="True">
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
-        <Style x:Key="SectionTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{StaticResource Text.Dim}" />
-            <Setter Property="Margin" Value="0,0,0,6" />
-        </Style>
-        <Style x:Key="Section" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource Panel.Bg}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="Padding" Value="12,10" />
-            <Setter Property="Margin" Value="0,0,0,8" />
-        </Style>
-        <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="{StaticResource Text.Faint}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
         <Style x:Key="Lbl" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Text.Dim}" />
+            <Setter Property="Foreground" Value="{DynamicResource Text.Dim}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="0,0,8,0" />
         </Style>
@@ -47,7 +29,7 @@
     <StackPanel Margin="14">
         <Border Style="{StaticResource Section}">
             <StackPanel>
-                <TextBlock Text="1 · CRÉDITOS" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="{l:T 'Créditos'}" Style="{StaticResource SectionTitle}" />
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
@@ -55,29 +37,29 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Título:" Style="{StaticResource Lbl}" />
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{l:T 'Título:'}" Style="{StaticResource Lbl}" />
                     <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Titulo" />
-                    <TextBlock Grid.Row="0" Grid.Column="2" Text="Artista:" Style="{StaticResource Lbl}" />
+                    <TextBlock Grid.Row="0" Grid.Column="2" Text="{l:T 'Artista:'}" Style="{StaticResource Lbl}" />
                     <TextBox Grid.Row="0" Grid.Column="3" Style="{StaticResource Field}" Text="{Binding Artist, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Artista" />
-                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Álbum:" Style="{StaticResource Lbl}" />
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{l:T 'Álbum:'}" Style="{StaticResource Lbl}" />
                     <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding Album}" />
-                    <TextBlock Grid.Row="1" Grid.Column="2" Text="Género:" Style="{StaticResource Lbl}" />
+                    <TextBlock Grid.Row="1" Grid.Column="2" Text="{l:T 'Género:'}" Style="{StaticResource Lbl}" />
                     <TextBox Grid.Row="1" Grid.Column="3" Style="{StaticResource Field}" Text="{Binding Genre}" />
-                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Año:" Style="{StaticResource Lbl}" />
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="{l:T 'Año:'}" Style="{StaticResource Lbl}" />
                     <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding Year}" />
-                    <TextBlock Grid.Row="2" Grid.Column="2" Text="Charter:" Style="{StaticResource Lbl}" />
+                    <TextBlock Grid.Row="2" Grid.Column="2" Text="{l:T 'Charter:'}" Style="{StaticResource Lbl}" />
                     <TextBox Grid.Row="2" Grid.Column="3" Style="{StaticResource Field}" Text="{Binding Charter}" AutomationProperties.Name="Charter" />
-                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Frase de carga:" Style="{StaticResource Lbl}" />
-                    <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding LoadingPhrase}" ToolTip="Texto que muestra el juego mientras carga la canción" />
-                    <TextBlock Grid.Row="3" Grid.Column="2" Text="Icono:" Style="{StaticResource Lbl}" />
-                    <TextBox Grid.Row="3" Grid.Column="3" Style="{StaticResource Field}" Text="{Binding Icon}" ToolTip="Icono de la fuente en el juego (p. ej. rb3, gh, custom); vacío = ninguno" />
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="{l:T 'Frase de carga:'}" Style="{StaticResource Lbl}" />
+                    <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding LoadingPhrase}" ToolTip="{l:T 'Texto que muestra el juego mientras carga la canción'}" />
+                    <TextBlock Grid.Row="3" Grid.Column="2" Text="{l:T 'Icono:'}" Style="{StaticResource Lbl}" />
+                    <TextBox Grid.Row="3" Grid.Column="3" Style="{StaticResource Field}" Text="{Binding Icon}" ToolTip="{l:T 'Icono de la fuente en el juego (p. ej. rb3, gh, custom); vacío = ninguno'}" />
                 </Grid>
             </StackPanel>
         </Border>
 
         <Border Style="{StaticResource Section}">
             <StackPanel>
-                <TextBlock Text="2 · TIEMPOS" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="{l:T 'Tiempos'}" Style="{StaticResource SectionTitle}" />
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
@@ -85,19 +67,19 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Delay (ms):" Style="{StaticResource Lbl}" />
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{l:T 'Delay (ms):'}" Style="{StaticResource Lbl}" />
                     <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding Delay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Delay"
-                             ToolTip="Retraso del audio respecto al chart (positivo: el audio empieza más tarde)" />
+                             ToolTip="{l:T 'Retraso del audio respecto al chart (positivo: el audio empieza más tarde)'}" />
                     <TextBlock Grid.Row="0" Grid.Column="2" Text="Preview (ms):" Style="{StaticResource Lbl}" />
                     <TextBox Grid.Row="0" Grid.Column="3" Style="{StaticResource Field}" Text="{Binding PreviewStart, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Preview"
-                             ToolTip="Dónde empieza la vista previa en el menú del juego (preview_start_time); vacío = el juego elige" />
-                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Duración (ms):" Style="{StaticResource Lbl}" />
+                             ToolTip="{l:T 'Dónde empieza la vista previa en el menú del juego (preview_start_time); vacío = el juego elige'}" />
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{l:T 'Duración (ms):'}" Style="{StaticResource Lbl}" />
                     <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding SongLength, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SongLength"
-                             ToolTip="song_length: lo que el juego muestra como duración; se rellena solo con la del audio si está vacío" />
+                             ToolTip="{l:T 'song_length: lo que el juego muestra como duración; se rellena solo con la del audio si está vacío'}" />
                     <StackPanel Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Orientation="Horizontal">
                         <TextBlock Text="{Binding SongLengthInfo}" Style="{StaticResource Lbl}" MinWidth="60" />
-                        <Button Command="{Binding LengthCommand}" Style="{StaticResource TbBtn}" Margin="0,2,12,2" Content="Leer del audio" AutomationProperties.Name="Duracion"
-                                ToolTip="Lee la duración del audio más largo de la carpeta" />
+                        <Button Command="{Binding LengthCommand}" Style="{StaticResource TbBtn}" Margin="0,2,12,2" Content="{l:T 'Leer del audio'}" AutomationProperties.Name="Duracion"
+                                ToolTip="{l:T 'Lee la duración del audio más largo de la carpeta'}" />
                     </StackPanel>
                 </Grid>
             </StackPanel>
@@ -105,43 +87,43 @@
 
         <Border Style="{StaticResource Section}">
             <StackPanel>
-                <TextBlock Text="3 · DIFICULTADES (0–6, «Sin pista» oculta el instrumento)" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="{l:T 'Dificultades (0–6, «Sin pista» oculta el instrumento)'}" Style="{StaticResource SectionTitle}" />
                 <WrapPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,8,4"><TextBlock Text="Banda:" Style="{StaticResource Lbl}" /><ComboBox ItemsSource="{Binding DiffLevels}" SelectedValue="{Binding DiffBand}" SelectedValuePath="Key" DisplayMemberPath="Value" Style="{StaticResource Diff}" /></StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,8,4"><TextBlock Text="Voz:" Style="{StaticResource Lbl}" /><ComboBox ItemsSource="{Binding DiffLevels}" SelectedValue="{Binding DiffVocals}" SelectedValuePath="Key" DisplayMemberPath="Value" AutomationProperties.Name="DifVoz" Style="{StaticResource Diff}" /></StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,8,4"><TextBlock Text="Armonías:" Style="{StaticResource Lbl}" /><ComboBox ItemsSource="{Binding DiffLevels}" SelectedValue="{Binding DiffVocalsHarm}" SelectedValuePath="Key" DisplayMemberPath="Value" Style="{StaticResource Diff}" /></StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,8,4"><TextBlock Text="Guitarra:" Style="{StaticResource Lbl}" /><ComboBox ItemsSource="{Binding DiffLevels}" SelectedValue="{Binding DiffGuitar}" SelectedValuePath="Key" DisplayMemberPath="Value" Style="{StaticResource Diff}" /></StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,8,4"><TextBlock Text="Bajo:" Style="{StaticResource Lbl}" /><ComboBox ItemsSource="{Binding DiffLevels}" SelectedValue="{Binding DiffBass}" SelectedValuePath="Key" DisplayMemberPath="Value" Style="{StaticResource Diff}" /></StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,8,4"><TextBlock Text="Batería:" Style="{StaticResource Lbl}" /><ComboBox ItemsSource="{Binding DiffLevels}" SelectedValue="{Binding DiffDrums}" SelectedValuePath="Key" DisplayMemberPath="Value" Style="{StaticResource Diff}" /></StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,8,4"><TextBlock Text="Teclado:" Style="{StaticResource Lbl}" /><ComboBox ItemsSource="{Binding DiffLevels}" SelectedValue="{Binding DiffKeys}" SelectedValuePath="Key" DisplayMemberPath="Value" Style="{StaticResource Diff}" /></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,8,4"><TextBlock Text="{l:T 'Banda:'}" Style="{StaticResource Lbl}" /><ComboBox ItemsSource="{Binding DiffLevels}" SelectedValue="{Binding DiffBand}" SelectedValuePath="Key" DisplayMemberPath="Value" Style="{StaticResource Diff}" /></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,8,4"><TextBlock Text="{l:T 'Voz:'}" Style="{StaticResource Lbl}" /><ComboBox ItemsSource="{Binding DiffLevels}" SelectedValue="{Binding DiffVocals}" SelectedValuePath="Key" DisplayMemberPath="Value" AutomationProperties.Name="DifVoz" Style="{StaticResource Diff}" /></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,8,4"><TextBlock Text="{l:T 'Armonías:'}" Style="{StaticResource Lbl}" /><ComboBox ItemsSource="{Binding DiffLevels}" SelectedValue="{Binding DiffVocalsHarm}" SelectedValuePath="Key" DisplayMemberPath="Value" Style="{StaticResource Diff}" /></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,8,4"><TextBlock Text="{l:T 'Guitarra:'}" Style="{StaticResource Lbl}" /><ComboBox ItemsSource="{Binding DiffLevels}" SelectedValue="{Binding DiffGuitar}" SelectedValuePath="Key" DisplayMemberPath="Value" Style="{StaticResource Diff}" /></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,8,4"><TextBlock Text="{l:T 'Bajo:'}" Style="{StaticResource Lbl}" /><ComboBox ItemsSource="{Binding DiffLevels}" SelectedValue="{Binding DiffBass}" SelectedValuePath="Key" DisplayMemberPath="Value" Style="{StaticResource Diff}" /></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,8,4"><TextBlock Text="{l:T 'Batería:'}" Style="{StaticResource Lbl}" /><ComboBox ItemsSource="{Binding DiffLevels}" SelectedValue="{Binding DiffDrums}" SelectedValuePath="Key" DisplayMemberPath="Value" Style="{StaticResource Diff}" /></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,8,4"><TextBlock Text="{l:T 'Teclado:'}" Style="{StaticResource Lbl}" /><ComboBox ItemsSource="{Binding DiffLevels}" SelectedValue="{Binding DiffKeys}" SelectedValuePath="Key" DisplayMemberPath="Value" Style="{StaticResource Diff}" /></StackPanel>
                 </WrapPanel>
                 <DockPanel Margin="0,4,0,0">
-                    <Button DockPanel.Dock="Right" Command="{Binding EstimateCommand}" Style="{StaticResource TbBtn}" AutomationProperties.Name="Estimar" ToolTip="Pone una nota a cada pista que tiene notas en el chart (por densidad en Expert) y «Sin pista» a las vacías">
+                    <Button DockPanel.Dock="Right" Command="{Binding EstimateCommand}" Style="{StaticResource TbBtn}" AutomationProperties.Name="Estimar" ToolTip="{l:T 'Pone una nota a cada pista que tiene notas en el chart (por densidad en Expert) y «Sin pista» a las vacías'}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE9D9;" Style="{StaticResource IconText}" />
-                            <TextBlock Text="Estimar desde el chart" />
+                            <TextBlock Text="{l:T 'Estimar desde el chart'}" />
                         </StackPanel>
                     </Button>
-                    <CheckBox Content="Pro drums (toms marcados)" IsChecked="{Binding ProDrums}" VerticalAlignment="Center" Foreground="{StaticResource Text.Fg}" />
+                    <CheckBox Content="{l:T 'Pro drums (toms marcados)'}" IsChecked="{Binding ProDrums}" VerticalAlignment="Center" Foreground="{DynamicResource Text.Fg}" />
                 </DockPanel>
             </StackPanel>
         </Border>
 
         <TextBlock Text="{Binding OtherKeys}" Style="{StaticResource Hint}" Margin="0,0,0,6" />
         <TextBlock Text="{Binding FolderInfo}" Style="{StaticResource Hint}" Margin="0,0,0,6" />
-        <TextBlock Text="{Binding Status}" Style="{StaticResource Hint}" Foreground="{StaticResource Text.Fg}" Margin="0,0,0,8" />
+        <TextBlock Text="{Binding Status}" Style="{StaticResource Hint}" Foreground="{DynamicResource Text.Fg}" Margin="0,0,0,8" />
 
         <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button Command="{Binding SaveCommand}" Style="{StaticResource BigBtn}" Margin="0,0,8,0" MinWidth="150" AutomationProperties.Name="Guardar">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE74E;" Style="{StaticResource IconText}" />
-                        <TextBlock Text="Guardar song.ini" />
+                        <TextBlock Text="{l:T 'Guardar song.ini'}" />
                     </StackPanel>
                 </Button>
-                <Button Click="OnClose" Style="{StaticResource TbBtn}" MinWidth="90" Content="Cerrar" />
+                <Button Click="OnClose" Style="{StaticResource TbBtn}" MinWidth="90" Content="{l:T 'Cerrar'}" />
             </StackPanel>
-            <TextBlock Text="Se escribe song.ini en la carpeta de la canción; el resto de claves se conservan. Exportar canción usa estos mismos datos." Style="{StaticResource Hint}" VerticalAlignment="Center" />
+            <TextBlock Text="{l:T 'Se guarda en el song.ini de la canción. «Exportar» usa estos datos.'}" Style="{StaticResource Hint}" VerticalAlignment="Center" />
         </DockPanel>
     </StackPanel>
 </Window>

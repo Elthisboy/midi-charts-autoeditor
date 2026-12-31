@@ -62,9 +62,9 @@ public class PhraseRowViewModel : INotifyPropertyChanged
         get
         {
             int s = SyllableCount, n = NoteCount;
-            if (!IsChanged) return $"{n} notas";
-            if (s == n) return $"{s} sílabas = {n} notas";
-            return s > n ? $"{s} sílabas · {n} notas → se dividirán {s - n}" : $"{s} sílabas · {n} notas → se unirán {n - s}";
+            if (!IsChanged) return L.F($"{n} notas");
+            if (s == n) return L.F($"{s} sílabas = {n} notas");
+            return s > n ? L.F($"{s} sílabas · {n} notas → se dividirán {s - n}") : L.F($"{s} sílabas · {n} notas → se unirán {n - s}");
         }
     }
 
@@ -213,8 +213,8 @@ public class PhraseEditorViewModel : INotifyPropertyChanged
         (ApplyAllCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (UndoCommand as RelayCommand)?.RaiseCanExecuteChanged();
         Summary = groups.Count == 0
-            ? "Esta voz no tiene notas. Importa una melodía desde un MIDI (Ctrl+Shift+I), copia otra voz o dibuja notas en el piano roll (Ctrl+M)."
-            : $"{groups.Count} frases · {NoteTotal} notas";
+            ? L.T("Esta voz no tiene notas. Importa una melodía desde un MIDI (Ctrl+Shift+I), copia otra voz o dibuja notas en el piano roll (Ctrl+M).")
+            : L.F($"{groups.Count} frases · {NoteTotal} notas");
     }
 
     /// <summary>Distributes pasted lines (one per phrase) over the rows in order.</summary>
@@ -226,8 +226,8 @@ public class PhraseEditorViewModel : INotifyPropertyChanged
             Rows[i].NewText = lines[i];
         (ApplyAllCommand as RelayCommand)?.RaiseCanExecuteChanged();
         Summary = lines.Count == Rows.Count
-            ? $"{lines.Count} líneas asignadas a {Rows.Count} frases."
-            : $"{lines.Count} líneas para {Rows.Count} frases — revisa el reparto antes de aplicar.";
+            ? L.F($"{lines.Count} líneas asignadas a {Rows.Count} frases.")
+            : L.F($"{lines.Count} líneas para {Rows.Count} frases — revisa el reparto antes de aplicar.");
     }
 
     public void Apply(PhraseRowViewModel row)
@@ -258,7 +258,7 @@ public class PhraseEditorViewModel : INotifyPropertyChanged
         }
         finally { _applying = false; }
         RebindAll();
-        Summary = $"{applied} frases aplicadas. Revisa tiempos y tonos en el piano roll (Ctrl+M).";
+        Summary = L.F($"{applied} frases aplicadas. Revisa tiempos y tonos en el piano roll (Ctrl+M).");
     }
 
     /// <summary>After the model changed, re-point rows at the new note groups (keeps typed text/status).</summary>

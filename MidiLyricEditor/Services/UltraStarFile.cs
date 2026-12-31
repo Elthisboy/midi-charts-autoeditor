@@ -300,7 +300,7 @@ public sealed class UltraStarSong
                 }
 
                 default:
-                    song.Warnings.Add($"Línea no reconocida: «{Trim(line)}»");
+                    song.Warnings.Add(L.F($"Línea no reconocida: «{Trim(line)}»"));
                     break;
             }
         }
@@ -312,7 +312,7 @@ public sealed class UltraStarSong
         song.TempoChanges.Sort((x, y) => x.Beat.CompareTo(y.Beat));
 
         if (song.Relative && song.Lines.Count > 1)
-            song.Warnings.Add("El archivo usa tiempos relativos (#RELATIVE): comprueba la sincronización antes de guardar.");
+            song.Warnings.Add(L.T("El archivo usa tiempos relativos (#RELATIVE): comprueba la sincronización antes de guardar."));
         return song;
     }
 
@@ -340,7 +340,7 @@ public sealed class UltraStarSong
             while (i < line.Length && line[i] != ' ' && line[i] != '\t') i++;
             if (i == start || !TryNum(line[start..i], out numbers[k]))
             {
-                song.Warnings.Add($"Nota ilegible: «{Trim(line)}»");
+                song.Warnings.Add(L.F($"Nota ilegible: «{Trim(line)}»"));
                 return null;
             }
         }

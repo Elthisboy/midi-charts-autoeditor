@@ -1,3 +1,4 @@
+using MidiLyricEditor.Services;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -16,6 +17,9 @@ public partial class VocalAiWindow : Window
         Services.VocalAi.AiInstaller.Changed += vm.Recheck;
         Closed += (_, _) => Services.VocalAi.AiInstaller.Changed -= vm.Recheck;
         vm.BrowseRequested += Browse;
+        vm.KaraokeCluesRequested += BrowseKaraoke;
+        vm.PasteCluesRequested += PasteClues;
+        vm.SearchCluesRequested += OpenInBrowser;
         vm.Imported += Close;
         vm.GoToLineRequested += GoToLine;
         Preview.Seek += vm.SeekPreview;
@@ -36,7 +40,7 @@ public partial class VocalAiWindow : Window
         {
             if (vm.IsBusy)
             {
-                var r = MessageBox.Show(this, "Hay un proceso en marcha. ¿Cancelarlo y cerrar?", "Generar voz con IA",
+                var r = MessageBox.Show(this, L.T("Hay un proceso en marcha. ¿Cancelarlo y cerrar?"), L.T("Generar voz con IA"),
                                         MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (r != MessageBoxResult.Yes) { e.Cancel = true; return; }
                 vm.CancelCommand.Execute(null);
@@ -44,13 +48,38 @@ public partial class VocalAiWindow : Window
         };
     }
 
+    private void BrowseKaraoke()
+    {
+        if (DataContext is not VocalAiViewModel vm) return;
+        var dlg = new OpenFileDialog
+        {
+            Title = L.T("Elegir un karaoke UltraStar de dos cantantes"),
+            Filter = L.T("Karaoke UltraStar (*.txt)|*.txt|Todos los archivos (*.*)|*.*"),
+        };
+        if (vm.SongFolder is { } folder && Services.UltraStarSong.FindIn(folder) is not null) dlg.InitialDirectory = folder;
+        if (dlg.ShowDialog(this) == true) vm.UseKaraokeClues(dlg.FileName);
+    }
+
+    private void PasteClues()
+    {
+        string text = "";
+        try { text = Clipboard.GetText(); } catch (System.Runtime.InteropServices.ExternalException) { /* another program holds the clipboard */ }
+        (DataContext as VocalAiViewModel)?.UseTextClues(text);
+    }
+
+    private void OpenInBrowser(string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception ex) { MessageBox.Show(this, L.X("No se pudo abrir el navegador: {0}", ex.Message), L.T("Generar voz con IA")); }
+    }
+
     private void Browse()
     {
         if (DataContext is not VocalAiViewModel vm) return;
         var dlg = new OpenFileDialog
         {
-            Title = "Elegir la letra (.txt o .lrc, una línea por frase)",
-            Filter = "Letra (*.txt;*.lrc)|*.txt;*.lrc|Todos los archivos (*.*)|*.*",
+            Title = L.T("Elegir la letra (.txt o .lrc, una línea por frase)"),
+            Filter = L.T("Letra (*.txt;*.lrc)|*.txt;*.lrc|Todos los archivos (*.*)|*.*"),
         };
         if (dlg.ShowDialog(this) == true) vm.LoadTxt(dlg.FileName);
     }

@@ -31,7 +31,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             AppLog.Error("show song data", ex);
-            Notify("No se pudo abrir la carpeta de datos: " + ex.Message, ToastKind.Error);
+            Notify(L.X("No se pudo abrir la carpeta de datos: {0}", ex.Message), ToastKind.Error);
         }
     }
 
@@ -41,6 +41,6 @@ public partial class MainViewModel
         if (Path.GetDirectoryName(Path.GetFullPath(songFile)) is not { } folder || !SongData.NeedsMigration(folder)) return;
         int moved = SongData.Migrate(folder);
         if (moved > 0)
-            Notify($"Los datos del editor de esta canción ({moved} archivos) ya no están dentro de su carpeta: YARG dejará de avisar por subcarpetas.", ToastKind.Info);
+            Notify(L.F($"Los datos del editor de esta canción ({moved} archivos) ya no están dentro de su carpeta: YARG dejará de avisar por subcarpetas."), ToastKind.Info);
     }
 }

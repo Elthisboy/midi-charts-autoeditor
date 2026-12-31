@@ -39,8 +39,12 @@ public sealed partial class VocalAiViewModel
         return b;
     }
 
+    private static readonly Brush[] Singers = [B(VoiceId.Harmony1), B(VoiceId.Harmony2), B(VoiceId.Main)];
+    /// <summary>The colour of a line sung by A (1), B (2) or both (3).</summary>
+    internal static Brush SingerColour(int singer) => Singers[Math.Clamp(singer, 1, 3) - 1];
+
     private static readonly Brush None = Brushes.Transparent;
-    private static readonly Brush Grey = Freeze(new SolidColorBrush(Color.FromRgb(110, 118, 140)));
+    private static readonly Brush Grey = Freeze(new SolidColorBrush(Color.FromRgb(120, 118, 112)));
 
     private static Brush Freeze(Brush b) { b.Freeze(); return b; }
 
@@ -65,13 +69,13 @@ public sealed partial class VocalAiViewModel
             {
                 // «[Coro]», «[Verse 1: Ana]»: not lyrics — «Arreglar letra» takes it away (and reads the singers)
                 VoiceLines.Add(new(l.SourceLine, "", None,
-                    [new(raw[l.SourceLine].Trim(), Grey, None, FontStyles.Italic, "Encabezado: se cantaría como letra. «Arreglar letra» lo quita (y si nombra cantantes, hace el dueto).")]));
+                    [new(raw[l.SourceLine].Trim(), Grey, None, FontStyles.Italic, L.T("Encabezado: se cantaría como letra. «Arreglar letra» lo quita (y si nombra cantantes, hace el dueto)."))]));
                 continue;
             }
             // who sings the plain words of this line
             VoiceId self = duet ? (l.Singer == 2 ? VoiceId.Harmony2 : l.Singer == 3 ? VoiceId.Harmony3 : VoiceId.Harmony1) : VoiceId.Main;
             VoiceId other = duet ? (self == VoiceId.Harmony2 ? VoiceId.Harmony1 : VoiceId.Harmony2) : VoiceId.Harmony2;
-            string selfName = duet ? (self == VoiceId.Harmony1 ? "A (V1)" : self == VoiceId.Harmony2 ? "B (V2)" : "V3") : "principal (V0)";
+            string selfName = duet ? (self == VoiceId.Harmony1 ? "A (V1)" : self == VoiceId.Harmony2 ? "B (V2)" : "V3") : L.T("principal (V0)");
             string otherName = duet ? (other == VoiceId.Harmony1 ? "A (V1)" : "B (V2)") : "V2";
 
             var runs = new List<VoiceRun>();
@@ -80,12 +84,12 @@ public sealed partial class VocalAiViewModel
                 var text = string.Join(" ", group.Words);
                 VoiceRun run = group.Part switch
                 {
-                    LyricPart.Backing when duet => new(text, B(other), None, FontStyles.Normal, $"( ) lo canta {otherName}"),
-                    LyricPart.Backing => new(text, B(paren), None, FontStyles.Normal, $"( ) coros → {VoiceConfig.GetShortLabel(paren)}, nunca la principal"),
-                    LyricPart.Both => new(text, B(self), B(other, 70), FontStyles.Normal, $"[ ] a la vez: {selfName} y {otherName}, cada uno con su nota"),
-                    LyricPart.Over => new(text, B(other), B(other, 35), FontStyles.Italic, $"{{ }} {otherName} canta esto encima de {selfName}"),
-                    LyricPart.Over3 => new(text, B(VoiceId.Harmony3), B(VoiceId.Harmony3, 35), FontStyles.Italic, "{3: } la tercera voz (V3) encima"),
-                    _ => new(text, B(self), None, FontStyles.Normal, $"lo canta {selfName}"),
+                    LyricPart.Backing when duet => new(text, B(other), None, FontStyles.Normal, L.F($"( ) lo canta {otherName}")),
+                    LyricPart.Backing => new(text, B(paren), None, FontStyles.Normal, L.F($"( ) coros → {VoiceConfig.GetShortLabel(paren)}, nunca la principal")),
+                    LyricPart.Both => new(text, B(self), B(other, 70), FontStyles.Normal, L.F($"[ ] a la vez: {selfName} y {otherName}, cada uno con su nota")),
+                    LyricPart.Over => new(text, B(other), B(other, 35), FontStyles.Italic, L.F($"{{ }} {otherName} canta esto encima de {selfName}")),
+                    LyricPart.Over3 => new(text, B(VoiceId.Harmony3), B(VoiceId.Harmony3, 35), FontStyles.Italic, L.T("{3: } la tercera voz (V3) encima")),
+                    _ => new(text, B(self), None, FontStyles.Normal, L.F($"lo canta {selfName}")),
                 };
                 runs.Add(run);
                 used.Add(group.Part switch
@@ -109,11 +113,11 @@ public sealed partial class VocalAiViewModel
         }
         else
         {
-            VoiceLegend.Add(new("principal (V0)", B(VoiceId.Main)));
-            if (used.Contains("paren")) VoiceLegend.Add(new($"( ) coros → {VoiceConfig.GetShortLabel(paren)}", B(paren)));
+            VoiceLegend.Add(new(L.T("principal (V0)"), B(VoiceId.Main)));
+            if (used.Contains("paren")) VoiceLegend.Add(new(L.F($"( ) coros → {VoiceConfig.GetShortLabel(paren)}"), B(paren)));
         }
-        if (used.Contains("both")) VoiceLegend.Add(new("[ ] los dos", B(duet ? VoiceId.Harmony1 : VoiceId.Main)));
-        if (used.Contains("over")) VoiceLegend.Add(new("{ } encima", B(VoiceId.Harmony2)));
+        if (used.Contains("both")) VoiceLegend.Add(new(L.T("[ ] los dos"), B(duet ? VoiceId.Harmony1 : VoiceId.Main)));
+        if (used.Contains("over")) VoiceLegend.Add(new(L.T("{ } encima"), B(VoiceId.Harmony2)));
         if (used.Contains("over3")) VoiceLegend.Add(new("{3: } V3", B(VoiceId.Harmony3)));
         OnPropertyChanged(nameof(HasVoiceLines)); OnPropertyChanged(nameof(NoVoiceLines));
     }
@@ -138,7 +142,6 @@ public sealed partial class VocalAiViewModel
         var b = r.Singers.First(s => s.Voice == 2).Name;
         if (_arrangement is VocalArrangement.Auto or VocalArrangement.Solo or VocalArrangement.Coros)
             Arrangement = VocalArrangement.DuetAlt;
-        AppendLog($"Dueto según los encabezados de la letra: A (V1) = {a}, B (V2) = {b}"
-                  + (r.Singers.Count > 2 ? $"; {string.Join(", ", r.Singers.Skip(2).Select(s => s.Name))} sin voz propia (márcalo con {{3: }} si hace falta)." : "."));
+        AppendLog(L.X("Dueto según los encabezados de la letra: A (V1) = {0}, B (V2) = {1}{2}", a, b, r.Singers.Count > 2 ? L.F($"; {string.Join(", ", r.Singers.Skip(2).Select(s => s.Name))} sin voz propia (márcalo con {{3: }} si hace falta).") : "."));
     }
 }

@@ -48,14 +48,14 @@ public static class LearnedReducer
         try
         {
             string onnx = Path.Combine(ModelDir, "reducer.onnx"), json = Path.Combine(ModelDir, "reducer.json");
-            if (!File.Exists(onnx) || !File.Exists(json)) { LoadError = "no está el modelo"; return null; }
+            if (!File.Exists(onnx) || !File.Exists(json)) { LoadError = L.T("no está el modelo"); return null; }
             using var doc = JsonDocument.Parse(File.ReadAllText(json));
             var r = doc.RootElement;
             var thr = new Dictionary<string, double>();
             foreach (var p in r.GetProperty("thresholds").EnumerateObject()) thr[p.Name] = p.Value.GetDouble();
             var meta = new Meta(r.GetProperty("version").GetInt32(), r.GetProperty("window").GetInt32(),
                                 r.GetProperty("context").GetInt32(), thr);
-            if (r.GetProperty("features").GetInt32() != NF) { LoadError = "versión de modelo distinta"; return null; }
+            if (r.GetProperty("features").GetInt32() != NF) { LoadError = L.T("versión de modelo distinta"); return null; }
             using var opts = new SessionOptions { InterOpNumThreads = 1, IntraOpNumThreads = Math.Clamp(Environment.ProcessorCount / 2, 1, 8) };
             return new Engine(new InferenceSession(onnx, opts), meta);
         }

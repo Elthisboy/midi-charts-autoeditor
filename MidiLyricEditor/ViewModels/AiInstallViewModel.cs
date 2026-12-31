@@ -35,9 +35,9 @@ public sealed class AiInstallItem(AiComponent component) : INotifyPropertyChange
     public event Action<AiInstallItem>? SelectedChanged;
 
     public string SizeText => IsInstalled ? "" : AiInstallViewModel.Size(_mb);
-    public string StateText => _busy ? $"{_progress:0} %" : _failed ? "Falló" : _state switch
+    public string StateText => _busy ? $"{_progress:0} %" : _failed ? L.T("Falló") : _state switch
     {
-        AiState.Ok => "Instalado", AiState.Missing => "Falta", AiState.Outdated => "Desactualizado", AiState.Broken => "Incompleto", _ => "…",
+        AiState.Ok => L.T("Instalado"), AiState.Missing => L.T("Falta"), AiState.Outdated => L.T("Desactualizado"), AiState.Broken => L.T("Incompleto"), _ => "…",
     };
     /// <summary>ok | bad | work | none: the colour of the state.</summary>
     public string Tone => _busy ? "work" : _failed || _state == AiState.Broken ? "bad" : _state == AiState.Ok ? "ok" : _state == AiState.Outdated ? "old" : "none";
@@ -100,15 +100,15 @@ public sealed class AiInstallViewModel : INotifyPropertyChanged
     public string GpuText { get => _gpu; private set { _gpu = value; Raise(); } }
     public bool NoGpu { get => _noGpu; private set { _noGpu = value; Raise(); } }
     public string Log { get => _log; private set { _log = value; Raise(); } }
-    public string Folder => "Se guarda en " + VocalAiEnvironment.AiRoot;
+    public string Folder => L.X("Se guarda en {0}", VocalAiEnvironment.AiRoot);
     /// <summary>MuScriptor asks for each user's Hugging Face account: it stays in its own window.</summary>
-    public string ExtraNote => Edition.IsPublic ? "" : "MuScriptor necesita tu cuenta de Hugging Face: se activa en «Generar batería, bajo, guitarra y teclado con IA».";
+    public string ExtraNote => Edition.IsPublic ? "" : L.T("MuScriptor necesita tu cuenta de Hugging Face: se activa en «Generar batería, bajo, guitarra y teclado con IA».");
     public bool HasExtraNote => ExtraNote.Length > 0;
 
     private List<AiInstallItem> Chosen => Items.Where(i => i.Selected && !i.IsInstalled).ToList();
     public bool CanInstall => !IsBusy && !_checking && Chosen.Count > 0 && RoomProblem is null;
-    public string InstallLabel => Chosen.Count > 0 && Chosen.All(i => i.Failed) ? "Reintentar lo que falló"
-        : Chosen.Count > 0 ? $"Instalar ({Size(Chosen.Sum(i => i.Mb))})" : "Instalar";
+    public string InstallLabel => Chosen.Count > 0 && Chosen.All(i => i.Failed) ? L.T("Reintentar lo que falló")
+        : Chosen.Count > 0 ? L.F($"Instalar ({Size(Chosen.Sum(i => i.Mb))})") : L.T("Instalar");
 
     /// <summary>Why it does not fit (null: it does).</summary>
     public string? RoomProblem
@@ -118,7 +118,7 @@ public sealed class AiInstallViewModel : INotifyPropertyChanged
             if (Chosen.Count == 0 || _do.FreeBytes() is not { } free) return null;
             // what goes for good adds up; the engine also needs room for its unpacked downloads
             double need = Chosen.Sum(i => i.Component.DiskMb * Math.Min(1.0, i.Mb / i.Component.DownloadMb)) + 500;
-            return free / 1e6 >= need ? null : $"No cabe: hacen falta unos {Size(need)} libres y quedan {Size(free / 1e6)}. Libera espacio o quita algo de la lista.";
+            return free / 1e6 >= need ? null : L.F($"No cabe: hacen falta unos {Size(need)} libres y quedan {Size(free / 1e6)}. Libera espacio o quita algo de la lista.");
         }
     }
 
@@ -126,13 +126,13 @@ public sealed class AiInstallViewModel : INotifyPropertyChanged
     {
         get
         {
-            if (_checking) return "Mirando qué está instalado…";
+            if (_checking) return L.T("Mirando qué está instalado…");
             if (IsBusy) return "";
             if (RoomProblem is { } p) return p;
-            if (Items.All(i => i.IsInstalled)) return "Todo está instalado: ya puedes generar.";
-            if (Chosen.Count == 0) return "Marca lo que quieras instalar.";
-            var free = _do.FreeBytes() is { } f ? $" Quedan {Size(f / 1e6)} libres en el disco." : "";
-            return $"{Chosen.Count} por instalar, unos {Size(Chosen.Sum(i => i.Mb))} de descarga.{free}";
+            if (Items.All(i => i.IsInstalled)) return L.T("Todo está instalado: ya puedes generar.");
+            if (Chosen.Count == 0) return L.T("Marca lo que quieras instalar.");
+            var free = _do.FreeBytes() is { } f ? L.F($" Quedan {Size(f / 1e6)} libres en el disco.") : "";
+            return L.F($"{Chosen.Count} por instalar, unos {Size(Chosen.Sum(i => i.Mb))} de descarga.{free}");
         }
     }
 
@@ -182,8 +182,8 @@ public sealed class AiInstallViewModel : INotifyPropertyChanged
             var gpu = await _do.Gpu(CancellationToken.None);
             NoGpu = gpu is null;
             GpuText = gpu is null
-                ? "No se ha encontrado una tarjeta gráfica NVIDIA. La IA se puede instalar y funciona, pero con el procesador: cada canción puede tardar muchas veces más."
-                : "Tarjeta gráfica: " + gpu;
+                ? L.T("No se ha encontrado una tarjeta gráfica NVIDIA. La IA se puede instalar y funciona, pero con el procesador: cada canción puede tardar muchas veces más.")
+                : L.X("Tarjeta gráfica: {0}", gpu);
             var states = await _do.Check(CancellationToken.None);
             foreach (var i in Items)
                 if (states.TryGetValue(i.Component.Id, out var s)) { i.State = s.State; i.Mb = s.Mb; }
@@ -209,7 +209,7 @@ public sealed class AiInstallViewModel : INotifyPropertyChanged
         EngineItem.State = AiState.Broken;
         EngineItem.Mb = 300;                 // most of it is still in uv's cache
         EngineItem.Selected = true;
-        AppendLog("El motor está instalado, pero le faltan paquetes: vuelve a instalarlo.");
+        AppendLog(L.T("El motor está instalado, pero le faltan paquetes: vuelve a instalarlo."));
         Refresh();
     }
 
@@ -236,34 +236,34 @@ public sealed class AiInstallViewModel : INotifyPropertyChanged
                 double start = before;
                 item.Progress = 0;
                 item.IsWorking = true;
-                Status = $"{n + 1} de {todo.Count} · {item.Name}";
+                Status = L.F($"{n + 1} de {todo.Count} · {item.Name}");
                 AppendLog("── " + item.Name);
                 var progress = new Progress<VocalAiProgress>(p =>
                 {
                     if (!item.IsWorking) return;            // a late report
                     item.Progress = p.Pct;
                     Progress = 100 * (start + weights[item] * p.Pct / 100) / total;
-                    Status = $"{todo.IndexOf(item) + 1} de {todo.Count} · {item.Name}: {p.Message}";
+                    Status = L.F($"{todo.IndexOf(item) + 1} de {todo.Count} · {item.Name}: {p.Message}");
                 });
                 try
                 {
                     await _do.Install(item.Component.Id, progress, new Progress<string>(AppendLog), _cts.Token);
                     item.State = AiState.Ok;
-                    AppendLog($"{item.Name}: instalado.");
+                    AppendLog(L.F($"{item.Name}: instalado."));
                 }
                 catch (Exception) when (_cts.IsCancellationRequested) { cancelled = true; }     // also what a killed process reports
                 catch (Exception ex)
                 {
                     item.Failed = true;
                     failed.Add(item);
-                    AppendLog($"ERROR en {item.Name}: {ex.Message}");
+                    AppendLog(L.F($"ERROR en {item.Name}: {ex.Message}"));
                     AppLog.Error("ai installer " + item.Component.Id, ex);
                 }
                 finally { item.IsWorking = false; }
                 before += weights[item];
                 Progress = 100 * before / total;
                 if (cancelled) break;
-                if (item.Failed && item == EngineItem) { AppendLog("Sin el motor no se puede instalar lo demás."); break; }
+                if (item.Failed && item == EngineItem) { AppendLog(L.T("Sin el motor no se puede instalar lo demás.")); break; }
             }
         }
         finally
@@ -273,9 +273,9 @@ public sealed class AiInstallViewModel : INotifyPropertyChanged
             IsBusy = false;
         }
         await CheckAsync(keepSelection: true);
-        Status = cancelled ? "Instalación parada. Lo que ya estaba terminado se conserva; lo demás sigue marcado."
-            : failed.Count > 0 ? $"No se pudo instalar: {string.Join(", ", failed.Select(i => i.Name))}. Pulsa «{InstallLabel}» o mira el registro."
-            : "Instalación terminada.";
+        Status = cancelled ? L.T("Instalación parada. Lo que ya estaba terminado se conserva; lo demás sigue marcado.")
+            : failed.Count > 0 ? L.F($"No se pudo instalar: {string.Join(", ", failed.Select(i => i.Name))}. Pulsa «{InstallLabel}» o mira el registro.")
+            : L.T("Instalación terminada.");
         if (cancelled) Progress = 0;
         AppendLog(Status);
         AiInstaller.RaiseChanged();
@@ -284,7 +284,7 @@ public sealed class AiInstallViewModel : INotifyPropertyChanged
     public void Cancel()
     {
         if (_cts is not { IsCancellationRequested: false } cts) return;
-        Status = "Parando…";
+        Status = L.T("Parando…");
         cts.Cancel();
     }
 

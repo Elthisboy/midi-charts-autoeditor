@@ -1,3 +1,4 @@
+using MidiLyricEditor.Services;
 using System.Windows.Media;
 
 namespace MidiLyricEditor.Models;
@@ -24,10 +25,10 @@ public static class VoiceConfig
 
     public static string GetLabel(VoiceId voice) => voice switch
     {
-        VoiceId.Main     => "V0 — Voz principal (PART VOCALS)",
-        VoiceId.Harmony1 => "V1 — Armonía 1 (HARM1)",
-        VoiceId.Harmony2 => "V2 — Armonía 2 (HARM2)",
-        VoiceId.Harmony3 => "V3 — Armonía 3 (HARM3)",
+        VoiceId.Main     => L.T("V0 — Voz principal (PART VOCALS)"),
+        VoiceId.Harmony1 => L.T("V1 — Armonía 1 (HARM1)"),
+        VoiceId.Harmony2 => L.T("V2 — Armonía 2 (HARM2)"),
+        VoiceId.Harmony3 => L.T("V3 — Armonía 3 (HARM3)"),
         _                => "?",
     };
 

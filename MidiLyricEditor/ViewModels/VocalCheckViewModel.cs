@@ -53,9 +53,8 @@ public sealed class VocalCheckViewModel : INotifyPropertyChanged
         int warnings = Issues.Count(i => i.Level == CheckLevel.Warning);
         int infos = Issues.Count(i => i.Level == CheckLevel.Info);
         Summary = Issues.Count == 0
-            ? "Todo en orden: el chart de voces cumple las reglas del juego."
-            : $"{errors} problema{S(errors)} · {warnings} aviso{S(warnings)} · {infos} sugerencia{S(infos)}" +
-              (Issues.Any(i => i.CanFix) ? " — los marcados se pueden arreglar solos." : "");
+            ? L.T("Todo en orden: el chart de voces cumple las reglas del juego.")
+            : L.X("{0} problema{1} · {2} aviso{3} · {4} sugerencia{5}{6}", errors, S(errors), warnings, S(warnings), infos, S(infos), Issues.Any(i => i.CanFix) ? L.T(" — los marcados se pueden arreglar solos.") : "");
         (FixAllCommand as RelayCommand)?.RaiseCanExecuteChanged();
     }
 

@@ -46,8 +46,8 @@ public sealed class ResyncViewModel : INotifyPropertyChanged
     public bool HasReference => _change is not null;
 
     public string ReferenceInfo => _change is { } c
-        ? $"{string.Join(" + ", c.OldAudio.Select(Path.GetFileName))}, guardado al cambiar el audio el {c.When:dd/MM/yyyy HH:mm}"
-        : "Esta canción no tiene copia del audio anterior (se guarda al sustituir o recortar el audio desde la versión 1.7.4).";
+        ? L.F($"{string.Join(" + ", c.OldAudio.Select(Path.GetFileName))}, guardado al cambiar el audio el {c.When:dd/MM/yyyy HH:mm}")
+        : L.T("Esta canción no tiene copia del audio anterior (se guarda al sustituir o recortar el audio desde la versión 1.7.4).");
 
     /// <summary>0 = the old audio (exact), 1 = the chart's notes against the audio (approximate).</summary>
     public int SourceIndex
@@ -69,8 +69,8 @@ public sealed class ResyncViewModel : INotifyPropertyChanged
     public bool SourceChart { get => _sourceIndex == 1; set { if (value) SourceIndex = 1; } }
 
     public string SourceInfo => _sourceIndex == 0
-        ? "Compara la grabación con la que se hizo el chart con la de ahora, tramo a tramo: es lo más exacto."
-        : "Compara los golpes de las notas del chart (batería, guitarras, voz) con los del audio. Es aproximado (unos ±10 ms) y funciona mejor con batería; con solo voz puede no ser fiable.";
+        ? L.T("Compara la grabación con la que se hizo el chart con la de ahora, tramo a tramo: es lo más exacto.")
+        : L.T("Compara los golpes de las notas del chart (batería, guitarras, voz) con los del audio. Es aproximado (unos ±10 ms) y funciona mejor con batería; con solo voz puede no ser fiable.");
 
     // ── the measure ───────────────────────────────────────────────────
 
@@ -88,13 +88,13 @@ public sealed class ResyncViewModel : INotifyPropertyChanged
 
     public async Task AnalyzeAsync()
     {
-        if (_main.LoadedFilePath is not { } midi || _main.LoadedAudioPaths.Length == 0) { Status = "La canción no tiene audio cargado."; return; }
+        if (_main.LoadedFilePath is not { } midi || _main.LoadedAudioPaths.Length == 0) { Status = L.T("La canción no tiene audio cargado."); return; }
         _cts?.Cancel();
         var cts = _cts = new CancellationTokenSource();
         IsBusy = true;
         _analysis = null;
         RaiseResult();
-        Status = _sourceIndex == 0 ? "Comparando las dos grabaciones…" : "Comparando las notas con el audio…";
+        Status = _sourceIndex == 0 ? L.T("Comparando las dos grabaciones…") : L.T("Comparando las notas con el audio…");
         var audio = _main.LoadedAudioPaths.ToList();
         var change = _change;
         bool fromAudio = _sourceIndex == 0 && change is not null;
@@ -119,13 +119,13 @@ public sealed class ResyncViewModel : INotifyPropertyChanged
             AppLog.Write($"resync: {(fromAudio ? "audio" : "chart")} {result.Points.Count}/{result.Windows} windows, " +
                          $"constant {result.ConstantMs:0.0}±{result.SpreadConstant:0.0}, drift {result.DriftA:0.0}+{result.DriftB * 60000:0.0}/min±{result.SpreadDrift:0.0}, " +
                          $"follow ±{result.SpreadFollow:0.0} → {result.Recommended}, reliable {result.Reliable}");
-            Status = result.Usable ? "" : "No se ha podido medir: casi ningún tramo coincide.";
+            Status = result.Usable ? "" : L.T("No se ha podido medir: casi ningún tramo coincide.");
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             AppLog.Error("resync analyze", ex);
-            Status = "No se pudo medir: " + ex.Message;
+            Status = L.X("No se pudo medir: {0}", ex.Message);
         }
         finally
         {
@@ -140,16 +140,16 @@ public sealed class ResyncViewModel : INotifyPropertyChanged
         get
         {
             if (_analysis is not { Usable: true } a) return "";
-            string agree = $"{a.Points.Count} de {a.Windows} tramos de 12 s coinciden";
+            string agree = L.F($"{a.Points.Count} de {a.Windows} tramos de 12 s coinciden");
             double start = a.LagAt(a.Recommended, a.Points[0].AtMs), end = a.LagAt(a.Recommended, a.Points[^1].AtMs);
             if (Math.Abs(start) < 4 && Math.Abs(end) < 4)
-                return $"El chart ya está en su sitio: se desvía menos de 4 ms ({agree}).";
-            string Late(double ms) => ms > 0 ? $"{ms:0} ms antes de tiempo" : $"{-ms:0} ms tarde";
+                return L.F($"El chart ya está en su sitio: se desvía menos de 4 ms ({agree}).");
+            string Late(double ms) => ms > 0 ? L.F($"{ms:0} ms antes de tiempo") : L.F($"{-ms:0} ms tarde");
             return a.Recommended switch
             {
-                ResyncMode.Constant => $"El chart va {Late(a.ConstantMs)}, igual en toda la canción ({agree}).",
-                ResyncMode.Drift => $"El desfase cambia poco a poco: {Late(start)} al principio y {Late(end)} al final; la grabación nueva va a otra velocidad ({agree}).",
-                _ => $"El desfase cambia a lo largo de la canción (entre {a.Curve.Min(p => p.LagMs):+0;-0} y {a.Curve.Max(p => p.LagMs):+0;-0} ms) ({agree}).",
+                ResyncMode.Constant => L.F($"El chart va {Late(a.ConstantMs)}, igual en toda la canción ({agree})."),
+                ResyncMode.Drift => L.F($"El desfase cambia poco a poco: {Late(start)} al principio y {Late(end)} al final; la grabación nueva va a otra velocidad ({agree})."),
+                _ => L.F($"El desfase cambia a lo largo de la canción (entre {a.Curve.Min(p => p.LagMs):+0;-0} y {a.Curve.Max(p => p.LagMs):+0;-0} ms) ({agree})."),
             };
         }
     }
@@ -161,10 +161,10 @@ public sealed class ResyncViewModel : INotifyPropertyChanged
             if (_analysis is not { } a) return "";
             if (!a.Usable)
                 return a.FromAudio
-                    ? "Las dos grabaciones no se parecen lo bastante (¿es otra versión de la canción, en vivo o con otro arreglo?). Prueba con «las notas del chart» o ajusta a mano."
-                    : "Las notas y el audio no coinciden en casi ningún tramo: con esto no se puede re-sincronizar. Si tienes el audio anterior, sustitúyelo de nuevo para que quede guardado.";
+                    ? L.T("Las dos grabaciones no se parecen lo bastante (¿es otra versión de la canción, en vivo o con otro arreglo?). Prueba con «las notas del chart» o ajusta a mano.")
+                    : L.T("Las notas y el audio no coinciden en casi ningún tramo: con esto no se puede re-sincronizar. Si tienes el audio anterior, sustitúyelo de nuevo para que quede guardado.");
             if (!a.Reliable)
-                return "Resultado poco fiable: pocos tramos coinciden o no encajan bien entre sí. Escucha antes de aplicarlo.";
+                return L.T("Resultado poco fiable: pocos tramos coinciden o no encajan bien entre sí. Escucha antes de aplicarlo.");
             return "";
         }
     }
@@ -191,13 +191,13 @@ public sealed class ResyncViewModel : INotifyPropertyChanged
     public bool ModeDrift { get => _modeIndex == 1; set { if (value) ModeIndex = 1; } }
     public bool ModeFollow { get => _modeIndex == 2; set { if (value) ModeIndex = 2; } }
 
-    public string ConstantLabel => _analysis is { Usable: true } a ? $"Mover todo igual ({a.ConstantMs:+0;-0;0} ms, encaja ±{a.SpreadConstant:0.#} ms)" : "Mover todo igual";
+    public string ConstantLabel => _analysis is { Usable: true } a ? L.F($"Mover todo igual ({a.ConstantMs:+0;-0;0} ms, encaja ±{a.SpreadConstant:0.#} ms)") : L.T("Mover todo igual");
     public string DriftLabel => _analysis is { Usable: true } a
-        ? $"Corregir la velocidad ({a.LagAt(ResyncMode.Drift, a.Points[0].AtMs):+0;-0;0} → {a.LagAt(ResyncMode.Drift, a.Points[^1].AtMs):+0;-0;0} ms, encaja ±{a.SpreadDrift:0.#} ms)"
-        : "Corregir la velocidad";
+        ? L.F($"Corregir la velocidad ({a.LagAt(ResyncMode.Drift, a.Points[0].AtMs):+0;-0;0} → {a.LagAt(ResyncMode.Drift, a.Points[^1].AtMs):+0;-0;0} ms, encaja ±{a.SpreadDrift:0.#} ms)")
+        : L.T("Corregir la velocidad");
     public string FollowLabel => _analysis is { Usable: true } a
-        ? $"Seguir la canción tramo a tramo (encaja ±{a.SpreadFollow:0.#} ms)"
-        : "Seguir la canción tramo a tramo";
+        ? L.F($"Seguir la canción tramo a tramo (encaja ±{a.SpreadFollow:0.#} ms)")
+        : L.T("Seguir la canción tramo a tramo");
 
     /// <summary>A manual correction on top of the measure (ms, positive = later).</summary>
     public double ExtraMs
@@ -221,7 +221,7 @@ public sealed class ResyncViewModel : INotifyPropertyChanged
         if (_analysis is not { } a || _main.LoadedFilePath is not { } midi || _main.SongFolder is not { } folder) return;
         if (!_main.SaveBeforeFileWork()) return;
         IsBusy = true;
-        Status = "Moviendo el chart…";
+        Status = L.T("Moviendo el chart…");
         var mode = Mode;
         double extra = _extraMs;
         var bends = mode == ResyncMode.Follow ? a.Curve.Select(p => p.AtMs).ToList() : [];
@@ -249,13 +249,13 @@ public sealed class ResyncViewModel : INotifyPropertyChanged
             });
             AppLog.Write($"resync: applied {mode} {result.Text} (+{extra} ms manual), {result.TempoEvents} tempo events");
             _main.ReloadSongFromDisk();
-            _main.Notify($"Chart re-sincronizado: {result.Text}. Si no te convence: Archivo → Versiones guardadas.", ToastKind.Success);
+            _main.Notify(L.F($"Chart re-sincronizado: {result.Text}. Si no te convence: Archivo → Versiones guardadas."), ToastKind.Success);
             Finished?.Invoke();
         }
         catch (Exception ex)
         {
             AppLog.Error("resync apply", ex);
-            Status = ex is InvalidOperationException ? ex.Message : "No se pudo re-sincronizar: " + ex.Message;
+            Status = ex is InvalidOperationException ? ex.Message : L.X("No se pudo re-sincronizar: {0}", ex.Message);
         }
         finally { IsBusy = false; }
     }

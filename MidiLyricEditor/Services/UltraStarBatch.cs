@@ -47,7 +47,7 @@ public sealed class BatchSong : INotifyPropertyChanged
     public string Status { get => _status; set { _status = value; OnPropertyChanged(); } }
 
     /// <summary>The status of a song that was already in the destination folder.</summary>
-    public const string AlreadyDone = "Ya estaba";
+    public static string AlreadyDone => L.T("Ya estaba");
 
     private AudioQualityReport? _quality;
 
@@ -63,20 +63,19 @@ public sealed class BatchSong : INotifyPropertyChanged
     public string QualityLabel => Audio is null ? "" : _quality switch
     {
         null => "…",
-        { Level: AudioQualityLevel.Good } => "✓ buena",
-        { IsBad: true } q => "⚠ mala: " + q.Problems[0],
-        var q => "regular: " + q.Problems[0],
+        { Level: AudioQualityLevel.Good } => L.T("✓ buena"),
+        { IsBad: true } q => L.X("⚠ mala: {0}", q.Problems[0]),
+        var q => L.X("regular: {0}", q.Problems[0]),
     };
-    public string QualityTip => _quality is null ? "Analizando el audio…" : _quality.Problems.Count == 0
-        ? $"Sin problemas: {Describe(_quality)}"
-        : string.Join("\n", _quality.Problems) + "\n\n" + Describe(_quality) +
-          "\nSe convierte igual; con mala calidad el karaoke puede sonar peor y los instrumentos generados salen menos precisos.";
+    public string QualityTip => _quality is null ? L.T("Analizando el audio…") : _quality.Problems.Count == 0
+        ? L.F($"Sin problemas: {Describe(_quality)}")
+        : L.X("{0}\n\n{1}\nSe convierte igual; con mala calidad el karaoke puede sonar peor y los instrumentos generados salen menos precisos.", string.Join("\n", _quality.Problems), Describe(_quality));
 
     private static string Describe(AudioQualityReport q) =>
-        $"{q.SampleRate / 1000.0:0.#} kHz, {(q.Channels == 1 ? "mono" : "estéreo")}" +
+        $"{q.SampleRate / 1000.0:0.#} kHz, {(q.Channels == 1 ? L.T("mono") : L.T("estéreo"))}" +
         (q.Kbps > 0 ? $", {q.Kbps} kbps" : "") +
-        (q.CutoffHz is { } c ? $", agudos hasta {c / 1000:0.#} kHz" : ", agudos completos") +
-        (q.IsUpscaled ? " (re-codificado desde una copia peor)" : "");
+        (q.CutoffHz is { } c ? L.F($", agudos hasta {c / 1000:0.#} kHz") : L.T(", agudos completos")) +
+        (q.IsUpscaled ? L.T(" (re-codificado desde una copia peor)") : "");
 
     public bool CanConvert => Audio is not null && NoteCount > 0;
     public string Display => Artist.Length > 0 ? $"{Artist} — {Title}" : Title.Length > 0 ? Title : Path.GetFileName(Folder);
@@ -84,9 +83,9 @@ public sealed class BatchSong : INotifyPropertyChanged
     {
         get
         {
-            var parts = new List<string> { $"{NoteCount} notas" };
-            if (Singers > 1) parts.Add($"dueto ({Singers} cantantes)");
-            parts.Add(Audio is null ? "⚠ sin audio" : Path.GetFileName(Audio));
+            var parts = new List<string> { L.F($"{NoteCount} notas") };
+            if (Singers > 1) parts.Add(L.F($"dueto ({Singers} cantantes)"));
+            parts.Add(Audio is null ? L.T("⚠ sin audio") : Path.GetFileName(Audio));
             if (DurationMs > 0) parts.Add(MidiLyricService.FormatMs(DurationMs));
             return string.Join(" · ", parts);
         }
@@ -124,7 +123,7 @@ public static class UltraStarScan
             }
             catch (Exception ex)
             {
-                log?.Invoke($"No se pudo leer {Path.GetFileName(txt)}: {ex.Message}");
+                log?.Invoke(L.F($"No se pudo leer {Path.GetFileName(txt)}: {ex.Message}"));
             }
         }
         return found.OrderBy(s => s.Display, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -225,6 +224,8 @@ public sealed class BatchOptions
     public bool SyncVoice { get; init; } = true;
     /// <summary>Songs from links: also the backing vocals. Off: only the lead (and each singer of a duet).</summary>
     public bool Harmonies { get; init; }
+    /// <summary>Songs from links marked as duets: look on the Internet for who sings each line.</summary>
+    public bool SearchSingers { get; init; }
     public bool Slides { get; init; }
     /// <summary>Star power, drum fills and vocal overdrive after importing.</summary>
     public bool StarPower { get; init; } = true;
@@ -268,14 +269,13 @@ public sealed class BatchSongReport
             var detail = Message;
             if (Ok)
             {
-                detail = $"{VocalNotes} notas de voz" + (InstrumentNotes > 0 ? $", {InstrumentNotes} de instrumentos" : "") +
-                         $" · {Seconds / 60:0.0} min";
-                if (VoiceOffsetMs != 0) detail += $" · voz movida {VoiceOffsetMs:+0;-0} ms";
+                detail = L.X("{0} notas de voz{1} · {2:0.0} min", VocalNotes, InstrumentNotes > 0 ? L.F($", {InstrumentNotes} de instrumentos") : "", Seconds / 60);
+                if (VoiceOffsetMs != 0) detail += L.F($" · voz movida {VoiceOffsetMs:+0;-0} ms");
                 if (Folder is not null) detail += " · " + System.IO.Path.GetFileName(Folder);
                 foreach (var w in Warnings) detail += " · ⚠ " + w;
             }
             if (Song.Quality is { Level: AudioQualityLevel.Bad or AudioQualityLevel.Fair } q)
-                detail += $" · ⚠ audio {(q.IsBad ? "de mala calidad" : "regular")}: {q.Summary}";
+                detail += L.F($" · ⚠ audio {(q.IsBad ? L.T("de mala calidad") : L.T("regular"))}: {q.Summary}");
             return $"{what}\t{Song.Display}\t{detail}";
         }
     }
@@ -307,7 +307,7 @@ public sealed class UltraStarBatchRunner
             var report = new BatchSongReport { Song = song };
             reports.Add(report);
             var watch = Stopwatch.StartNew();
-            step.Report(new BatchStep(index, songs.Count, song.Display, "Empezando…", 0));
+            step.Report(new BatchStep(index, songs.Count, song.Display, L.T("Empezando…"), 0));
 
             try
             {
@@ -315,39 +315,36 @@ public sealed class UltraStarBatchRunner
                 if (o.SkipExisting && File.Exists(Path.Combine(dest, "notes.mid")))
                 {
                     report.Skipped = true;
-                    report.Message = "ya estaba en la carpeta de destino";
+                    report.Message = L.T("ya estaba en la carpeta de destino");
                     report.Folder = dest;
                     song.Status = BatchSong.AlreadyDone;
-                    log.Report($"— {song.Display}: ya estaba en el destino, se salta.");
+                    log.Report(L.F($"— {song.Display}: ya estaba en el destino, se salta."));
                     continue;
                 }
-                if (song.Audio is null) throw new InvalidOperationException("la carpeta no tiene audio");
+                if (song.Audio is null) throw new InvalidOperationException(L.T("la carpeta no tiene audio"));
 
                 // the list analyses the audio in the background; a batch started before it got here does it now
                 song.Quality ??= await Task.Run(() => AudioQuality.Analyze(song.Audio, song.DurationMs), ct);
-                if (song.IsBadAudio) log.Report($"⚠ {song.Display}: audio de mala calidad ({song.Quality!.Summary}); se convierte igual.");
-                song.Status = "Convirtiendo…";
+                if (song.IsBadAudio) log.Report(L.F($"⚠ {song.Display}: audio de mala calidad ({song.Quality!.Summary}); se convierte igual."));
+                song.Status = L.T("Convirtiendo…");
                 await ConvertAsync(song, o, dest, report, step, log, index, songs.Count, ct);
                 report.Ok = true;
-                song.Status = "Lista";
-                log.Report($"OK {song.Display}: {report.VocalNotes} notas de voz" +
-                           (report.InstrumentNotes > 0 ? $", {report.InstrumentNotes} de instrumentos" : "") +
-                           $" → {Path.GetFileName(report.Folder)} ({watch.Elapsed.TotalMinutes:0.0} min)" +
-                           (song.IsBadAudio ? $" · ⚠ audio de mala calidad: {song.Quality!.Summary}" : ""));
-                if (song.IsBadAudio || report.Warnings.Count > 0) song.Status = "Lista ⚠";
+                song.Status = L.T("Lista");
+                log.Report(L.X("OK {0}: {1} notas de voz{2} → {3} ({4:0.0} min){5}", song.Display, report.VocalNotes, report.InstrumentNotes > 0 ? L.F($", {report.InstrumentNotes} de instrumentos") : "", Path.GetFileName(report.Folder), watch.Elapsed.TotalMinutes, song.IsBadAudio ? L.F($" · ⚠ audio de mala calidad: {song.Quality!.Summary}") : ""));
+                if (song.IsBadAudio || report.Warnings.Count > 0) song.Status = L.T("Lista ⚠");
                 foreach (var w in report.Warnings) log.Report($"   ⚠ {w}");
             }
             catch (OperationCanceledException)
             {
-                song.Status = "Cancelada";
-                report.Message = "cancelada";
+                song.Status = L.T("Cancelada");
+                report.Message = L.T("cancelada");
                 throw;
             }
             catch (Exception ex)
             {
                 report.Ok = false;
                 report.Message = ex.Message;
-                song.Status = "Error";
+                song.Status = L.T("Error");
                 log.Report($"ERROR {song.Display}: {ex.Message}");
                 AppLog.Error("batch " + song.Display, ex);
                 // half-finished work is of no use: it starts from scratch on the next run
@@ -387,13 +384,13 @@ public sealed class UltraStarBatchRunner
         {
             var t = await VocalAiRunner.EstimateTempoAsync(audio, ct);
             if (t.BeatTimes.Count < 8) return (null, null);
-            log.Report($"   Pulso: {t.BeatTimes.Count} tiempos, {t.DownbeatTimes.Count} compases (≈ {t.Bpm:0.#} BPM)");
+            log.Report(L.F($"   Pulso: {t.BeatTimes.Count} tiempos, {t.DownbeatTimes.Count} compases (≈ {t.Bpm:0.#} BPM)"));
             return (t.BeatTimes.Select(s => s * 1000).ToList(), t.DownbeatTimes.Select(s => s * 1000).ToList());
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            log.Report("   No se pudo leer el pulso (" + ex.Message + "): se usa el BPM del karaoke");
+            log.Report(L.X("   No se pudo leer el pulso ({0}): se usa el BPM del karaoke", ex.Message));
             return (null, null);
         }
     }
@@ -411,29 +408,29 @@ public sealed class UltraStarBatchRunner
         if (!(o.SyncVoice || song.OtherAudio) || song.Audio is null) return 0;
         if (!VocalAiEnvironment.IsInstalled)
         {
-            if (song.OtherAudio) report.Warnings.Add("audio cambiado sin comprobar la voz (hace falta el motor de IA): escucha si cuadra");
+            if (song.OtherAudio) report.Warnings.Add(L.T("audio cambiado sin comprobar la voz (hace falta el motor de IA): escucha si cuadra"));
             return 0;
         }
         var folder = VoiceFolder(o, song);
         try
         {
-            stage("Comparando el karaoke con la voz del audio…", 2);
+            stage(L.T("Comparando el karaoke con la voz del audio…"), 2);
             var notes = UltraStarImport.Build(karaoke, new UltraStarImportOptions { FitToRange = false }).Notes;
-            var progress = new Progress<VocalAiProgress>(p => { if (p.Stage != "warn") stage("Voz: " + p.Message, 2 + 0.03 * Math.Clamp(p.Pct, 0, 100)); });
+            var progress = new Progress<VocalAiProgress>(p => { if (p.Stage != "warn") stage(L.X("Voz: {0}", p.Message), 2 + 0.03 * Math.Clamp(p.Pct, 0, 100)); });
             var sync = await VocalAiRunner.SyncAsync(song.Audio, false, notes, folder, progress, ct);
             if (song.OtherAudio && !sync.Sure)
-                throw new WrongAudioException("en el audio elegido no se reconoce la voz de este karaoke");
+                throw new WrongAudioException(L.T("en el audio elegido no se reconoce la voz de este karaoke"));
             if (sync.Warning is { } w) report.Warnings.Add(w);
             report.VoiceOffsetMs = Math.Round(sync.CorrectionMs);
-            log.Report(!sync.Sure ? "   Voz: no se pudo comprobar la sincronía" : report.VoiceOffsetMs != 0
-                ? $"   Voz: el karaoke estaba a {-report.VoiceOffsetMs:+0;-0} ms de la voz; corregido"
-                : $"   Voz: el karaoke cuadra ({sync.OffsetMs:+0;-0;0} ms)");
+            log.Report(!sync.Sure ? L.T("   Voz: no se pudo comprobar la sincronía") : report.VoiceOffsetMs != 0
+                ? L.F($"   Voz: el karaoke estaba a {-report.VoiceOffsetMs:+0;-0} ms de la voz; corregido")
+                : L.F($"   Voz: el karaoke cuadra ({sync.OffsetMs:+0;-0;0} ms)"));
             return report.VoiceOffsetMs;
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not WrongAudioException)
         {
-            log.Report("   No se pudo comparar el karaoke con la voz (" + ex.Message + "): se dejan sus tiempos");
-            if (song.OtherAudio) report.Warnings.Add("audio cambiado sin comprobar la voz: escucha si cuadra");
+            log.Report(L.X("   No se pudo comparar el karaoke con la voz ({0}): se dejan sus tiempos", ex.Message));
+            if (song.OtherAudio) report.Warnings.Add(L.T("audio cambiado sin comprobar la voz: escucha si cuadra"));
             return 0;
         }
         finally { TryDelete(folder); }
@@ -458,8 +455,8 @@ public sealed class UltraStarBatchRunner
         {
             int n = t.NotesByDifficulty[Difficulty.Expert].Count;
             if (n >= 30 * totalMs / 60_000) continue;
-            var name = t.Instrument switch { InstrumentType.Drums => "batería", InstrumentType.Bass => "bajo", InstrumentType.Keys => "teclado", _ => "guitarra" };
-            yield return $"{name} casi sin notas ({n} en Experto): revisa si de verdad suena tan poco";
+            var name = t.Instrument switch { InstrumentType.Drums => L.T("batería"), InstrumentType.Bass => L.T("bajo"), InstrumentType.Keys => L.T("teclado"), _ => L.T("guitarra") };
+            yield return L.F($"{name} casi sin notas ({n} en Experto): revisa si de verdad suena tan poco");
         }
     }
 
@@ -472,11 +469,11 @@ public sealed class UltraStarBatchRunner
         // ── 1. a clean project folder to work in ──────────────────────
         var work = Path.Combine(o.Destination, WorkFolderName, song.FolderName);
         if (Directory.Exists(work)) TryDelete(work);
-        Stage("Creando el proyecto…", 2);
+        Stage(L.T("Creando el proyecto…"), 2);
 
         var karaoke = UltraStarSong.Load(song.TxtPath);
         double voiceOffset = await VoiceOffsetAsync(song, o, karaoke, report, Stage, log, ct);
-        if (o.BeatGrid) Stage("Escuchando el pulso de la canción…", 5);
+        if (o.BeatGrid) Stage(L.T("Escuchando el pulso de la canción…"), 5);
         var (beats, downbeats) = o.BeatGrid ? await BeatGridAsync(song.Audio, log, ct) : (null, null);
         var project = SongProject.Create(new SongProject.Options
         {
@@ -497,7 +494,7 @@ public sealed class UltraStarBatchRunner
         if (o.CopyVideo && song.Video is not null) TryCopy(song.Video, Path.Combine(work, "video" + Path.GetExtension(song.Video).ToLowerInvariant()));
 
         // ── 2. the voice of the karaoke (every singer of a duet) ──────
-        Stage("Importando la voz del karaoke…", 6);
+        Stage(L.T("Importando la voz del karaoke…"), 6);
         var service = new MidiLyricService();
         service.Load(project.MidiPath);
 
@@ -514,7 +511,7 @@ public sealed class UltraStarBatchRunner
         }
         var notes = parts.SelectMany(p => p.Result.Notes).ToList();
         var phrases = parts.SelectMany(p => p.Result.Phrases).ToList();
-        if (notes.Count == 0) throw new InvalidOperationException("el karaoke no tiene notas");
+        if (notes.Count == 0) throw new InvalidOperationException(L.T("el karaoke no tiene notas"));
 
         // YARG scores HARM2 / HARM3 inside the HARM1 phrases
         var harmonies = notes.Where(n => n.Voice is VoiceId.Harmony2 or VoiceId.Harmony3).ToList();
@@ -544,7 +541,7 @@ public sealed class UltraStarBatchRunner
         report.Warnings.AddRange(ThinParts(tracks, totalMs));
 
         // ── 4. song.ini with the difficulties, and the export ─────────
-        Stage("Exportando la canción…", 94);
+        Stage(L.T("Exportando la canción…"), 94);
         report.Folder = ExportSong(service, work, dest, o, tracks, notes, totalMs);
         if (!o.KeepWorkFiles) TryDelete(work);
     }
@@ -588,12 +585,12 @@ public sealed class UltraStarBatchRunner
 
         var stageNames = new Dictionary<string, string>
         {
-            ["stems"] = "Separando pistas", ["stems6"] = "Separando pistas",
-            ["drums"] = "Batería", ["bass"] = "Bajo", ["guitar"] = "Guitarra", ["keys"] = "Teclado",
+            ["stems"] = L.T("Separando pistas"), ["stems6"] = L.T("Separando pistas"),
+            ["drums"] = L.T("Batería"), ["bass"] = L.T("Bajo"), ["guitar"] = L.T("Guitarra"), ["keys"] = L.T("Teclado"),
         };
         var inner = new Progress<VocalAiProgress>(p =>
         {
-            if (p.Stage == "warn") { log.Report("AVISO: " + p.Message); return; }
+            if (p.Stage == "warn") { log.Report(L.T("AVISO: ") + p.Message); return; }
             var label = stageNames.GetValueOrDefault(p.Stage, p.Stage);
             // the AI is most of the work of a song: 10 % … 85 %
             stage($"{label}: {p.Message}", 10 + 0.75 * Math.Clamp(p.Pct, 0, 100));
@@ -608,12 +605,12 @@ public sealed class UltraStarBatchRunner
             // Some mp3s the engine's reader chokes on ("LibsndfileError"): give it a plain wav.
             var wav = ToWav(audio, workDir, log);
             if (wav is null) throw;
-            log.Report($"El motor no pudo leer {Path.GetFileName(audio)} ({ex.Message}); se reintenta con el audio convertido a WAV.");
-            stage("Convirtiendo el audio y reintentando…", 12);
+            log.Report(L.F($"El motor no pudo leer {Path.GetFileName(audio)} ({ex.Message}); se reintenta con el audio convertido a WAV."));
+            stage(L.T("Convirtiendo el audio y reintentando…"), 12);
             result = await ChartAiRunner.RunAsync(Request(wav), inner, log, ct);
         }
 
-        stage("Poniendo los instrumentos en el chart…", 88);
+        stage(L.T("Poniendo los instrumentos en el chart…"), 88);
         var grid = map is null ? TempoGrid.Fixed(fallbackBpm, 4, totalMs) : TempoGrid.FromTempoMap(map, totalMs);
         var tracks = BuildTracks(result, o, grid, totalMs, report);
         if (tracks.Count > 0) InstrumentMidiParser.ApplyTracks(service.File!, tracks);
@@ -685,7 +682,7 @@ public sealed class UltraStarBatchRunner
         }
         catch (Exception ex)
         {
-            log.Report("No se pudo convertir el audio a WAV: " + ex.Message);
+            log.Report(L.X("No se pudo convertir el audio a WAV: {0}", ex.Message));
             AppLog.Error("batch wav", ex);
             return null;
         }
@@ -737,9 +734,8 @@ public sealed class UltraStarBatchRunner
         var path = Path.Combine(destination, $"informe-{DateTime.Now:yyyyMMdd-HHmm}.txt");
         var lines = new List<string>
         {
-            $"Conversión de karaokes de UltraStar — {DateTime.Now:dd/MM/yyyy HH:mm}",
-            $"{reports.Count(r => r.Ok)} hechas · {reports.Count(r => r.Skipped)} saltadas · {reports.Count(r => !r.Ok && !r.Skipped)} con error" +
-            (reports.Count(r => r.Song.IsBadAudio) is var bad and > 0 ? $" · {bad} con audio de mala calidad" : ""),
+            L.F($"Conversión de karaokes de UltraStar — {DateTime.Now:dd/MM/yyyy HH:mm}"),
+            L.X("{0} hechas · {1} saltadas · {2} con error{3}", reports.Count(r => r.Ok), reports.Count(r => r.Skipped), reports.Count(r => !r.Ok && !r.Skipped), reports.Count(r => r.Song.IsBadAudio) is var bad and > 0 ? L.F($" · {bad} con audio de mala calidad") : ""),
             "",
         };
         lines.AddRange(reports.Select(r => r.Line));
@@ -747,14 +743,14 @@ public sealed class UltraStarBatchRunner
         if (flagged.Count > 0)
         {
             lines.Add("");
-            lines.Add("Audio de mala calidad (conviene buscar un audio mejor y volver a convertirlas):");
+            lines.Add(L.T("Audio de mala calidad (conviene buscar un audio mejor y volver a convertirlas):"));
             lines.AddRange(flagged.Select(r => $"  ⚠ {r.Song.Display}: {r.Song.Quality!.Summary}"));
         }
         var check = reports.Where(r => r.Ok && r.Warnings.Count > 0).ToList();
         if (check.Count > 0)
         {
             lines.Add("");
-            lines.Add("Para revisar:");
+            lines.Add(L.T("Para revisar:"));
             lines.AddRange(check.SelectMany(r => r.Warnings.Select(w => $"  ⚠ {r.Song.Display}: {w}")));
         }
         File.WriteAllText(path, string.Join(Environment.NewLine, lines), new UTF8Encoding(true));

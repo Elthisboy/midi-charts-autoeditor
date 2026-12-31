@@ -3,17 +3,17 @@ title: "Lyrics by phrase"
 description: "Write, fix or translate lyrics without losing the notes."
 ---
 
-Use it to change the text without moving notes by hand: fix mistakes, translate or write a song's lyrics. Open **Voces → Letra por frases (traducir / escribir)…** (Lyrics by phrase) or press `Ctrl+L`.
+Use it to change the text without moving notes by hand: fix mistakes, translate or write a song's lyrics. Open **Vocals → Lyrics by phrase (translate / write)** or press `Ctrl+L`.
 
 ## Step by step
 
 1. Choose the **voice**.
-2. Choose how to split syllables: **Español** (Spanish), **Inglés** (English) or **Manual**.
-3. Click **Escuchar esta frase** (Play this phrase) to hear it.
+2. Choose how to split syllables: **Spanish**, **English** or **Manual**.
+3. Click **Listen to this phrase** to hear it.
 4. Type the new lyrics for that phrase.
-5. Click **Aplicar** (Apply), or **Aplicar todo** (Apply all) for every phrase you changed.
+5. Click **Apply**, or **Apply all** for every phrase you changed.
 
-If there are more syllables than notes, the longest notes are split. If there are fewer, the shortest are joined. **Deshacer** (Undo) reverts the last change.
+If there are more syllables than notes, the longest notes are split. If there are fewer, the shortest are joined. **Undo** reverts the last change.
 
 ## Split by hand
 
@@ -34,8 +34,8 @@ Automatic English splitting is approximate: check unusual words. With **Manual**
 
 ## Paste the full lyrics
 
-**Pegar letra completa…** (Paste full lyrics) takes one line per phrase. Use it when the chart's phrases match the verses. If they don't, click **Regenerar frases** (Rebuild phrases), which groups notes by silences, and check the result.
+**Paste full lyrics…** takes one line per phrase. Use it when the chart's phrases match the verses. If they don't, click **Rebuild phrases**, which groups notes by silences, and check the result.
 
 ## Export them
 
-**Archivo → Exportar la letra** (Export lyrics) creates an `.lrc` for karaoke or a `.json`.
+**File → Export the lyrics** creates an `.lrc` for karaoke or a `.json`.

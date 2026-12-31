@@ -11,25 +11,25 @@ Finish the lead first. Harmonies are copied from it: if its timing is wrong, you
 
 ## Create a harmony step by step
 
-1. In the vocal editor, click **Duplicar V0 → V1** (Duplicate) in the **Voces** menu. V1 is now the same as the lead.
+1. In the vocal editor, click **Duplicate V0 → V1** in the **Vocals** menu. V1 is now the same as the lead.
 2. Choose V2 (key `3`).
-3. In the **Armonías** (Harmonies) menu, choose an interval in the song's key: **3.ª arriba** (third above, the most common), third below, fourth below, fifth above or sixth below.
+3. In the **Harmonies** menu, choose an interval in the song's key: **3rd above**, third below, fourth below, fifth above or sixth below.
 4. If backing vocals only appear in the chorus, select those V0 notes first: only that stretch is filled.
-5. Listen with **Oír notas** and fix what doesn't fit. **Subir** / **Bajar un grado** (up / down one step) moves notes within the scale.
+5. Listen with **Hear notes** and fix what doesn't fit. **Raise the selection one degree** / **Lower the selection one degree** moves notes within the scale.
 
-**Trío** creates V2 a third above and V3 a third below. There are also copies by semitones and octaves, ignoring the key.
+**Trio** creates V2 a third above and V3 a third below. There are also copies by semitones and octaves, ignoring the key.
 
 ## Copy what the backing singers sing
 
 A calculated harmony is a starting point: it may not be what the recording's backing vocals sing. To get closer:
 
-1. Turn on **Voz real** and click **Detectar** (needs the [AI](../ia-instalar/)). The orange line is the backing vocals.
+1. Turn on **Real voice** and click **Detect**. The orange line is the backing vocals.
 2. Choose V2.
-3. Use **Rellenar la voz activa con el tono de los coros** (Fill with the backing pitch). It copies V0's rhythm and lyrics with the pitch the backing singers use. Syllables with no harmony are left out.
+3. Use **Fill the active voice with the pitch of the backing vocals**. It copies V0's rhythm and lyrics with the pitch the backing singers use. Syllables with no harmony are left out.
 4. Check it by ear.
 
 ## Organise the voices
 
-The **Voces** menu of the main window copies, merges, mutes, solos or deletes each voice.
+The **Vocals** menu of the main window copies, merges, mutes, solos or deletes each voice.
 
-The game scores V2 and V3 inside V1's phrases. If they don't show up, use **Ajustar frases de V1 para que el juego muestre V2 y V3** (Adjust V1 phrases).
+The game scores V2 and V3 inside V1's phrases. If they don't show up, use **Adjust V1 phrases so the game shows V2 and V3**.

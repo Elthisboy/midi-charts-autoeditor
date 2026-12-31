@@ -21,7 +21,7 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
     private bool _useLines = true, _spoken = true, _growShort = true, _golden, _fitToRange = true, _replace;
     private bool _spreadDuet = true;
     private List<(UltraStarImportResult Result, VoiceId Voice)> _parts = [];
-    private string _status = "Elige el .txt de la canción de UltraStar.";
+    private string _status = L.T("Elige el .txt de la canción de UltraStar.");
     private string _syncStatus = "";
     private bool _isSyncing;
     private float[]? _envelope;
@@ -56,7 +56,7 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
     // ── the file ──────────────────────────────────────────────────────
 
     public bool HasFile => _song is not null;
-    public string FileName => _song is null ? "(ningún archivo)" : Path.GetFileName(_song.Path);
+    public string FileName => _song is null ? L.T("(ningún archivo)") : Path.GetFileName(_song.Path);
 
     public string FileInfo
     {
@@ -66,9 +66,9 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
             var parts = new List<string>();
             var credits = $"{_song.Artist} — {_song.Title}".Trim(' ', '—');
             if (credits.Length > 0) parts.Add(credits);
-            parts.Add($"{_song.Notes.Count} notas en {_song.Lines.Count} líneas");
-            parts.Add($"{_song.Bpm.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} BPM · empieza en {MidiLyricService.FormatMs(_song.FirstNoteMs)}");
-            if (_song.Creator.Length > 0) parts.Add("de " + _song.Creator);
+            parts.Add(L.F($"{_song.Notes.Count} notas en {_song.Lines.Count} líneas"));
+            parts.Add(L.F($"{_song.Bpm.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} BPM · empieza en {MidiLyricService.FormatMs(_song.FirstNoteMs)}"));
+            if (_song.Creator.Length > 0) parts.Add(L.X("de {0}", _song.Creator));
             return string.Join(" · ", parts);
         }
     }
@@ -102,7 +102,7 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
             if (_song is null || !_song.IsDuet) return "";
             var voices = new[] { "V1", "V2", "V3" };
             var who = _song.Players.Take(3).Select((p, i) => $"{voices[i]} = {_song.PlayerName(p)}");
-            return $"Repartir el dueto en las voces del juego (V0 = los dos · {string.Join(" · ", who)})";
+            return L.F($"Repartir el dueto en las voces del juego (V0 = los dos · {string.Join(" · ", who)})");
         }
     }
     public List<PlayerOption> PlayerOptions { get; private set; } = [];
@@ -145,7 +145,7 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
         get => _transpose;
         set { _transpose = Math.Clamp(value, -24, 24); OnPropertyChanged(); OnPropertyChanged(nameof(TransposeLabel)); RefreshPreview(); }
     }
-    public string TransposeLabel => _transpose == 0 ? "sin cambio" : $"{_transpose:+0;-0} semitonos";
+    public string TransposeLabel => _transpose == 0 ? L.T("sin cambio") : L.F($"{_transpose:+0;-0} semitonos");
 
     public bool UseLines   { get => _useLines;   set { _useLines = value;   OnPropertyChanged(); RefreshPreview(); } }
     public bool Spoken     { get => _spoken;     set { _spoken = value;     OnPropertyChanged(); RefreshPreview(); } }
@@ -155,10 +155,10 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
     public bool Replace    { get => _replace;    set { _replace = value;    OnPropertyChanged(); } }
 
     public bool CanGolden => _voice == VoiceId.Main;
-    public string ReplaceLabel => $"Reemplazar las notas que ya tiene {VoiceConfig.GetShortLabel(_voice)} ({_main.NotesOf(_voice).Count})";
+    public string ReplaceLabel => L.F($"Reemplazar las notas que ya tiene {VoiceConfig.GetShortLabel(_voice)} ({_main.NotesOf(_voice).Count})");
     public string GoldenLabel => Preview is { GoldenLines: > 0 }
-        ? $"Notas doradas → Star Power ({Preview.GoldenLines} frases)"
-        : "Notas doradas → Star Power";
+        ? L.F($"Notas doradas → Star Power ({Preview.GoldenLines} frases)")
+        : L.T("Notas doradas → Star Power");
 
     // ── preview ───────────────────────────────────────────────────────
 
@@ -169,11 +169,11 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
     public string SyncStatus { get => _syncStatus; private set { _syncStatus = value; OnPropertyChanged(); } }
     public bool IsSyncing { get => _isSyncing; private set { _isSyncing = value; OnPropertyChanged(); Raise(); } }
     public string AutoSyncHint => VocalAiEnvironment.IsInstalled && _main.VocalReferenceAudio is not null
-        ? "Busca la voz en el audio con el modelo propio y coloca las notas encima" + (_main.HasVocalStem ? "." : " (separa la voz antes: de medio minuto a unos minutos).")
+        ? L.X("Busca la voz en el audio con el modelo propio y coloca las notas encima{0}", _main.HasVocalStem ? "." : L.T(" (separa la voz antes: de medio minuto a unos minutos)."))
         : _main.HasVocalStem
-        ? "Usa vocals.ogg para estimar el desplazamiento."
-        : _main.VocalReferenceAudio is null ? "Sin audio cargado: no se puede estimar."
-        : "Sin pista de voz separada: la estimación usa la mezcla completa y es menos fiable.";
+        ? L.T("Usa vocals.ogg para estimar el desplazamiento.")
+        : _main.VocalReferenceAudio is null ? L.T("Sin audio cargado: no se puede estimar.")
+        : L.T("Sin pista de voz separada: la estimación usa la mezcla completa y es menos fiable.");
 
     public void LoadFile(string path)
     {
@@ -182,7 +182,7 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
             var song = UltraStarSong.Load(path);
             if (song.Notes.Count == 0)
             {
-                Status = "Ese .txt no tiene notas de UltraStar (¿es solo la letra?).";
+                Status = L.T("Ese .txt no tiene notas de UltraStar (¿es solo la letra?).");
                 _song = null;
                 RaiseFile();
                 return;
@@ -191,8 +191,8 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
             _player = song.IsDuet ? song.Players[0] : 0;
             _spreadDuet = song.IsDuet;
             PlayerOptions = song.IsDuet
-                ? [.. song.Players.Select(p => new PlayerOption(p, $"{song.PlayerName(p)} ({song.Lines.Count(l => l.Player == p)} líneas)")),
-                   new PlayerOption(0, "Los dos juntos en una sola voz")]
+                ? [.. song.Players.Select(p => new PlayerOption(p, L.F($"{song.PlayerName(p)} ({song.Lines.Count(l => l.Player == p)} líneas)"))),
+                   new PlayerOption(0, L.T("Los dos juntos en una sola voz"))]
                 : [];
             RaiseFile();
             RefreshPreview();
@@ -201,7 +201,7 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
         {
             _song = null;
             RaiseFile();
-            Status = "No se pudo leer el archivo: " + ex.Message;
+            Status = L.X("No se pudo leer el archivo: {0}", ex.Message);
             AppLog.Error("ultrastar read", ex);
         }
     }
@@ -236,26 +236,26 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(Preview)); OnPropertyChanged(nameof(GoldenLabel));
 
         var p = Preview;
-        if (p.Notes.Count == 0) { Status = "No hay notas que importar con estas opciones."; Raise(); return; }
+        if (p.Notes.Count == 0) { Status = L.T("No hay notas que importar con estas opciones."); Raise(); return; }
 
         var parts = new List<string>
         {
-            $"{p.Notes.Count} notas · {p.Phrases.Count} frases",
-            $"de {MidiLyricService.FormatMs(p.FirstMs)} a {MidiLyricService.FormatMs(p.LastMs)}",
+            L.F($"{p.Notes.Count} notas · {p.Phrases.Count} frases"),
+            L.F($"de {MidiLyricService.FormatMs(p.FirstMs)} a {MidiLyricService.FormatMs(p.LastMs)}"),
         };
-        if (p.Continuations > 0) parts.Add($"{p.Continuations} prolongaciones «+»");
-        if (p.SpokenNotes > 0) parts.Add($"{p.SpokenNotes} habladas");
-        if (p.Overdrive.Count > 0) parts.Add($"{p.Overdrive.Count} de Star Power");
-        if (p.Octaves != 0) parts.Add($"{Math.Abs(p.Octaves)} octava(s) {(p.Octaves > 0 ? "arriba" : "abajo")} para entrar en el rango cantable");
+        if (p.Continuations > 0) parts.Add(L.F($"{p.Continuations} prolongaciones «+»"));
+        if (p.SpokenNotes > 0) parts.Add(L.F($"{p.SpokenNotes} habladas"));
+        if (p.Overdrive.Count > 0) parts.Add(L.F($"{p.Overdrive.Count} de Star Power"));
+        if (p.Octaves != 0) parts.Add(L.F($"{Math.Abs(p.Octaves)} octava(s) {(p.Octaves > 0 ? L.T("arriba") : L.T("abajo"))} para entrar en el rango cantable"));
         if (SpreadDuet)
-            parts.Add("dueto: " + string.Join(" · ", _parts.Skip(1).Select(x => $"{VoiceConfig.GetShortLabel(x.Voice)} {x.Result.Notes.Count} notas")));
+            parts.Add(L.X("dueto: {0}", string.Join(" · ", _parts.Skip(1).Select(x => L.F($"{VoiceConfig.GetShortLabel(x.Voice)} {x.Result.Notes.Count} notas")))));
         Status = string.Join(" · ", parts) + ".";
 
         double audio = _main.AudioDurationMs;
         if (audio > 1000 && p.LastMs > audio + 1500)
-            Status += $" ⚠ Las notas terminan {(p.LastMs - audio) / 1000:0.0} s después del audio de la canción: puede que el mp3 del karaoke no sea la misma versión.";
+            Status += L.F($" ⚠ Las notas terminan {(p.LastMs - audio) / 1000:0.0} s después del audio de la canción: puede que el mp3 del karaoke no sea la misma versión.");
         else if (p.FirstMs < 0)
-            Status += " ⚠ Con este desplazamiento hay notas antes del comienzo.";
+            Status += L.T(" ⚠ Con este desplazamiento hay notas antes del comienzo.");
         Raise();
     }
 
@@ -263,7 +263,7 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
     {
         if (_song is null) return;
         OffsetMs = _main.CurrentTimeMs - _song.FirstNoteMs;
-        SyncStatus = $"Primera nota colocada en {MidiLyricService.FormatMs(_main.CurrentTimeMs)}.";
+        SyncStatus = L.F($"Primera nota colocada en {MidiLyricService.FormatMs(_main.CurrentTimeMs)}.");
     }
 
     private void AutoSync()
@@ -282,7 +282,7 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
     /// <summary>The own vocal model hears the voice and the notes are slid over it; the loudness curve is the plan B.</summary>
     private async Task AutoSyncByVoiceAsync(string audio, List<VocalNote> raw)
     {
-        SyncStatus = "Escuchando la voz del audio…";
+        SyncStatus = L.T("Escuchando la voz del audio…");
         var work = Path.Combine(Path.GetTempPath(), "mle_sync_" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -291,7 +291,7 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
             IsSyncing = false;
             if (sync.Sure) OffsetMs = Math.Round(sync.OffsetMs);
             SyncStatus = sync.Warning is { } w ? "⚠ " + char.ToUpper(w[0]) + w[1..] + "."
-                : $"Voz encontrada: {sync.OffsetMs:+0;-0;0} ms. Margen de error habitual: unos 20 ms.";
+                : L.F($"Voz encontrada: {sync.OffsetMs:+0;-0;0} ms. Margen de error habitual: unos 20 ms.");
         }
         catch (Exception ex)
         {
@@ -307,7 +307,7 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
 
     private void SyncByLoudness(string audio, List<VocalNote> raw)
     {
-        SyncStatus = "Analizando el audio…";
+        SyncStatus = L.T("Analizando el audio…");
         var dispatcher = Dispatcher.CurrentDispatcher;
         Task.Run(() =>
         {
@@ -318,12 +318,12 @@ public sealed class ImportUltraStarViewModel : INotifyPropertyChanged
             IsSyncing = false;
             if (!t.IsCompletedSuccessfully)
             {
-                SyncStatus = "No se pudo analizar el audio: " + (t.Exception?.InnerException?.Message ?? "error");
+                SyncStatus = L.X("No se pudo analizar el audio: {0}", t.Exception?.InnerException?.Message ?? "error");
                 return;
             }
             var (off, conf) = t.Result;
             OffsetMs = off;
-            SyncStatus = $"Desplazamiento estimado: {off:+0;-0;0} ms (confianza {conf:P0}). Escucha y ajusta a oído.";
+            SyncStatus = L.F($"Desplazamiento estimado: {off:+0;-0;0} ms (confianza {conf:P0}). Escucha y ajusta a oído.");
         }));
     }
 

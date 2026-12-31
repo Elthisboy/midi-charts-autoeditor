@@ -86,7 +86,7 @@ public sealed class ResyncResult
     public int TempoEvents { get; set; }
     public string Text => Math.Abs(LagEndMs - LagStartMs) < 1
         ? $"chart {LagStartMs:+0;-0;0} ms"
-        : $"chart {LagStartMs:+0;-0;0} ms al principio, {LagEndMs:+0;-0;0} ms al final";
+        : L.F($"chart {LagStartMs:+0;-0;0} ms al principio, {LagEndMs:+0;-0;0} ms al final");
 }
 
 /// <summary>
@@ -563,7 +563,7 @@ public static class ChartResync
             }
             lastTick = Math.Max(lastTick, abs);
         }
-        if (firstNote == long.MaxValue) throw new InvalidOperationException("El chart no tiene notas.");
+        if (firstNote == long.MaxValue) throw new InvalidOperationException(L.T("El chart no tiene notas."));
 
         // where the tempo may change: the old tempo changes, the first note, the bends, the end
         var ticks = new SortedSet<long> { firstNote, Math.Max(firstNote, lastTick) };
@@ -581,8 +581,7 @@ public static class ChartResync
         double firstAt = New(firstNote);
         if (firstAt < 1)
             throw new InvalidOperationException(
-                $"Con este desfase la primera nota quedaría {-firstAt / 1000.0:0.##} s antes de que empiece el audio. " +
-                "Usa «Recortar la canción» o «Sustituir el audio» (que añaden silencio al principio) en vez de re-sincronizar.");
+                L.X("Con este desfase la primera nota quedaría {0:0.##} s antes de que empiece el audio. Usa «Recortar la canción» o «Sustituir el audio» (que añaden silencio al principio) en vez de re-sincronizar.", -firstAt / 1000.0));
 
         // the new tempo of every span between two breakpoints; before the first note, one span from 0
         var tempos = new List<(long Tick, long Micro)>();

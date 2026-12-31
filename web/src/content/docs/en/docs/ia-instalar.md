@@ -3,15 +3,15 @@ title: "Install the AI"
 description: "Requirements, downloads and where the models are stored."
 ---
 
-The AI is optional. You install all of it at once from **IA → Instalar la IA** (AI → Install the AI), or with the button on the start screen.
+The AI is optional. You install all of it at once from **AI → Install the AI**, or with the button on the start screen.
 
-1. Open **IA → Instalar la IA**. What we recommend is already ticked.
+1. Open **AI → Install the AI**. What we recommend is already ticked.
 2. Untick what you won't use; for example, Spanish lyrics.
-3. Click **Instalar** (Install). You can keep using the editor meanwhile.
+3. Click **Install**. You can keep using the editor meanwhile.
 
-If something fails, it stays ticked: click **Reintentar lo que falló** (Retry what failed). **Parar** (Stop) keeps what was already finished.
+If something fails, it stays ticked: click **Retry what failed**. **Stop** keeps what was already finished.
 
-You can also install just the engine from the generation windows, with **Instalar / actualizar el motor** (Install / update the engine). Any missing models are downloaded the first time they are used.
+You can also install just the engine from the generation windows, with **Install / update the engine**. Any missing models are downloaded the first time they are used.
 
 ## What gets installed
 
@@ -32,10 +32,10 @@ The window says what is installed, what is missing and how much space it takes. 
 
 ## Check that it works
 
-1. Open **IA → Instalar la IA** again and click **Comprobar otra vez** (Check again): it should say everything is installed.
+1. Open **AI → Install the AI** again and click **Check again**: it should say everything is installed.
 2. Open a short song and [generate the vocals](../ia-voz/).
 
-If something fails, open the window's **Registro** (Log) and see [Troubleshooting](../problemas/#the-ai-doesnt-install).
+If something fails, open the window's **Log** and see [Troubleshooting](../problemas/#the-ai-doesnt-install).
 
 ## Where it is stored
 

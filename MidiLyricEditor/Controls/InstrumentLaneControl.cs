@@ -33,14 +33,14 @@ public sealed class InstrumentLaneControl : FrameworkElement
     private const double ClickTolerance = 4.0;
 
     // ── Frozen resources ──────────────────────────────────────────────
-    private static readonly Brush BgBrush        = FB(Color.FromRgb(18, 20, 28));
-    private static readonly Brush LaneEvenBrush  = FB(Color.FromRgb(26, 28, 40));
-    private static readonly Brush LaneOddBrush   = FB(Color.FromRgb(22, 24, 34));
-    private static readonly Brush LaneStripBrush = FB(Color.FromRgb(30, 32, 46));
-    private static readonly Brush RulerBgBrush   = FB(Color.FromRgb(24, 26, 36));
-    private static readonly Brush LabelBrush     = FB(Color.FromRgb(140, 155, 185));
-    private static readonly Brush RulerLabelBrush = FB(Color.FromRgb(150, 165, 200));
-    private static readonly Brush PlayheadBrush  = FB(Color.FromRgb(255, 210, 0));
+    private static readonly Brush BgBrush        = FB(Color.FromRgb(19, 19, 18));
+    private static readonly Brush LaneEvenBrush  = FB(Color.FromRgb(29, 29, 27));
+    private static readonly Brush LaneOddBrush   = FB(Color.FromRgb(25, 25, 23));
+    private static readonly Brush LaneStripBrush = FB(Color.FromRgb(34, 33, 31));
+    private static readonly Brush RulerBgBrush   = FB(Color.FromRgb(27, 27, 25));
+    private static readonly Brush LabelBrush     = FB(Color.FromRgb(157, 154, 146));
+    private static readonly Brush RulerLabelBrush = FB(Color.FromRgb(168, 165, 156));
+    private static readonly Brush PlayheadBrush  = FB(Color.FromRgb(255, 90, 60));
     private static readonly Brush LoopActiveBrush   = FB(Color.FromArgb(35, 255, 200, 50));
     private static readonly Brush LoopInactiveBrush = FB(Color.FromArgb(18, 200, 200, 100));
     private static readonly Brush LoopRulerActive   = FB(Color.FromArgb(90, 255, 200, 50));
@@ -48,16 +48,16 @@ public sealed class InstrumentLaneControl : FrameworkElement
     private static readonly Brush RubberBrush    = FB(Color.FromArgb(40, 90, 150, 255));
     private static readonly Brush HopoBrush      = FB(Colors.White);
 
-    private static readonly Pen LaneBorderPen = FP(new Pen(new SolidColorBrush(Color.FromArgb(50, 90, 100, 130)), 1));
-    private static readonly Pen SubGridPen    = FP(new Pen(new SolidColorBrush(Color.FromArgb(22, 100, 110, 140)), 1));
-    private static readonly Pen BeatPen       = FP(new Pen(new SolidColorBrush(Color.FromArgb(60, 130, 145, 175)), 1));
-    private static readonly Pen BarPen        = FP(new Pen(new SolidColorBrush(Color.FromArgb(120, 170, 190, 230)), 1));
-    private static readonly Pen StripSepPen   = FP(new Pen(new SolidColorBrush(Color.FromArgb(110, 75, 85, 110)), 1.5));
-    private static readonly Pen PlayheadPen   = FP(new Pen(new SolidColorBrush(Color.FromRgb(255, 210, 0)), 2));
+    private static readonly Pen LaneBorderPen = FP(new Pen(new SolidColorBrush(Color.FromArgb(50, 102, 100, 95)), 1));
+    private static readonly Pen SubGridPen    = FP(new Pen(new SolidColorBrush(Color.FromArgb(22, 113, 110, 105)), 1));
+    private static readonly Pen BeatPen       = FP(new Pen(new SolidColorBrush(Color.FromArgb(60, 147, 144, 137)), 1));
+    private static readonly Pen BarPen        = FP(new Pen(new SolidColorBrush(Color.FromArgb(120, 192, 189, 179)), 1));
+    private static readonly Pen StripSepPen   = FP(new Pen(new SolidColorBrush(Color.FromArgb(110, 87, 85, 81)), 1.5));
+    private static readonly Pen PlayheadPen   = FP(new Pen(new SolidColorBrush(Color.FromRgb(255, 90, 60)), 2));
     private static readonly Pen NoteBodyPen   = FP(new Pen(new SolidColorBrush(Color.FromArgb(50, 255, 255, 255)), 1));
     private static readonly Pen NoteSelPen    = FP(new Pen(Brushes.White, 1.5));
     private static readonly Pen RubberPen     = FP(new Pen(new SolidColorBrush(Color.FromArgb(180, 120, 170, 255)), 1));
-    private static readonly Typeface LabelType = new("Segoe UI");
+    private static readonly Typeface LabelType = new("Bahnschrift, Segoe UI");
 
     private static readonly Dictionary<(InstrumentType, int), (Brush Fill, Brush Sel)> LaneBrushes = [];
 
@@ -276,7 +276,7 @@ public sealed class InstrumentLaneControl : FrameworkElement
                 if (x2 - x1 > 40)
                 {
                     var ft = new FormattedText(label, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                        new Typeface("Segoe UI"), 10, PhraseTextBrush, dpi);
+                        new Typeface("Bahnschrift, Segoe UI"), 10, PhraseTextBrush, dpi);
                     dc.DrawText(ft, new Point(x1 + 4, RulerHeight + 2));
                 }
             }
@@ -326,7 +326,7 @@ public sealed class InstrumentLaneControl : FrameworkElement
         {
             double y = RulerHeight + lane * lh;
             if (y > h) break;
-            string label = labelTrack != null && lane < labelTrack.LaneCount ? labelTrack.LaneNames[lane] : $"Carril {lane + 1}";
+            string label = labelTrack != null && lane < labelTrack.LaneCount ? labelTrack.LaneNames[lane] : L.F($"Carril {lane + 1}");
             var ft = new FormattedText(label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, LabelType,
                 Math.Min(lh * 0.45, 11), LabelBrush, dpi) { MaxTextWidth = LaneStripWidth - 22, Trimming = TextTrimming.CharacterEllipsis };
             if (labelTrack != null && lane < labelTrack.LaneCount)

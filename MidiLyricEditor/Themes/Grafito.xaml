@@ -1,0 +1,94 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Chasis gris oscuro con cintas claras. El tema de siempre.
+         Las dos paletas tienen las mismas claves; se usan con DynamicResource (Services/Theme.cs las cambia en vivo). -->
+
+    <SolidColorBrush x:Key="Win.Bg"                  Color="#343434" />
+    <SolidColorBrush x:Key="Panel.Bg"                Color="#2B2B2A" />
+    <SolidColorBrush x:Key="Panel.Border"            Color="#1F201E" />
+    <SolidColorBrush x:Key="Chassis.Shine"           Color="#484946" />
+    <SolidColorBrush x:Key="Text.Fg"                 Color="#ECEBE4" />
+    <SolidColorBrush x:Key="Text.Dim"                Color="#BAB9B1" />
+    <SolidColorBrush x:Key="Text.Faint"              Color="#A5A49C" />
+    <SolidColorBrush x:Key="Text.Ok"                 Color="#86D090" />
+    <SolidColorBrush x:Key="Text.Bad"                Color="#FF9A8C" />
+    <SolidColorBrush x:Key="Text.Warn"               Color="#F6B94E" />
+    <SolidColorBrush x:Key="Warn.Bg"                 Color="#3A3018" />
+    <SolidColorBrush x:Key="Accent"                  Color="#F0A531" />
+    <SolidColorBrush x:Key="Accent.Fg"               Color="#131312" />
+    <SolidColorBrush x:Key="Accent.Soft"             Color="#424340" />
+    <SolidColorBrush x:Key="Menu.Bg"                 Color="#343434" />
+    <SolidColorBrush x:Key="Menu.Hover"              Color="#454643" />
+    <SolidColorBrush x:Key="Grid.Bg"                 Color="#131312" />
+    <SolidColorBrush x:Key="Grid.RowAlt"             Color="#181817" />
+    <SolidColorBrush x:Key="Grid.Line"               Color="#2A2926" />
+    <SolidColorBrush x:Key="Grid.Header"             Color="#2B2B2A" />
+    <SolidColorBrush x:Key="Grid.Selected"           Color="#4A3712" />
+    <SolidColorBrush x:Key="Toast.Info"              Color="#50514D" />
+    <SolidColorBrush x:Key="Toast.Success"           Color="#2E5A24" />
+    <SolidColorBrush x:Key="Toast.Error"             Color="#8E2417" />
+    <SolidColorBrush x:Key="Toolbar.Bg"              Color="#343434" />
+    <SolidColorBrush x:Key="Toolbar.Border"          Color="#1F201E" />
+    <SolidColorBrush x:Key="Ctrl.Fg"                 Color="#F2F1EA" />
+    <SolidColorBrush x:Key="Label.Fg"                Color="#BAB9B1" />
+    <SolidColorBrush x:Key="Btn.Bg"                  Color="#50514D" />
+    <SolidColorBrush x:Key="Btn.Border"              Color="#1B1C1A" />
+    <SolidColorBrush x:Key="Btn.Hover.Bg"            Color="#5E5F5A" />
+    <SolidColorBrush x:Key="Btn.Hover.Border"        Color="#96958D" />
+    <SolidColorBrush x:Key="Btn.Pressed.Bg"          Color="#40413E" />
+    <SolidColorBrush x:Key="Toggle.Checked.Bg"       Color="#ECEBE4" />
+    <SolidColorBrush x:Key="Toggle.Checked.Fg"       Color="#1C1B19" />
+    <SolidColorBrush x:Key="Toggle.Checked.Border"   Color="#96958D" />
+    <SolidColorBrush x:Key="Toggle.CheckHov.Bg"      Color="#FAF9F4" />
+    <SolidColorBrush x:Key="Primary.Bg"              Color="#ECEBE4" />
+    <SolidColorBrush x:Key="Primary.Fg"              Color="#1C1B19" />
+    <SolidColorBrush x:Key="Primary.Border"          Color="#96958D" />
+    <SolidColorBrush x:Key="Primary.Hover"           Color="#FAF9F4" />
+    <SolidColorBrush x:Key="Generate.Bg"             Color="#C4301F" />
+    <SolidColorBrush x:Key="Generate.Fg"             Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Generate.Border"         Color="#7D1A0F" />
+    <SolidColorBrush x:Key="Generate.Hover"          Color="#D43B29" />
+    <SolidColorBrush x:Key="Focus.Ring"              Color="#F2F1EA" />
+    <SolidColorBrush x:Key="Input.Bg"                Color="#1B1A19" />
+    <SolidColorBrush x:Key="Input.Border"            Color="#45433E" />
+    <SolidColorBrush x:Key="Popup.Bg"                Color="#2B2B2A" />
+    <SolidColorBrush x:Key="Status.Bg"               Color="#262725" />
+    <SolidColorBrush x:Key="Splitter.Bg"             Color="#262725" />
+    <SolidColorBrush x:Key="Title.Bg"                Color="#262725" />
+    <SolidColorBrush x:Key="Tape.Bg"                 Color="#E9E6DA" />
+    <SolidColorBrush x:Key="Tape.Fg"                 Color="#1C1B19" />
+    <SolidColorBrush x:Key="Tape.Edge"               Color="#83827B" />
+    <SolidColorBrush x:Key="Channel.Bg"              Color="#343434" />
+    <SolidColorBrush x:Key="Channel.Selected"        Color="#424340" />
+    <SolidColorBrush x:Key="Light.On"                Color="#F0A531" />
+    <SolidColorBrush x:Key="Light.OnFg"              Color="#131312" />
+    <SolidColorBrush x:Key="Light.Off"               Color="#22231F" />
+    <SolidColorBrush x:Key="Light.OffFg"             Color="#8A8982" />
+    <SolidColorBrush x:Key="Fader.Cap"               Color="#DCDAD1" />
+    <SolidColorBrush x:Key="Fader.CapEdge"           Color="#6E6D66" />
+    <SolidColorBrush x:Key="Fader.Line"              Color="#C4301F" />
+    <SolidColorBrush x:Key="Fader.Slot"              Color="#121211" />
+    <SolidColorBrush x:Key="Fader.Tick"              Color="#83827B" />
+    <SolidColorBrush x:Key="Scroll.Bg"               Color="#1F201E" />
+    <SolidColorBrush x:Key="Scroll.Thumb"            Color="#5E5F5A" />
+    <SolidColorBrush x:Key="Scroll.Hover"            Color="#83827B" />
+    <SolidColorBrush x:Key="Screen.Bg"               Color="#131312" />
+    <SolidColorBrush x:Key="Screen.Row"              Color="#1B1A19" />
+    <SolidColorBrush x:Key="Screen.Line"             Color="#262523" />
+    <SolidColorBrush x:Key="Screen.Fg"               Color="#E6E3D9" />
+    <SolidColorBrush x:Key="Screen.Dim"              Color="#A5A298" />
+    <SolidColorBrush x:Key="Mix.Mute"                Color="#FF6A50" />
+    <SolidColorBrush x:Key="Mix.Solo"                Color="#F0A531" />
+    <SolidColorBrush x:Key="Mix.Ai"                  Color="#9AC0D8" />
+    <SolidColorBrush x:Key="Voice.V0"                Color="#00B4FF" />
+    <SolidColorBrush x:Key="Voice.V1"                Color="#FF5050" />
+    <SolidColorBrush x:Key="Voice.V2"                Color="#FFC832" />
+    <SolidColorBrush x:Key="Voice.V3"                Color="#5ADC82" />
+    <SolidColorBrush x:Key="Voice.All"               Color="#E6E3D9" />
+    <SolidColorBrush x:Key="Diff.Easy"               Color="#55CC55" />
+    <SolidColorBrush x:Key="Diff.Medium"             Color="#55AAFF" />
+    <SolidColorBrush x:Key="Diff.Hard"               Color="#FFAA33" />
+    <SolidColorBrush x:Key="Diff.Expert"             Color="#FF5555" />
+
+</ResourceDictionary>

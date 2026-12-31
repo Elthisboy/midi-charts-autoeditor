@@ -81,7 +81,7 @@ public sealed class SongEditReport
             var parts = new List<string> { $"{Fmt(OldLengthMs)} → {Fmt(NewLengthMs)}" };
             if (Chart is { } chart && chart.Text != "sin cambios") parts.Add(chart.Text);
             if (Sync is { } sync) parts.Add(sync.Text);
-            if (BackupFolder.Length > 0) parts.Add($"copia en {BackupFolder}");
+            if (BackupFolder.Length > 0) parts.Add(L.F($"copia en {BackupFolder}"));
             return string.Join("  ·  ", parts);
         }
     }
@@ -97,8 +97,8 @@ public sealed record SyncCheck(double StartMs, double MiddleMs, double EndMs)
     public double Worst => new[] { StartMs, MiddleMs, EndMs }.Max(Math.Abs);
     public bool Ok => Worst <= MaxErrorMs;
     public string Text => Ok
-        ? $"sincronía comprobada (error máximo {Worst:0} ms)"
-        : $"desincronizado: {StartMs:+0;-0;0} ms al principio, {MiddleMs:+0;-0;0} ms en medio, {EndMs:+0;-0;0} ms al final";
+        ? L.F($"sincronía comprobada (error máximo {Worst:0} ms)")
+        : L.F($"desincronizado: {StartMs:+0;-0;0} ms al principio, {MiddleMs:+0;-0;0} ms en medio, {EndMs:+0;-0;0} ms al final");
 }
 
 /// <summary>
@@ -113,7 +113,7 @@ public sealed record SyncCheck(double StartMs, double MiddleMs, double EndMs)
 public static class SongAudioEditor
 {
     /// <summary>How the messages name the place the replaced files end up (the song's data folder, see <see cref="SongData"/>).</summary>
-    public const string BackupFolder = "«original», en los datos del editor (Archivo → Abrir los datos del editor de esta canción)";
+    public static string BackupFolder => L.T("«original», en los datos del editor (Archivo → Abrir los datos del editor de esta canción)");
 
     /// <summary>Audio in the song folder that is part of the song (a preview clip is not).</summary>
     public static List<string> SongAudio(string folder)
@@ -143,8 +143,8 @@ public static class SongAudioEditor
     private static SongEditReport Trim(TrimSongOptions o, IProgress<string>? log, CancellationToken ct)
     {
         var audio = SongAudio(o.Folder);
-        if (audio.Count == 0) throw new InvalidOperationException("La canción no tiene audio (.ogg, .mp3 o .wav) que recortar.");
-        if (o.StartMs <= 0.5 && o.EndMs is null) throw new InvalidOperationException("No hay nada que recortar: indica un corte al inicio o al final.");
+        if (audio.Count == 0) throw new InvalidOperationException(L.T("La canción no tiene audio (.ogg, .mp3 o .wav) que recortar."));
+        if (o.StartMs <= 0.5 && o.EndMs is null) throw new InvalidOperationException(L.T("No hay nada que recortar: indica un corte al inicio o al final."));
 
         var report = new SongEditReport { OldLengthMs = audio.Select(a => AudioEdit.TryDurationMs(a) ?? 0).DefaultIfEmpty(0).Max() };
 
@@ -157,7 +157,7 @@ public static class SongAudioEditor
             SnapToBar = o.SnapToBar,
         });
         report.Chart = edit;
-        log?.Report($"Chart: {edit.Text}");
+        log?.Report(L.F($"Chart: {edit.Text}"));
 
         var work = PrepareWork(o.Folder);
         double newLength = 0;
@@ -168,7 +168,7 @@ public static class SongAudioEditor
             {
                 ct.ThrowIfCancellationRequested();
                 var target = Path.Combine(work, Path.GetFileNameWithoutExtension(source) + OutputExtension(source, o.Lossless));
-                log?.Report($"Recortando {Path.GetFileName(source)}…");
+                log?.Report(L.F($"Recortando {Path.GetFileName(source)}…"));
                 var result = AudioEdit.Run(new AudioEditOptions
                 {
                     Source = source,
@@ -192,7 +192,7 @@ public static class SongAudioEditor
         FinishChart(file, o.MidiPath, newLength);
         UpdateIni(o.Folder, newLength, -edit.CutStartMs);
         report.NewLengthMs = newLength;
-        log?.Report($"Listo: {report.Summary}");
+        log?.Report(L.F($"Listo: {report.Summary}"));
         return report;
     }
 
@@ -200,9 +200,9 @@ public static class SongAudioEditor
 
     private static SongEditReport Replace(ReplaceAudioOptions o, IProgress<string>? log, CancellationToken ct)
     {
-        if (!File.Exists(o.NewAudio)) throw new InvalidOperationException("No existe el archivo de audio elegido.");
+        if (!File.Exists(o.NewAudio)) throw new InvalidOperationException(L.T("No existe el archivo de audio elegido."));
         if (!AudioEdit.CanRead(o.NewAudio))
-            throw new InvalidOperationException($"No se puede leer {Path.GetExtension(o.NewAudio)}: usa .ogg, .mp3, .wav, .flac o .m4a.");
+            throw new InvalidOperationException(L.F($"No se puede leer {Path.GetExtension(o.NewAudio)}: usa .ogg, .mp3, .wav, .flac o .m4a."));
 
         var old = SongAudio(o.Folder);
         var report = new SongEditReport { OldLengthMs = old.Select(a => AudioEdit.TryDurationMs(a) ?? 0).DefaultIfEmpty(0).Max() };
@@ -217,13 +217,13 @@ public static class SongAudioEditor
             {
                 // exact milliseconds, not bars: the chart has to land on the new recording
                 report.Chart = SongTimeEdit.Apply(file, new SongTimeEditOptions { CutStartMs = -o.OffsetMs, SnapToBar = false });
-                log?.Report($"Chart movido {o.OffsetMs:+0;-0} ms");
+                log?.Report(L.F($"Chart movido {o.OffsetMs:+0;-0} ms"));
             }
             if (Math.Abs(o.Speed - 1.0) > 1e-7 && HasNotes(file))
             {
                 // the song starts at OffsetMs now; from there on every moment comes Speed times later
                 ChartResync.Apply(file, t => (o.Speed - 1.0) * (t - o.OffsetMs), []);
-                log?.Report($"Tempo del chart ajustado a la grabación nueva ({(o.Speed - 1) * 100:+0.###;-0.###} %)");
+                log?.Report(L.F($"Tempo del chart ajustado a la grabación nueva ({(o.Speed - 1) * 100:+0.###;-0.###} %)"));
             }
         }
 
@@ -235,14 +235,14 @@ public static class SongAudioEditor
             var target = Path.Combine(work, "song" + (untouched ? Path.GetExtension(o.NewAudio).ToLowerInvariant() : o.Lossless ? ".wav" : ".ogg"));
             if (untouched)
             {
-                log?.Report($"Copiando {Path.GetFileName(o.NewAudio)} sin recodificar…");
+                log?.Report(L.F($"Copiando {Path.GetFileName(o.NewAudio)} sin recodificar…"));
                 File.Copy(o.NewAudio, target, overwrite: true);
                 newLength = AudioEdit.TryDurationMs(target) ?? report.OldLengthMs;
-                report.Lines.Add($"song{Path.GetExtension(target)} · copiado tal cual (sin pérdida)");
+                report.Lines.Add(L.F($"song{Path.GetExtension(target)} · copiado tal cual (sin pérdida)"));
             }
             else
             {
-                log?.Report($"Preparando {Path.GetFileName(o.NewAudio)}…");
+                log?.Report(L.F($"Preparando {Path.GetFileName(o.NewAudio)}…"));
                 var result = AudioEdit.Run(new AudioEditOptions
                 {
                     Source = o.NewAudio,
@@ -258,15 +258,15 @@ public static class SongAudioEditor
 
             if (old.Count > 0)
             {
-                log?.Report("Comprobando la sincronía…");
+                log?.Report(L.T("Comprobando la sincronía…"));
                 var (kind, sync) = CheckSync(old, target, before, file, ct);
                 report.Sync = sync;
                 if (sync is not null) log?.Report(sync.Text);
-                else log?.Report(kind == RecordingKind.Unknown ? "La sincronía no se puede medir en un audio tan corto." : Mismatch(kind));
+                else log?.Report(kind == RecordingKind.Unknown ? L.T("La sincronía no se puede medir en un audio tan corto.") : Mismatch(kind));
                 if (!o.Force && kind is RecordingKind.Different or RecordingKind.Edited)
-                    throw new InvalidOperationException(Mismatch(kind) + " No se ha cambiado nada.");
+                    throw new InvalidOperationException(L.X("{0} No se ha cambiado nada.", Mismatch(kind)));
                 if (!o.Force && sync is { Ok: false })
-                    throw new InvalidOperationException($"El chart quedaría {sync.Text}. No se ha cambiado nada: pulsa «Detectar de nuevo» o marca «Sustituir de todas formas».");
+                    throw new InvalidOperationException(L.F($"El chart quedaría {sync.Text}. No se ha cambiado nada: pulsa «Detectar de nuevo» o marca «Sustituir de todas formas»."));
             }
 
             byte[] midiBefore = File.ReadAllBytes(o.MidiPath);
@@ -292,15 +292,15 @@ public static class SongAudioEditor
 
         UpdateIni(o.Folder, newLength, o.MoveChart ? o.OffsetMs : 0);
         report.NewLengthMs = newLength;
-        log?.Report($"Listo: {report.Summary}");
+        log?.Report(L.F($"Listo: {report.Summary}"));
         return report;
     }
 
     /// <summary>What to tell the user when the two recordings do not line up as a whole.</summary>
     public static string Mismatch(RecordingKind kind) => kind switch
     {
-        RecordingKind.Edited => "La grabación nueva tiene partes cortadas o añadidas: ningún desfase único la cuadra entera.",
-        RecordingKind.Different => "La grabación nueva no coincide con la actual: parece otra versión (directo, remezcla…) u otra canción.",
+        RecordingKind.Edited => L.T("La grabación nueva tiene partes cortadas o añadidas: ningún desfase único la cuadra entera."),
+        RecordingKind.Different => L.T("La grabación nueva no coincide con la actual: parece otra versión (directo, remezcla…) u otra canción."),
         _ => "",
     };
 
@@ -404,18 +404,18 @@ public static class SongAudioEditor
         foreach (var chart in Directory.GetFiles(folder, "*.chart"))
         {
             swap.Move(chart, FreeName(backup, Path.GetFileName(chart)));
-            report.Lines.Add($"{Path.GetFileName(chart)} movido a {BackupFolder} (el juego habría leído ese en vez del notes.mid)");
+            report.Lines.Add(L.F($"{Path.GetFileName(chart)} movido a {BackupFolder} (el juego habría leído ese en vez del notes.mid)"));
         }
         foreach (var made in Directory.GetFiles(work))
         {
             var target = Path.Combine(folder, Path.GetFileName(made));
             if (File.Exists(target)) File.Delete(target);
             swap.Move(made, target);
-            log?.Report($"{Path.GetFileName(target)} en su sitio");
+            log?.Report(L.F($"{Path.GetFileName(target)} en su sitio"));
         }
         report.BackupFolder = BackupFolder;
         foreach (var opus in Unreadable(folder))
-            report.Lines.Add($"{Path.GetFileName(opus)} no se ha tocado (.opus: conviértelo a .ogg al abrir la canción)");
+            report.Lines.Add(L.F($"{Path.GetFileName(opus)} no se ha tocado (.opus: conviértelo a .ogg al abrir la canción)"));
         return kept;
     }
 

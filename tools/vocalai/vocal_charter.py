@@ -261,8 +261,9 @@ def model_sig() -> str:
     return ",".join(parts) + os.environ.get("MLE_VOCAL_TH", "")
 
 
-def predict_ensemble(x: np.ndarray, nets, dev: str, sylls: list | None = None):
+def predict_ensemble(x: np.ndarray, nets, dev: str, sylls: list | None = None, each: list | None = None):
     """The weighted geometric mean of the models' pitch probabilities, the weighted mean of their onsets.
+    each: gets the sung pitches of every model apart (octaves.py: where they disagree by an octave).
     A syllable model gets the syllables (s) next to the sound; without them it sits out."""
     if sylls is not None:
         syl = syllable_channels(sylls, len(x))
@@ -271,6 +272,8 @@ def predict_ensemble(x: np.ndarray, nets, dev: str, sylls: list | None = None):
     for model, mean, std, wt in use:
         xi = x if model.in_dim == x.shape[1] else np.concatenate([x.astype(np.float32), syl], axis=1)
         p, o = predict(xi, model, mean, std, dev)
+        if each is not None:
+            each.append(p[:, 1:TALKY])
         lp = np.log(np.maximum(p, 1e-8)) * wt
         logp = lp if logp is None else logp + lp
         O = o * wt if O is None else O + o * wt
@@ -463,17 +466,17 @@ def recut(notes: list[dict], P: np.ndarray, O: np.ndarray) -> list[dict]:
 
 
 def transcribe(wav: Path, device: str, sylls: list | None = None, hints: dict | None = None,
-               probs: list | None = None) -> list[dict]:
+               probs: list | None = None, each: list | None = None) -> list[dict]:
     """The melody of a vocal stem, note by note (same format as SOME). sylls: the aligned syllables (s),
     for the models that use them; hints: the user's key and range (hints.py); probs: gets [P, O], what
-    recut needs."""
+    recut needs; each: the pitches of every model apart."""
     nets, meta = load(device)
     th = meta.get("thresholds", {})
     if os.environ.get("MLE_VOCAL_TH"):                   # "voiced,onset" (bench)
         v, o = (float(z) for z in os.environ["MLE_VOCAL_TH"].split(","))
         th = {"voiced": v, "onset": o}
     x = features(load16(wav), load_rmvpe(device))
-    P, O = predict_ensemble(x, nets, device, sylls)
+    P, O = predict_ensemble(x, nets, device, sylls, each)
     P = apply_hints(P, hints)
     if probs is not None:
         probs[:] = [P, O]

@@ -1,3 +1,4 @@
+using MidiLyricEditor.Services;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -22,7 +23,7 @@ public partial class VocalMidiEditorWindow : Window
         if (DataContext is PianoRollViewModel prVm)
         {
             prVm.ConfirmRequested = msg =>
-                MessageBox.Show(this, msg, "Confirmar", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK;
+                MessageBox.Show(this, msg, L.T("Confirmar"), MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK;
             prVm.LyricEditRequested += BeginLyricEdit;
             prVm.EnsureVisibleRequested += n => Roll.EnsureVisible(n);
             prVm.PropertyChanged += (_, e) =>
@@ -78,7 +79,7 @@ public partial class VocalMidiEditorWindow : Window
         if (DataContext is not PianoRollViewModel vm) return;
         int n = vm.SelectedCount;
         RollMenuHeader.Header = Roll.LastRightClickNote is { } note
-            ? (n > 1 ? $"{n} notas seleccionadas" : $"«{(note.Lyric.Length > 0 ? note.Lyric : "sin letra")}» · {PianoRollViewModel.PitchName(note.Pitch)} · {Services.MidiLyricService.FormatMs(note.StartMs)}")
+            ? (n > 1 ? L.F($"{n} notas seleccionadas") : $"«{(note.Lyric.Length > 0 ? note.Lyric : L.T("sin letra"))}» · {PianoRollViewModel.PitchName(note.Pitch)} · {Services.MidiLyricService.FormatMs(note.StartMs)}")
             : $"{Services.MidiLyricService.FormatMs(Math.Max(0, vm.SnapTime(Roll.LastRightClickMs)))} · {PianoRollViewModel.PitchName(Roll.LastRightClickPitch)}";
     }
 
@@ -267,6 +268,7 @@ public partial class VocalMidiEditorWindow : Window
             case Key.S: vm.TransposeSelected(shift ? -12 : -1, pushUndo: !e.IsRepeat); break;
             case Key.X: if (!e.IsRepeat) vm.SplitAtCursor(); break;
             case Key.J: if (!e.IsRepeat) vm.JoinSelected(); break;
+            case Key.K: if (!e.IsRepeat) { if (shift) vm.RemoveSlide(); else vm.MakeSlide(); } break;
             case Key.Q: if (!e.IsRepeat) vm.QuantizeSelected(); break;
             case Key.G: if (!e.IsRepeat) vm.SnapToGrid = !vm.SnapToGrid; break;
             case Key.V: if (!e.IsRepeat) vm.Tool = RollTool.Select; break;

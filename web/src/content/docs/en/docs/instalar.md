@@ -39,13 +39,13 @@ gh attestation verify .\file-name.zip --repo Elthisboy/midi-charts-autoeditor
 
 ## The first time you open it
 
-1. The **Mini recorrido** (quick tour) appears: five short steps. Tick **No volver a mostrar** (Don't show again) if you don't want it any more.
+1. The **Mini tour** appears: five short steps. Tick **Do not show again** if you don't want it any more.
 2. On the start screen, choose how to begin: open a folder, an audio file, a link or a collection.
-3. If you are going to use the AI, click **Instalar la IA** (Install the AI). You can do it later; see [Install the AI](../ia-instalar/).
+3. If you are going to use the AI, click **Install the AI**. You can do it later; see [Install the AI](../ia-instalar/).
 
-If the text looks too small or too big, change **Vista → Escala de la interfaz** (View → Interface scale).
+If the text looks too small or too big, change **View → Interface scale**.
 
 ## Update or remove
 
-- **Update:** since 1.21.0 the program updates itself: it downloads the new version, checks its SHA-256 and installs it when you close it. A notice appears at the top with **Reiniciar y actualizar** (Restart and update) and **Ver novedades** (What's new). You can also check with **Ayuda → Buscar actualizaciones** (Check for updates), or turn off **Buscar actualizaciones al iniciar** (Check at startup). Your settings are kept. From an earlier version, unzip the new version into another folder. To keep your settings, copy the `data` folder from the old one.
+- **Update:** since 1.21.0 the program updates itself: it downloads the new version, checks its SHA-256 and installs it when you close it. A notice appears at the top with **Restart and update** and **See what's new**. You can also check with **Help → Check for updates**, or turn off **Check for updates at startup**. Your settings are kept. From an earlier version, unzip the new version into another folder. To keep your settings, copy the `data` folder from the old one.
 - **Remove:** delete the program folder. If you installed the AI, also delete `%LOCALAPPDATA%\MidiChartsAutoEditor\ai`.

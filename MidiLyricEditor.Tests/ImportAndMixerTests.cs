@@ -125,6 +125,7 @@ public class VocalSyncTests
     }
 }
 
+[Collection("AppSettings")]   // the mixer is one for the whole program: not while other tests load songs
 public class AudioMixerTests
 {
     [Fact]

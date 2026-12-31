@@ -1,3 +1,4 @@
+using MidiLyricEditor.Services;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows;
@@ -308,41 +309,49 @@ public class VocalHighwayControl : FrameworkElement
 
     // ── Frozen brushes & pens ──────────────────────────────────────────
 
-    private static readonly Brush BgBrush = new SolidColorBrush(Color.FromRgb(18, 18, 32));
-    private static readonly Brush LaneBrush = new SolidColorBrush(Color.FromArgb(30, 100, 100, 140));
+    /// <summary>Only when the view was dragged away from the song: otherwise it would look stopped.</summary>
+    private void DrawMovedLabel(DrawingContext dc, double w)
+    {
+        if (_panOffsetPixels == 0) return;
+        var text = CreateFormattedText(L.T("vista movida"), 12, HeaderTextBrush);
+        dc.DrawText(text, new Point((w - text.Width) / 2, 4));
+    }
+
+    private static readonly Brush BgBrush = new SolidColorBrush(Color.FromRgb(19, 19, 18));
+    private static readonly Brush LaneBrush = new SolidColorBrush(Color.FromArgb(30, 107, 105, 99));
 
     // Cursor: red core + soft glow
     private static readonly Pen CursorPen = new(new SolidColorBrush(Color.FromRgb(255, 80, 80)), 2);
     private static readonly Pen CursorGlowPen = new(new SolidColorBrush(Color.FromArgb(50, 255, 80, 80)), 8);
 
     // Syllable states (Raw mode)
-    private static readonly Brush FutureBrush = new SolidColorBrush(Color.FromRgb(60, 80, 120));
-    private static readonly Brush FutureTextBrush = new SolidColorBrush(Color.FromRgb(180, 200, 230));
-    private static readonly Brush CurrentBrush = new SolidColorBrush(Color.FromRgb(40, 60, 90));
-    private static readonly Brush CurrentFillBrush = new SolidColorBrush(Color.FromRgb(0, 200, 100));
+    private static readonly Brush FutureBrush = new SolidColorBrush(Color.FromRgb(22, 62, 84));       // V0, in its colour like V1-V3
+    private static readonly Brush FutureTextBrush = new SolidColorBrush(Color.FromRgb(201, 197, 188));
+    private static readonly Brush CurrentBrush = new SolidColorBrush(Color.FromRgb(59, 57, 55));
+    private static readonly Brush CurrentFillBrush = new SolidColorBrush(Color.FromRgb(0, 176, 255));
     private static readonly Brush CurrentTextBrush = Brushes.White;
-    private static readonly Brush PastBrush = new SolidColorBrush(Color.FromArgb(100, 40, 50, 70));
-    private static readonly Brush PastTextBrush = new SolidColorBrush(Color.FromArgb(120, 140, 160, 190));
-    private static readonly Pen SyllableBorderPen = new(new SolidColorBrush(Color.FromArgb(60, 120, 140, 180)), 1);
-    private static readonly Pen CurrentBorderPen = new(new SolidColorBrush(Color.FromArgb(120, 0, 220, 120)), 1);
+    private static readonly Brush PastBrush = new SolidColorBrush(Color.FromArgb(100, 50, 49, 47));
+    private static readonly Brush PastTextBrush = new SolidColorBrush(Color.FromArgb(120, 161, 157, 150));
+    private static readonly Pen SyllableBorderPen = new(new SolidColorBrush(Color.FromArgb(60, 141, 139, 132)), 1);
+    private static readonly Pen CurrentBorderPen = new(new SolidColorBrush(Color.FromArgb(120, 0, 176, 255)), 1);
 
     // YARG mode
-    private static readonly Brush YargFutureBrush = new SolidColorBrush(Color.FromRgb(50, 70, 130));
-    private static readonly Brush YargCurrentBrush = new SolidColorBrush(Color.FromRgb(30, 50, 80));
-    private static readonly Brush YargCurrentFillBrush = new SolidColorBrush(Color.FromRgb(0, 220, 100));
-    private static readonly Brush YargPastBrush = new SolidColorBrush(Color.FromArgb(80, 35, 45, 65));
-    private static readonly Pen YargNoteBorderPen = new(new SolidColorBrush(Color.FromArgb(50, 100, 130, 200)), 1);
-    private static readonly Pen YargCurrentBorderPen = new(new SolidColorBrush(Color.FromArgb(100, 0, 220, 120)), 1);
-    private static readonly Pen PitchGuidePen = new(new SolidColorBrush(Color.FromArgb(25, 150, 150, 180)), 1);
-    private static readonly Brush PitchLabelBrush = new SolidColorBrush(Color.FromArgb(60, 150, 150, 180));
+    private static readonly Brush YargFutureBrush = new SolidColorBrush(Color.FromRgb(22, 62, 84));
+    private static readonly Brush YargCurrentBrush = new SolidColorBrush(Color.FromRgb(48, 47, 45));
+    private static readonly Brush YargCurrentFillBrush = new SolidColorBrush(Color.FromRgb(0, 176, 255));
+    private static readonly Brush YargPastBrush = new SolidColorBrush(Color.FromArgb(80, 45, 44, 42));
+    private static readonly Pen YargNoteBorderPen = new(new SolidColorBrush(Color.FromArgb(90, 0, 176, 255)), 1);
+    private static readonly Pen YargCurrentBorderPen = new(new SolidColorBrush(Color.FromArgb(100, 0, 176, 255)), 1);
+    private static readonly Pen PitchGuidePen = new(new SolidColorBrush(Color.FromArgb(25, 156, 153, 146)), 1);
+    private static readonly Brush PitchLabelBrush = new SolidColorBrush(Color.FromArgb(60, 156, 153, 146));
 
     // Shared
-    private static readonly Pen TickPen = new(new SolidColorBrush(Color.FromArgb(40, 150, 150, 180)), 1);
-    private static readonly Brush HeaderTextBrush = new SolidColorBrush(Color.FromRgb(80, 80, 100));
+    private static readonly Pen TickPen = new(new SolidColorBrush(Color.FromArgb(40, 156, 153, 146)), 1);
+    private static readonly Brush HeaderTextBrush = new SolidColorBrush(Color.FromRgb(165, 162, 152));
 
     // Drag overlay
-    private static readonly Brush OverlayBg = new SolidColorBrush(Color.FromArgb(200, 20, 20, 35));
-    private static readonly Brush OverlayFg = new SolidColorBrush(Color.FromRgb(220, 220, 240));
+    private static readonly Brush OverlayBg = new SolidColorBrush(Color.FromArgb(200, 22, 22, 21));
+    private static readonly Brush OverlayFg = new SolidColorBrush(Color.FromRgb(227, 222, 211));
     private static readonly Brush OverlayDeltaFg = new SolidColorBrush(Color.FromRgb(0, 200, 120));
 
     // Per-voice accent colors (future block tint + active fill)
@@ -465,9 +474,7 @@ public class VocalHighwayControl : FrameworkElement
         DrawTickMarks(dc, w, h, centerX, viewCenterSec, scale);
 
         // Header
-        string label = _panOffsetPixels != 0 ? "VOCAL HIGHWAY [PAN]" : "VOCAL HIGHWAY";
-        var headerText = CreateFormattedText(label, 10, HeaderTextBrush);
-        dc.DrawText(headerText, new Point((w - headerText.Width) / 2, 4));
+        DrawMovedLabel(dc, w);
 
         var events = Events;
         if (events is null || events.Count == 0)
@@ -573,9 +580,7 @@ public class VocalHighwayControl : FrameworkElement
         DrawTickMarks(dc, w, h, centerX, viewCenterSec, scale);
 
         // Header
-        string label = _panOffsetPixels != 0 ? "YARG HIGHWAY [PAN]" : "YARG HIGHWAY";
-        var headerText = CreateFormattedText(label, 10, HeaderTextBrush);
-        dc.DrawText(headerText, new Point((w - headerText.Width) / 2, 2));
+        DrawMovedLabel(dc, w);
 
         var notes = VocalNotes;
         if (notes is null || notes.Count == 0)
@@ -602,6 +607,16 @@ public class VocalHighwayControl : FrameworkElement
                 break;
             }
         }
+
+        // Slides: the line the game draws between a note and the «+» that carries it on
+        double MidY(int pitch) => pitchAreaTop + (1.0 - (double)(Math.Clamp(pitch, PitchMin, PitchMax) - PitchMin) / PitchRange) * (pitchAreaHeight - noteBarH) + noteBarH / 2;
+        foreach (var voice in notes.Where(n => n.EndMs > minMs - 4000 && n.StartMs < maxMs + 4000).GroupBy(n => n.Voice))
+            foreach (var (p, n) in Services.VocalSlides.Pairs(voice, n => n.StartMs, n => n.Text))
+            {
+                double x1 = centerX + (p.EndMs - viewCenterMs) / 1000.0 * scale, x2 = centerX + (n.StartMs - viewCenterMs) / 1000.0 * scale;
+                if (x2 < 0 || x1 > w || p.MidiPitch == n.MidiPitch) continue;
+                dc.DrawLine(new Pen(n.StartMs <= currentMs ? YargPastBrush : VoiceBrushes(n.Voice).Item1, noteBarH), new Point(x1, MidY(p.MidiPitch)), new Point(x2, MidY(n.MidiPitch)));
+            }
 
         // Render note bars
         for (int i = 0; i < notes.Count; i++)
@@ -769,7 +784,7 @@ public class VocalHighwayControl : FrameworkElement
         return $"{(int)t.TotalMinutes}:{t.Seconds:D2}.{t.Milliseconds:D3}";
     }
 
-    private static readonly Typeface CachedTypeface = new("Segoe UI");
+    private static readonly Typeface CachedTypeface = new("Bahnschrift, Segoe UI");
 
     private static FormattedText CreateFormattedText(string text, double size, Brush brush)
     {

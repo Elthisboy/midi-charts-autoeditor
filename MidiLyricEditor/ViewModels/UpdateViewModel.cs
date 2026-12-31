@@ -58,22 +58,22 @@ public sealed class UpdateViewModel : INotifyPropertyChanged
         _busy = true;
         try
         {
-            if (asked) Set("Buscando una versión nueva…", "", false);
+            if (asked) Set(L.T("Buscando una versión nueva…"), "", false);
             var release = await _updater.CheckAsync(CancellationToken.None);
-            if (release is null) { Set(asked ? "Ya tienes la última versión." : "", "", false); return; }
-            var found = $"Hay una versión nueva: {release.Version}.";
+            if (release is null) { Set(asked ? L.T("Ya tienes la última versión.") : "", "", false); return; }
+            var found = L.F($"Hay una versión nueva: {release.Version}.");
             if (!_installs) { Set(found, release.PageUrl, false); return; }
-            if (_updater.Failed(release.Version) && !asked) { Set(found + " No se pudo instalar sola: descárgala desde su página.", release.PageUrl, false); return; }
-            if (!_updater.CanWrite()) { Set(found + " No se puede escribir en la carpeta del programa: descárgala desde su página.", release.PageUrl, false); return; }
-            Set(found + " Descargando…", release.PageUrl, false);
-            var progress = new Progress<double>(p => { if (!_ready && IsVisible) Set($"{found} Descargando… {p:0} %", release.PageUrl, false); });
+            if (_updater.Failed(release.Version) && !asked) { Set(L.X("{0} No se pudo instalar sola: descárgala desde su página.", found), release.PageUrl, false); return; }
+            if (!_updater.CanWrite()) { Set(L.X("{0} No se puede escribir en la carpeta del programa: descárgala desde su página.", found), release.PageUrl, false); return; }
+            Set(L.X("{0} Descargando…", found), release.PageUrl, false);
+            var progress = new Progress<double>(p => { if (!_ready && IsVisible) Set(L.F($"{found} Descargando… {p:0} %"), release.PageUrl, false); });
             await _updater.DownloadAsync(release, progress, CancellationToken.None);
-            Set($"La versión {release.Version} está lista: se instalará al cerrar el programa.", release.PageUrl, true);
+            Set(L.F($"La versión {release.Version} está lista: se instalará al cerrar el programa."), release.PageUrl, true);
         }
         catch (Exception ex)
         {
             AppLog.Write("update: " + ex.Message);           // without a connection there is nothing to say
-            Set(asked ? "No se pudo comprobar o descargar la versión nueva: " + ex.Message : "", _page, false);
+            Set(asked ? L.X("No se pudo comprobar o descargar la versión nueva: {0}", ex.Message) : "", _page, false);
         }
         finally { _busy = false; }
     }
@@ -92,11 +92,12 @@ public sealed class UpdateViewModel : INotifyPropertyChanged
     public bool ShuttingDown { get; set; }
 
     /// <summary>The program is closing: the downloaded version takes its place.</summary>
-    public void OnExit()
+    /// <returns>True when the new version was started to install itself (and it opens the program again if asked).</returns>
+    public bool OnExit(bool reopen = false)
     {
-        if (!_ready || !_installs || ShuttingDown) return;
-        try { _updater.InstallOnExit(_reopen); }
-        catch (Exception ex) { AppLog.Error("update install", ex); }
+        if (!_ready || !_installs || ShuttingDown) return false;
+        try { _updater.InstallOnExit(_reopen || reopen); return true; }
+        catch (Exception ex) { AppLog.Error("update install", ex); return false; }
     }
 
     private void Set(string text, string page, bool ready)

@@ -3,12 +3,12 @@ title: "Generate instruments"
 description: "Create a draft of drums, bass, guitar and keys."
 ---
 
-Open **IA → Generar batería, bajo, guitarra y teclado con IA…** (Generate drums, bass, guitar and keys, `Ctrl+Shift+B`).
+Open **AI → Generate drums, bass, guitar and keys with AI** (`Ctrl+Shift+B`).
 
 1. Tick the instruments.
 2. Choose the engine for each one.
-3. Click **Generar** (Generate).
-4. Click **Importar al chart** (Import into the chart) and check the result.
+3. Click **Generate**.
+4. Click **Import into the chart** and check the result.
 
 ## Before you start
 
@@ -16,12 +16,12 @@ The song needs its audio and a grid that follows the beat. Fretformer 3 also nee
 
 ## Useful options
 
-- **Guitarra arcade** (Arcade guitar): as in Guitar Hero, the guitar plays whatever is sounding when the real guitar stops, so there are no empty bars.
-- **Solos:** type the stretches as minutes:seconds, separated by commas.
-- **Entender la canción** (Understand the song): reads the structure so repeated riffs come out the same.
-- **Dejar las secciones en el chart** (Keep sections): for practice mode.
-- **Star Power y fills de batería:** spreads them for you.
-- **Slides como cadenas de HOPO** (Slides as HOPO chains): off by default because it adds some notes that aren't there.
+- **Arcade guitar**: as in Guitar Hero, the guitar plays whatever is sounding when the real guitar stops, so there are no empty bars.
+- **Solos** type the stretches as minutes:seconds, separated by commas.
+- **Understand the song**: reads the structure so repeated riffs come out the same.
+- **Write the sections in the chart**: for practice mode.
+- **Star Power and fills** spreads them for you.
+- **Slides as HOPOs**: off by default because it adds some notes that aren't there.
 
 If a track has notes but no Expert, you can build Expert around what is there. Without that option, **the whole track is replaced**.
 

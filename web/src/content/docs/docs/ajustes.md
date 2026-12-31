@@ -7,6 +7,8 @@ description: "Preferencias del programa y datos de cada canción."
 
 En **Archivo → Ajustes generales…** puedes elegir la carpeta donde se exporta y tu nombre de charter. El tamaño de la interfaz se cambia en **Vista → Escala de la interfaz**.
 
+El programa está en español y en inglés. Al empezar usa el idioma del equipo. Para cambiarlo, elige otro en **Archivo → Ajustes generales… → Idioma / Language** y pulsa **Guardar**: el programa te ofrece reiniciarse para aplicarlo. La letra de tus canciones no cambia.
+
 El mini recorrido sale cada vez que abres el programa hasta que marcas **No volver a mostrar**. Para que vuelva a salir, ábrelo en **Ayuda → Mini recorrido** y quita la marca.
 
 La versión portátil guarda sus ajustes en la carpeta `data`, junto al programa. Si no puede escribir ahí, usa `%APPDATA%\MidiChartsAutoEditor`.

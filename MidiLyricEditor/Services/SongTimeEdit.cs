@@ -41,12 +41,12 @@ public sealed class SongTimeEditReport
         get
         {
             var parts = new List<string>();
-            if (CutStartMs > 0.5) parts.Add($"{CutStartMs / 1000.0:0.##} s menos al inicio");
-            if (CutStartMs < -0.5) parts.Add($"{-CutStartMs / 1000.0:0.##} s más antes de empezar");
-            if (CutEndMs is not null) parts.Add($"final en {CutEndMs.Value / 1000.0:0.##} s");
-            if (DroppedNotes > 0) parts.Add($"{DroppedNotes} notas fuera");
-            if (LeadInMs > 0.5) parts.Add($"compás de entrada de {LeadInMs:0} ms");
-            return parts.Count > 0 ? string.Join(" · ", parts) : "sin cambios";
+            if (CutStartMs > 0.5) parts.Add(L.F($"{CutStartMs / 1000.0:0.##} s menos al inicio"));
+            if (CutStartMs < -0.5) parts.Add(L.F($"{-CutStartMs / 1000.0:0.##} s más antes de empezar"));
+            if (CutEndMs is not null) parts.Add(L.F($"final en {CutEndMs.Value / 1000.0:0.##} s"));
+            if (DroppedNotes > 0) parts.Add(L.F($"{DroppedNotes} notas fuera"));
+            if (LeadInMs > 0.5) parts.Add(L.F($"compás de entrada de {LeadInMs:0} ms"));
+            return parts.Count > 0 ? string.Join(" · ", parts) : L.T("sin cambios");
         }
     }
 }

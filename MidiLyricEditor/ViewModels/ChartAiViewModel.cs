@@ -47,7 +47,7 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
     private bool _isInstalling;
     private bool _envReady;
     private bool _modelsReady;
-    private string _envStatus = "Comprobando el entorno…";
+    private string _envStatus = L.T("Comprobando el entorno…");
     private string _modelsStatus = "";
     private string _stageText = "";
     private double _progress;
@@ -193,19 +193,18 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
         get
         {
             if (!IsMuScriptor) return "";
-            if (!EnvReady) return "MuScriptor: instala primero el motor de IA (arriba).";
-            if (_msBusy) return "MuScriptor: comprobando la cuenta de Hugging Face…";
+            if (!EnvReady) return L.T("MuScriptor: instala primero el motor de IA (arriba).");
+            if (_msBusy) return L.T("MuScriptor: comprobando la cuenta de Hugging Face…");
             if (_ms is null) return "";
-            if (_ms.Error is not null) return "MuScriptor: no se pudo comprobar (" + _ms.Error + "). Se usará el bajo propio si no puede correr.";
-            string who = _ms.User is { Length: > 0 } u ? $" (cuenta «{u}»)" : "";
+            if (_ms.Error is not null) return L.X("MuScriptor: no se pudo comprobar ({0}). Se usará el bajo propio si no puede correr.", _ms.Error);
+            string who = _ms.User is { Length: > 0 } u ? L.F($" (cuenta «{u}»)") : "";
             return MsAccess switch
             {
-                "ok" when _ms.Downloaded(MsSize) => $"MuScriptor {MsSize}: listo, el modelo ya está descargado{who}.",
-                "ok" => $"MuScriptor {MsSize}: cuenta conectada{who}; el modelo se descarga la primera vez que generes.",
-                "licence" => $"Tu cuenta de Hugging Face{who} todavía no aceptó la licencia de MuScriptor {MsSize}: acéptala (gratis) y pulsa «Comprobar».",
-                "offline" => "MuScriptor: no se pudo hablar con Hugging Face (¿sin internet?). Al generar se usará el bajo propio si no puede descargar el modelo.",
-                _ => "MuScriptor necesita una cuenta gratuita de Hugging Face: 1) acepta la licencia del modelo, " +
-                     "2) crea un token de lectura y pégalo aquí. Solo una vez; el token se guarda en la carpeta del motor de IA.",
+                "ok" when _ms.Downloaded(MsSize) => L.F($"MuScriptor {MsSize}: listo, el modelo ya está descargado{who}."),
+                "ok" => L.F($"MuScriptor {MsSize}: cuenta conectada{who}; el modelo se descarga la primera vez que generes."),
+                "licence" => L.F($"Tu cuenta de Hugging Face{who} todavía no aceptó la licencia de MuScriptor {MsSize}: acéptala (gratis) y pulsa «Comprobar»."),
+                "offline" => L.T("MuScriptor: no se pudo hablar con Hugging Face (¿sin internet?). Al generar se usará el bajo propio si no puede descargar el modelo."),
+                _ => L.T("MuScriptor necesita una cuenta gratuita de Hugging Face: 1) acepta la licencia del modelo, 2) crea un token de lectura y pégalo aquí. Solo una vez; el token se guarda en la carpeta del motor de IA."),
             };
         }
     }
@@ -234,14 +233,14 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
         try
         {
             _ms = await ChartAiRunner.MuScriptorLoginAsync(token, CancellationToken.None);
-            AppendLog($"Hugging Face: cuenta «{_ms.User}» conectada para MuScriptor.");
+            AppendLog(L.F($"Hugging Face: cuenta «{_ms.User}» conectada para MuScriptor."));
             var fresh = await ChartAiRunner.MuScriptorStatusAsync(CancellationToken.None);
             if (fresh.Error is null) { fresh.User = _ms.User; _ms = fresh; }
         }
         catch (Exception ex)
         {
             AppendLog("Hugging Face: " + ex.Message);
-            StageText = "Hugging Face no aceptó el token: " + ex.Message;
+            StageText = L.X("Hugging Face no aceptó el token: {0}", ex.Message);
         }
         finally { _msBusy = false; MuScriptorChanged(); }
     }
@@ -251,11 +250,11 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
     {
         get
         {
-            var parts = new List<string> { "≈ 1–4 min con GPU" };
-            if (UsesCharter) parts.Add("+ ≈ 30 s del modelo propio");
-            if (_bass && IsMuScriptor) parts.Add(MsSize == "large" ? "+ 5–30 min de MuScriptor large" : "+ 2–3 min de MuScriptor");
-            if (UsesFretformer3) parts.Add("+ ≈ 20–45 s de Fretformer 3 por instrumento");
-            return "Separa las pistas si hace falta y transcribe los instrumentos marcados (" + string.Join(" ", parts) + ")";
+            var parts = new List<string> { L.T("≈ 1–4 min con GPU") };
+            if (UsesCharter) parts.Add(L.T("+ ≈ 30 s del modelo propio"));
+            if (_bass && IsMuScriptor) parts.Add(MsSize == "large" ? L.T("+ 5–30 min de MuScriptor large") : L.T("+ 2–3 min de MuScriptor"));
+            if (UsesFretformer3) parts.Add(L.T("+ ≈ 20–45 s de Fretformer 3 por instrumento"));
+            return L.X("Separa las pistas si hace falta y transcribe los instrumentos marcados ({0})", string.Join(" ", parts));
         }
     }
     public bool HasAudio => _mix.Count > 0;
@@ -285,25 +284,25 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
         get
         {
             if (string.IsNullOrWhiteSpace(_solos))
-                return "Vacío = sin solos. Escribe los tramos que son solo: 0:25-0:47, 1:24-2:01";
+                return L.T("Vacío = sin solos. Escribe los tramos que son solo: 0:25-0:47, 1:24-2:01");
             var bad = new List<string>();
             var spans = StarPowerPlanner.ParseSpans(_solos, bad);
-            var txt = spans.Count == 0 ? "Ningún tramo válido"
-                : $"{spans.Count} solo{(spans.Count == 1 ? "" : "s")}: " + string.Join(" · ", spans.Select(s => $"{StarPowerPlanner.FormatTime(s.StartMs)}–{StarPowerPlanner.FormatTime(s.EndMs)}"));
-            if (bad.Count > 0) txt += " · no entiendo «" + string.Join("», «", bad) + "» (usa 1:24-2:01)";
+            var txt = spans.Count == 0 ? L.T("Ningún tramo válido")
+                : L.X("{0} solo{1}: {2}", spans.Count, spans.Count == 1 ? "" : "s", string.Join(" · ", spans.Select(s => $"{StarPowerPlanner.FormatTime(s.StartMs)}–{StarPowerPlanner.FormatTime(s.EndMs)}")));
+            if (bad.Count > 0) txt += L.X(" · no entiendo «{0}» (usa 1:24-2:01)", string.Join("», «", bad));
             return txt;
         }
     }
     /// <summary>The typed solos as spans (empty when the box is empty: no solos).</summary>
     public IReadOnlyList<StarPowerPlanner.Span> ManualSolos => StarPowerPlanner.ParseSpans(_solos);
 
-    private string StemInfo(List<string> stems, string demucs) => !HasAudio ? "Audio: la canción no tiene audio cargado."
-        : stems.Count > 0 ? "Audio: pista propia de la canción (" + string.Join(" + ", stems.Select(Path.GetFileName)) + ")."
-        : "Audio: " + demucs;
-    public string DrumsInfo => StemInfo(_drumsStems, "se separa de la mezcla con Demucs (≈ 1 min).");
-    public string BassInfo => StemInfo(_bassStems, "se separa de la mezcla con Demucs.");
-    public string GuitarInfo => StemInfo(_guitarStems, "se separa de la mezcla con Demucs (6 pistas; menos limpio que una pista propia).");
-    public string KeysInfo => StemInfo(_keysStems, "se separa de la mezcla con Demucs (pista «piano»; si no hay teclado saldrán notas de otros instrumentos).");
+    private string StemInfo(List<string> stems, string demucs) => !HasAudio ? L.T("Audio: la canción no tiene audio cargado.")
+        : stems.Count > 0 ? L.X("Audio: pista propia de la canción ({0}).", string.Join(" + ", stems.Select(Path.GetFileName)))
+        : L.X("Audio: {0}", demucs);
+    public string DrumsInfo => StemInfo(_drumsStems, L.T("se separa de la mezcla con Demucs (≈ 1 min)."));
+    public string BassInfo => StemInfo(_bassStems, L.T("se separa de la mezcla con Demucs."));
+    public string GuitarInfo => StemInfo(_guitarStems, L.T("se separa de la mezcla con Demucs (6 pistas; menos limpio que una pista propia)."));
+    public string KeysInfo => StemInfo(_keysStems, L.T("se separa de la mezcla con Demucs (pista «piano»; si no hay teclado saldrán notas de otros instrumentos)."));
 
     // ── tracks that came without Expert ───────────────────────────────
 
@@ -326,8 +325,8 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
         get
         {
             var names = WithoutExpert.Select(t => t.Name).ToList();
-            var list = names.Count < 2 ? string.Concat(names) : string.Join(", ", names.SkipLast(1)) + " y " + names[^1];
-            return $"Hacer solo las dificultades que faltan (Expert incluida) en {list}, sin tocar las que ya hay";
+            var list = names.Count < 2 ? string.Concat(names) : string.Join(", ", names.SkipLast(1)) + L.T(" y ") + names[^1];
+            return L.F($"Hacer solo las dificultades que faltan (Expert incluida) en {list}, sin tocar las que ya hay");
         }
     }
 
@@ -348,14 +347,14 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
                 var track = TrackOf(t);
                 if (track is not null && Completes(track)) continue;      // nothing it has is touched
                 int n = track?.NotesByDifficulty.Values.Sum(c => c.Count) ?? 0;
-                if (n > 0) parts.Add($"{track!.Name} ({n} notas en todas las dificultades)");
+                if (n > 0) parts.Add(L.F($"{track!.Name} ({n} notas en todas las dificultades)"));
             }
-            return parts.Count == 0 ? "" : "Al importar se reemplazan las notas que ya tiene " + string.Join(" y ", parts) + ". Guarda antes si quieres conservarlas (el .bak también las guarda).";
+            return parts.Count == 0 ? "" : L.X("Al importar se reemplazan las notas que ya tiene {0}. Guarda antes si quieres conservarlas (el .bak también las guarda).", string.Join(L.T(" y "), parts));
         }
     }
     public bool HasExistingNotes => ReplaceInfo.Length > 0;
 
-    public string WorkDirInfo => _workDir is null ? "" : "Archivos generados en: " + _workDir;
+    public string WorkDirInfo => _workDir is null ? "" : L.X("Archivos generados en: {0}", _workDir);
 
     // ── environment ───────────────────────────────────────────────────
 
@@ -389,12 +388,12 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
 
     private async Task CheckCoreAsync()
     {
-        if (!VocalAiEnvironment.HasTools || !ChartAiRunner.HasTools) { EnvStatus = "Faltan los archivos del motor (tools\\vocalai)."; EnvReady = false; return; }
+        if (!VocalAiEnvironment.HasTools || !ChartAiRunner.HasTools) { EnvStatus = L.T("Faltan los archivos del motor (tools\\vocalai)."); EnvReady = false; return; }
         if (!VocalAiEnvironment.IsInstalled)
         {
             EnvStatus = File.Exists(VocalAiEnvironment.PythonExe)
-                ? "El entorno está desactualizado: pulsa «Instalar / actualizar»."
-                : "El motor de IA no está instalado todavía (es el mismo que usa «Generar voz»).";
+                ? L.T("El entorno está desactualizado: pulsa «Instalar / actualizar».")
+                : L.T("El motor de IA no está instalado todavía (es el mismo que usa «Generar voz»).");
             EnvReady = false;
             return;
         }
@@ -411,7 +410,7 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            EnvStatus = "No se pudo comprobar el entorno: " + ex.Message;
+            EnvStatus = L.X("No se pudo comprobar el entorno: {0}", ex.Message);
             EnvReady = false;
         }
     }
@@ -429,17 +428,17 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
         if (IsBusy) { _autoPending = true; return; }   // installing or downloading: start when that is done
         if (CanGenerate)
         {
-            AppendLog(ThenVoice ? "Generar e importar, y seguir con la voz." : "Generar e importar al chart.");
+            AppendLog(ThenVoice ? L.T("Generar e importar, y seguir con la voz.") : L.T("Generar e importar al chart."));
             _ = GenerateAsync(thenImport: true);
             return;
         }
-        if (!_checked) { _autoPending = true; StageText = "Generar e importar: comprobando el entorno…"; return; }
+        if (!_checked) { _autoPending = true; StageText = L.T("Generar e importar: comprobando el entorno…"); return; }
         // missing engine or models: the buttons above do it, and this carries on by itself afterwards
         _autoPending = !EnvReady || !ModelsReady;
-        StageText = !EnvReady ? "Generar e importar: instala el motor de IA (botón de arriba) y sigo yo en cuanto esté listo."
-            : !ModelsReady ? "Generar e importar: descarga los modelos de STRUM (botón de arriba) y sigo yo en cuanto estén listos."
-            : !HasAudio ? "Generar e importar: la canción no tiene audio."
-            : "Generar e importar: no hay ninguna pista marcada.";
+        StageText = !EnvReady ? L.T("Generar e importar: instala el motor de IA (botón de arriba) y sigo yo en cuanto esté listo.")
+            : !ModelsReady ? L.T("Generar e importar: descarga los modelos de STRUM (botón de arriba) y sigo yo en cuanto estén listos.")
+            : !HasAudio ? L.T("Generar e importar: la canción no tiene audio.")
+            : L.T("Generar e importar: no hay ninguna pista marcada.");
         AppendLog(StageText);
     }
 
@@ -447,15 +446,15 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
     {
         _isInstalling = true; IsBusy = true; OnPropertyChanged(nameof(NeedsInstall));
         _cts = new CancellationTokenSource();
-        StageText = "Instalando el motor…"; Progress = 0;
+        StageText = L.T("Instalando el motor…"); Progress = 0;
         try
         {
             await VocalAiEnvironment.InstallAsync(new Progress<string>(AppendLog), _cts.Token);
-            StageText = "Instalación terminada.";
+            StageText = L.T("Instalación terminada.");
             await CheckAsync();
         }
-        catch (OperationCanceledException) { StageText = "Instalación cancelada."; _autoPending = false; }
-        catch (Exception ex) { StageText = "Error al instalar."; AppendLog("ERROR: " + ex.Message); AppLog.Error("chartai install", ex); _autoPending = false; }
+        catch (OperationCanceledException) { StageText = L.T("Instalación cancelada."); _autoPending = false; }
+        catch (Exception ex) { StageText = L.T("Error al instalar."); AppendLog("ERROR: " + ex.Message); AppLog.Error("chartai install", ex); _autoPending = false; }
         finally { _isInstalling = false; IsBusy = false; OnPropertyChanged(nameof(NeedsInstall)); }
         ResumeAutoIfPending();
     }
@@ -464,17 +463,17 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
     {
         IsBusy = true;
         _cts = new CancellationTokenSource();
-        StageText = "Descargando los modelos de STRUM…"; Progress = 0;
+        StageText = L.T("Descargando los modelos de STRUM…"); Progress = 0;
         try
         {
             await ChartAiRunner.InstallAsync(new Progress<VocalAiProgress>(OnProgress), new Progress<string>(AppendLog), _cts.Token);
-            StageText = "Modelos descargados.";
+            StageText = L.T("Modelos descargados.");
             var models = await ChartAiRunner.CheckAsync(CancellationToken.None);
             ModelsStatus = models.Summary;
             ModelsReady = models.Ready;
         }
-        catch (OperationCanceledException) { StageText = "Descarga cancelada (se reanuda donde quedó)."; _autoPending = false; }
-        catch (Exception ex) { StageText = "Error al descargar."; AppendLog("ERROR: " + ex.Message); AppLog.Error("chartai download", ex); _autoPending = false; }
+        catch (OperationCanceledException) { StageText = L.T("Descarga cancelada (se reanuda donde quedó)."); _autoPending = false; }
+        catch (Exception ex) { StageText = L.T("Error al descargar."); AppendLog("ERROR: " + ex.Message); AppLog.Error("chartai download", ex); _autoPending = false; }
         finally { IsBusy = false; }
         ResumeAutoIfPending();
     }
@@ -507,12 +506,10 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
             if (_result is null) return "";
             var parts = new List<string>();
             if (_result.Drums is not null)
-                parts.Add($"Batería: {_result.Count(InstrumentType.Drums, Difficulty.Expert)} golpes en Expert " +
-                          $"({_result.Count(InstrumentType.Drums, Difficulty.Hard)} / {_result.Count(InstrumentType.Drums, Difficulty.Medium)} / {_result.Count(InstrumentType.Drums, Difficulty.Easy)} en Hard / Medium / Easy)");
-            foreach (var (t, label) in new[] { (InstrumentType.Bass, "Bajo"), (InstrumentType.Guitar, "Guitarra"), (InstrumentType.Keys, "Teclado") })
+                parts.Add(L.X("Batería: {0} golpes en Expert ({1} / {2} / {3} en Hard / Medium / Easy)", _result.Count(InstrumentType.Drums, Difficulty.Expert), _result.Count(InstrumentType.Drums, Difficulty.Hard), _result.Count(InstrumentType.Drums, Difficulty.Medium), _result.Count(InstrumentType.Drums, Difficulty.Easy)));
+            foreach (var (t, label) in new[] { (InstrumentType.Bass, L.T("Bajo")), (InstrumentType.Guitar, L.T("Guitarra")), (InstrumentType.Keys, L.T("Teclado")) })
                 if (_result.For(t) is not null)
-                    parts.Add($"{label}: {_result.Count(t, Difficulty.Expert)} notas en Expert " +
-                              $"({_result.Count(t, Difficulty.Hard)} / {_result.Count(t, Difficulty.Medium)} / {_result.Count(t, Difficulty.Easy)})");
+                    parts.Add(L.X("{0}: {1} notas en Expert ({2} / {3} / {4})", label, _result.Count(t, Difficulty.Expert), _result.Count(t, Difficulty.Hard), _result.Count(t, Difficulty.Medium), _result.Count(t, Difficulty.Easy)));
             return string.Join(" · ", parts);
         }
     }
@@ -526,9 +523,9 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
 
     private void OnProgress(VocalAiProgress p)
     {
-        if (p.Stage == "warn") { AppendLog("AVISO: " + p.Message); return; }
+        if (p.Stage == "warn") { AppendLog(L.T("AVISO: ") + p.Message); return; }
         if (p.Stage == "install") { Progress = p.Pct; StageText = p.Message; return; }
-        var label = p.Stage switch { "stems" or "stems6" => "Pistas", "drums" => "Batería", "bass" => "Bajo", "guitar" => "Guitarra", "keys" => "Teclado", "fretformer" => "Fretformer", "muscriptor" => "MuScriptor", "charter" => "Modelo propio", _ => p.Stage };
+        var label = p.Stage switch { "stems" or "stems6" => L.T("Pistas"), "drums" => L.T("Batería"), "bass" => L.T("Bajo"), "guitar" => L.T("Guitarra"), "keys" => L.T("Teclado"), "fretformer" => "Fretformer", "muscriptor" => "MuScriptor", "charter" => L.T("Modelo propio"), _ => p.Stage };
         _stageWeights["muscriptor"] = MsSize == "large" ? 250 : 60;      // its share of the wait
         StageText = $"{label}: {p.Message}";
         _stageDone[p.Stage] = p.Pct;
@@ -560,7 +557,7 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
         IsBusy = true;
         _cts = new CancellationTokenSource();
         Progress = 0;
-        StageText = "Empezando…";
+        StageText = L.T("Empezando…");
         try
         {
             var map = _main.GetTempoMap();
@@ -586,12 +583,12 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
             };
             _result = await ChartAiRunner.RunAsync(req, new Progress<VocalAiProgress>(OnProgress), new Progress<string>(AppendLog), _cts.Token);
             Progress = 100;
-            StageText = "Listo: " + ResultSummary;
+            StageText = L.X("Listo: {0}", ResultSummary);
         }
-        catch (OperationCanceledException) { StageText = "Cancelado."; AppendLog("Cancelado."); _autoPending = false; }
+        catch (OperationCanceledException) { StageText = L.T("Cancelado."); AppendLog(L.T("Cancelado.")); _autoPending = false; }
         catch (Exception ex)
         {
-            StageText = "Error: " + ex.Message;
+            StageText = L.X("Error: {0}", ex.Message);
             AppendLog("ERROR: " + ex.Message);
             AppLog.Error("chartai run", ex);
         }
@@ -618,15 +615,15 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
                 var guide = ExpertFromLower.GuideOf(track);
                 notes = ExpertFromLower.Complete(track, notes[Difficulty.Expert], grid);
                 if (track.PhrasesOf(PhraseKind.StarPower).Any()) keepPhrases.Add(t);
-                AppendLog($"{track.Name}: Expert hecha desde el audio siguiendo {guide}; escritas {string.Join(", ", notes.Keys.OrderDescending())}, las demás no se tocan.");
+                AppendLog(L.F($"{track.Name}: Expert hecha desde el audio siguiendo {guide}; escritas {string.Join(", ", notes.Keys.OrderDescending())}, las demás no se tocan."));
             }
             total += _main.ImportInstrumentNotes(t, notes);
         }
-        AppendLog($"{total} notas importadas.");
+        AppendLog(L.F($"{total} notas importadas."));
         if (_writeSections && _structure && _result.Sections.Count >= 2)
         {
-            int n = _main.ApplySections(_result.Sections.Select(x => x.ToSection()).ToList(), "Mapa de la canción");
-            AppendLog($"{n} secciones escritas en el chart: " + string.Join(", ", _result.Sections.Take(8).Select(x => x.Name)));
+            int n = _main.ApplySections(_result.Sections.Select(x => x.ToSection()).ToList(), L.T("Mapa de la canción"));
+            AppendLog(L.X("{0} secciones escritas en el chart: {1}", n, string.Join(", ", _result.Sections.Take(8).Select(x => x.Name))));
         }
         var manual = ManualSolos;
         if (_starPower)
@@ -637,7 +634,7 @@ public sealed class ChartAiViewModel : INotifyPropertyChanged
             if (done.Count > 0) AppendLog(_main.AutoStarPower(vocals: false, instruments: true, only: done, guitarSolos: manual));
         }
         else if (manual.Count > 0 && _guitar && _result.For(InstrumentType.Guitar) is not null)
-            AppendLog($"{_main.SetSolos(InstrumentType.Guitar, manual)} solos de guitarra marcados.");
+            AppendLog(L.F($"{_main.SetSolos(InstrumentType.Guitar, manual)} solos de guitarra marcados."));
         Imported?.Invoke();
         if (ThenVoice) ContinueToVocals?.Invoke();
     }

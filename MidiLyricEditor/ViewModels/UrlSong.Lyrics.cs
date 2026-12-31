@@ -1,3 +1,4 @@
+using MidiLyricEditor.Services;
 using MidiLyricEditor.Services.VocalAi;
 
 namespace MidiLyricEditor.ViewModels;
@@ -9,7 +10,7 @@ public sealed partial class UrlSong
     private bool _instrumentsOnly, _needsLyrics;
     private string? _downloadName;
 
-    public const string MissingLyrics = "Falta la letra";
+    public static string MissingLyrics => L.T("Falta la letra");
 
     /// <summary>The folder of the download: it stays the same when the names are corrected, not to download again.</summary>
     public string DownloadName => _downloadName ??= FolderName;
@@ -60,8 +61,7 @@ public sealed partial class UrlSong
     {
         NeedsLyrics = true;
         Status = MissingLyrics;
-        LyricsNote = "No se encontró la letra. " + (note.Length > 0 ? note + ". " : "") +
-                     "Corrige el artista y el título y búscala otra vez, pégala abajo, o marca «Solo instrumentos»; después pulsa «Crear canciones».";
+        LyricsNote = L.X("No se encontró la letra. {0}Corrige el artista y el título y búscala otra vez, pégala abajo, o marca «Solo instrumentos»; después pulsa «Crear canciones».", note.Length > 0 ? note + ". " : "");
     }
 
     private void Solved()
@@ -69,7 +69,7 @@ public sealed partial class UrlSong
         if (!_needsLyrics) return;
         NeedsLyrics = false;
         LyricsNote = "";
-        Status = "Lista para crear";
+        Status = L.T("Lista para crear");
     }
 
     /// <summary>What the downloader is asked for, at the start of each try.</summary>

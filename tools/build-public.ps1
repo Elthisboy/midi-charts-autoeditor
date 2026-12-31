@@ -24,8 +24,7 @@ dotnet publish $proj -c Release -r win-x64 --self-contained true -p:PublicEditio
     -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:SatelliteResourceLanguages=en `
     "-p:PathMap=$repo=/src" -o $dest | Select-String -Pattern "error" | Select-Object -First 5
 if ($LASTEXITCODE -ne 0) { throw "publish failed" }
-Rename-Item (Join-Path $dest "MidiLyricEditor.exe") "MidiChartsAutoEditor.exe"
-Get-ChildItem $dest -Filter *.dylib -File | Remove-Item -Force
+Get-ChildItem $dest -File | Where-Object { $_.Extension -in ".dylib", ".lib" } | Remove-Item -Force
 
 $utf8 = New-Object System.Text.UTF8Encoding $true
 [IO.File]::WriteAllText((Join-Path $dest "portable.txt"), "Los ajustes se guardan en la carpeta data, junto al programa.", $utf8)

@@ -1,14 +1,15 @@
 <Window x:Class="MidiLyricEditor.VocalMidiEditorWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:MidiLyricEditor.Services"
         xmlns:vm="clr-namespace:MidiLyricEditor.ViewModels"
         xmlns:ctrl="clr-namespace:MidiLyricEditor.Controls"
         xmlns:svc="clr-namespace:MidiLyricEditor.Services"
-        Title="Editor de voces (piano roll)"
+        Title="{l:T 'Editor de voces (piano roll)'}"
         Height="760" Width="1400"
         MinHeight="460" MinWidth="900"
         WindowStartupLocation="CenterOwner"
-        Background="#121420">
+        Background="{DynamicResource Win.Bg}"
+        Foreground="{DynamicResource Text.Fg}" FontFamily="{StaticResource UiFont}" FontSize="{StaticResource T.Note}" UseLayoutRounding="True">
 
     <Window.DataContext>
         <vm:PianoRollViewModel />
@@ -17,222 +18,228 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <Style x:Key="HelpTitle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#8FA3FF" />
+            <Setter Property="Foreground" Value="{DynamicResource Text.Dim}" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{StaticResource T.Note}" />
             <Setter Property="Margin" Value="0,10,0,3" />
         </Style>
         <Style x:Key="HelpRow" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#CCD0E8" />
-            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="{DynamicResource Text.Fg}" />
+            <Setter Property="FontSize" Value="{StaticResource T.Note}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="0,1,0,1" />
         </Style>
         <Style x:Key="HelpKey" TargetType="Run">
-            <Setter Property="Foreground" Value="#FFD27A" />
-            <Setter Property="FontFamily" Value="Consolas" />
+            <Setter Property="Foreground" Value="{DynamicResource Text.Warn}" />
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
         </Style>
     </Window.Resources>
 
     <DockPanel>
 
         <!-- ── Menu ─────────────────────────────────────────────────── -->
-        <Menu DockPanel.Dock="Top" Background="#1A1C28" Foreground="#CCD0E8">
-            <MenuItem Header="Voces" Foreground="#CCD0E8" Background="#1A1C28">
-                <MenuItem Header="Duplicar V0 → V1"    Command="{Binding DupV0ToV1Command}"   ToolTip="Copia las notas de V0 a V1 (omite las que ya existen)" />
-                <MenuItem Header="Duplicar V0 → V2"    Command="{Binding DupV0ToV2Command}"   ToolTip="Copia las notas de V0 a V2 (omite las que ya existen)" />
-                <MenuItem Header="Duplicar V0 → V3"    Command="{Binding DupV0ToV3Command}"   ToolTip="Copia las notas de V0 a V3 (omite las que ya existen)" />
-                <MenuItem Header="Duplicar V0 → V1+V2+V3" Command="{Binding DupV0ToBothCommand}" ToolTip="Copia las notas de V0 a todas las armonías" />
+        <Menu DockPanel.Dock="Top" Background="{DynamicResource Menu.Bg}" Foreground="{DynamicResource Text.Fg}">
+            <MenuItem Header="{l:T 'Voces'}" Foreground="{DynamicResource Text.Fg}" Background="{DynamicResource Menu.Bg}">
+                <MenuItem Header="{l:T 'Duplicar V0 → V1'}"    Command="{Binding DupV0ToV1Command}"   ToolTip="{l:T 'Copia las notas de V0 a V1 (omite las que ya existen)'}" />
+                <MenuItem Header="{l:T 'Duplicar V0 → V2'}"    Command="{Binding DupV0ToV2Command}"   ToolTip="{l:T 'Copia las notas de V0 a V2 (omite las que ya existen)'}" />
+                <MenuItem Header="{l:T 'Duplicar V0 → V3'}"    Command="{Binding DupV0ToV3Command}"   ToolTip="{l:T 'Copia las notas de V0 a V3 (omite las que ya existen)'}" />
+                <MenuItem Header="{l:T 'Duplicar V0 → V1+V2+V3'}" Command="{Binding DupV0ToBothCommand}" ToolTip="{l:T 'Copia las notas de V0 a todas las armonías'}" />
                 <Separator />
-                <MenuItem Header="Reemplazar V1 con V0"    Command="{Binding DupV0ToV1ReplaceCommand}"   ToolTip="Borra V1 y la sustituye por copias de V0 (pide confirmación)" />
-                <MenuItem Header="Reemplazar V2 con V0"    Command="{Binding DupV0ToV2ReplaceCommand}"   ToolTip="Borra V2 y la sustituye por copias de V0 (pide confirmación)" />
-                <MenuItem Header="Reemplazar V3 con V0"    Command="{Binding DupV0ToV3ReplaceCommand}"   ToolTip="Borra V3 y la sustituye por copias de V0 (pide confirmación)" />
-                <MenuItem Header="Reemplazar todas las armonías con V0" Command="{Binding DupV0ToBothReplaceCommand}" ToolTip="Borra V1, V2 y V3 y las sustituye por copias de V0" />
+                <MenuItem Header="{l:T 'Reemplazar V1 con V0'}"    Command="{Binding DupV0ToV1ReplaceCommand}"   ToolTip="{l:T 'Borra V1 y la sustituye por copias de V0 (pide confirmación)'}" />
+                <MenuItem Header="{l:T 'Reemplazar V2 con V0'}"    Command="{Binding DupV0ToV2ReplaceCommand}"   ToolTip="{l:T 'Borra V2 y la sustituye por copias de V0 (pide confirmación)'}" />
+                <MenuItem Header="{l:T 'Reemplazar V3 con V0'}"    Command="{Binding DupV0ToV3ReplaceCommand}"   ToolTip="{l:T 'Borra V3 y la sustituye por copias de V0 (pide confirmación)'}" />
+                <MenuItem Header="{l:T 'Reemplazar todas las armonías con V0'}" Command="{Binding DupV0ToBothReplaceCommand}" ToolTip="{l:T 'Borra V1, V2 y V3 y las sustituye por copias de V0'}" />
                 <Separator />
                 <Separator />
-                <MenuItem Header="Copiar letra V0 → V1 (notas existentes)"    Command="{Binding SmartSyncV0ToV1Command}"   ToolTip="Asigna a cada nota de V1 la letra de la nota de V0 que más se solapa" />
-                <MenuItem Header="Copiar letra V0 → V2 (notas existentes)"    Command="{Binding SmartSyncV0ToV2Command}" />
-                <MenuItem Header="Copiar letra V0 → V3 (notas existentes)"    Command="{Binding SmartSyncV0ToV3Command}" />
-                <MenuItem Header="Copiar letra V0 → todas las armonías"       Command="{Binding SmartSyncV0ToBothCommand}" />
+                <MenuItem Header="{l:T 'Copiar letra V0 → V1 (notas existentes)'}"    Command="{Binding SmartSyncV0ToV1Command}"   ToolTip="{l:T 'Asigna a cada nota de V1 la letra de la nota de V0 que más se solapa'}" />
+                <MenuItem Header="{l:T 'Copiar letra V0 → V2 (notas existentes)'}"    Command="{Binding SmartSyncV0ToV2Command}" />
+                <MenuItem Header="{l:T 'Copiar letra V0 → V3 (notas existentes)'}"    Command="{Binding SmartSyncV0ToV3Command}" />
+                <MenuItem Header="{l:T 'Copiar letra V0 → todas las armonías'}"       Command="{Binding SmartSyncV0ToBothCommand}" />
             </MenuItem>
-            <MenuItem Header="Armonías" Foreground="#CCD0E8" Background="#1A1C28" SubmenuOpened="OnHarmonyMenuOpened"
-                      ToolTip="Crear V1 / V2 / V3 a partir de V0: en la tonalidad de la canción o con el tono que cantan los coros">
-                <MenuItem x:Name="KeyInfoItem" Header="Tonalidad: …" IsEnabled="False" />
+            <MenuItem Header="{l:T 'Armonías'}" Foreground="{DynamicResource Text.Fg}" Background="{DynamicResource Menu.Bg}" SubmenuOpened="OnHarmonyMenuOpened"
+                      ToolTip="{l:T 'Crear V1 / V2 / V3 a partir de V0: en la tonalidad de la canción o con el tono que cantan los coros'}">
+                <MenuItem x:Name="KeyInfoItem" Header="{l:T 'Tonalidad: …'}" IsEnabled="False" />
                 <Separator />
-                <MenuItem Header="Rellenar la voz activa desde V0, en la tonalidad"
-                          ToolTip="Con notas de V0 seleccionadas, solo ese tramo; si no, toda la voz. Los intervalos siguen la escala: una 3.ª es mayor o menor según la nota.">
-                    <MenuItem Header="3.ª arriba (la más habitual)" Command="{Binding HarmonyThirdUpKeyCommand}" />
-                    <MenuItem Header="3.ª abajo"  Command="{Binding HarmonyThirdDownKeyCommand}" />
-                    <MenuItem Header="4.ª abajo"  Command="{Binding HarmonyFourthDownKeyCommand}" />
-                    <MenuItem Header="5.ª arriba" Command="{Binding HarmonyFifthUpKeyCommand}" />
-                    <MenuItem Header="6.ª abajo"  Command="{Binding HarmonySixthDownKeyCommand}" />
+                <MenuItem Header="{l:T 'Rellenar la voz activa desde V0, en la tonalidad'}"
+                          ToolTip="{l:T 'Con notas de V0 seleccionadas, solo ese tramo; si no, toda la voz. Los intervalos siguen la escala: una 3.ª es mayor o menor según la nota.'}">
+                    <MenuItem Header="{l:T '3.ª arriba (la más habitual)'}" Command="{Binding HarmonyThirdUpKeyCommand}" />
+                    <MenuItem Header="{l:T '3.ª abajo'}"  Command="{Binding HarmonyThirdDownKeyCommand}" />
+                    <MenuItem Header="{l:T '4.ª abajo'}"  Command="{Binding HarmonyFourthDownKeyCommand}" />
+                    <MenuItem Header="{l:T '5.ª arriba'}" Command="{Binding HarmonyFifthUpKeyCommand}" />
+                    <MenuItem Header="{l:T '6.ª abajo'}"  Command="{Binding HarmonySixthDownKeyCommand}" />
                 </MenuItem>
-                <MenuItem Header="Trío: V2 una 3.ª arriba y V3 una 3.ª abajo" Command="{Binding HarmonyTrioCommand}"
-                          ToolTip="Un acorde completo alrededor de la melodía, en la tonalidad (selección de V0 o toda la canción)" />
-                <MenuItem Header="Rellenar la voz activa con el tono de los coros (voz real)" Command="{Binding HarmonyFromBackingCommand}"
-                          ToolTip="Copia el ritmo y la letra de V0 en la voz activa, pero con el tono que cantan los coros en cada sílaba (hace falta «Detectar»). Las sílabas donde nadie armoniza se dejan fuera." />
+                <MenuItem Header="{l:T 'Trío: V2 una 3.ª arriba y V3 una 3.ª abajo'}" Command="{Binding HarmonyTrioCommand}"
+                          ToolTip="{l:T 'Un acorde completo alrededor de la melodía, en la tonalidad (selección de V0 o toda la canción)'}" />
+                <MenuItem Header="{l:T 'Rellenar la voz activa con el tono de los coros (voz real)'}" Command="{Binding HarmonyFromBackingCommand}"
+                          ToolTip="{l:T 'Copia el ritmo y la letra de V0 en la voz activa, pero con el tono que cantan los coros en cada sílaba (hace falta «Detectar»). Las sílabas donde nadie armoniza se dejan fuera.'}" />
                 <Separator />
-                <MenuItem Header="Copiar lo seleccionado a…" ToolTip="Copia las notas seleccionadas (con su letra) a otra voz, sustituyendo lo que esa voz tenía en ese tramo">
+                <MenuItem Header="{l:T 'Copiar lo seleccionado a…'}" ToolTip="{l:T 'Copia las notas seleccionadas (con su letra) a otra voz, sustituyendo lo que esa voz tenía en ese tramo'}">
                     <MenuItem Header="V1" Click="OnCopySelectionToVoice" Tag="1" InputGestureText="Ctrl+Shift+2" />
                     <MenuItem Header="V2" Click="OnCopySelectionToVoice" Tag="2" InputGestureText="Ctrl+Shift+3" />
                     <MenuItem Header="V3" Click="OnCopySelectionToVoice" Tag="3" InputGestureText="Ctrl+Shift+4" />
                 </MenuItem>
-                <MenuItem Header="Subir lo seleccionado un grado" Command="{Binding DegreeUpCommand}" InputGestureText="Alt+↑" />
-                <MenuItem Header="Bajar lo seleccionado un grado" Command="{Binding DegreeDownCommand}" InputGestureText="Alt+↓" />
+                <MenuItem Header="{l:T 'Subir lo seleccionado un grado'}" Command="{Binding DegreeUpCommand}" InputGestureText="Alt+↑" />
+                <MenuItem Header="{l:T 'Bajar lo seleccionado un grado'}" Command="{Binding DegreeDownCommand}" InputGestureText="Alt+↓" />
                 <Separator />
-                <MenuItem Header="Rellenar la voz activa con V0 por semitonos (sin tonalidad)">
-                    <MenuItem Header="+4 semitonos"  Command="{Binding HarmonyThirdUpCommand}" />
-                    <MenuItem Header="−3 semitonos"  Command="{Binding HarmonyThirdDownCommand}" />
-                    <MenuItem Header="+7 semitonos"  Command="{Binding HarmonyFifthUpCommand}" />
-                    <MenuItem Header="−9 semitonos"  Command="{Binding HarmonySixthDownCommand}" />
-                    <MenuItem Header="8.ª arriba (+12)" Command="{Binding HarmonyOctaveUpCommand}" />
-                    <MenuItem Header="8.ª abajo (−12)"  Command="{Binding HarmonyOctaveDownCommand}" />
+                <MenuItem Header="{l:T 'Rellenar la voz activa con V0 por semitonos (sin tonalidad)'}">
+                    <MenuItem Header="{l:T '+4 semitonos'}"  Command="{Binding HarmonyThirdUpCommand}" />
+                    <MenuItem Header="{l:T '−3 semitonos'}"  Command="{Binding HarmonyThirdDownCommand}" />
+                    <MenuItem Header="{l:T '+7 semitonos'}"  Command="{Binding HarmonyFifthUpCommand}" />
+                    <MenuItem Header="{l:T '−9 semitonos'}"  Command="{Binding HarmonySixthDownCommand}" />
+                    <MenuItem Header="{l:T '8.ª arriba (+12)'}" Command="{Binding HarmonyOctaveUpCommand}" />
+                    <MenuItem Header="{l:T '8.ª abajo (−12)'}"  Command="{Binding HarmonyOctaveDownCommand}" />
                 </MenuItem>
             </MenuItem>
-            <MenuItem Header="Referencia" Foreground="#CCD0E8" Background="#1A1C28"
-                      ToolTip="Otro chart dibujado detrás, para comparar o copiar su estilo">
-                <MenuItem Header="Cargar otro notes.mid como referencia…" Command="{Binding LoadGhostCommand}" />
-                <MenuItem Header="Ver la referencia" IsCheckable="True" IsChecked="{Binding ShowGhost}" />
-                <MenuItem Header="Quitar la referencia" Command="{Binding ClearGhostCommand}" />
+            <MenuItem Header="{l:T 'Referencia'}" Foreground="{DynamicResource Text.Fg}" Background="{DynamicResource Menu.Bg}"
+                      ToolTip="{l:T 'Otro chart dibujado detrás, para comparar o copiar su estilo'}">
+                <MenuItem Header="{l:T 'Cargar otro notes.mid como referencia…'}" Command="{Binding LoadGhostCommand}" />
+                <MenuItem Header="{l:T 'Ver la referencia'}" IsCheckable="True" IsChecked="{Binding ShowGhost}" />
+                <MenuItem Header="{l:T 'Quitar la referencia'}" Command="{Binding ClearGhostCommand}" />
             </MenuItem>
-            <MenuItem Header="Frases" Foreground="#CCD0E8" Background="#1A1C28"
-                      ToolTip="El juego solo muestra y puntúa lo que está dentro de una frase">
-                <MenuItem Header="Nueva frase (selección o cursor)" Command="{Binding NewPhraseCommand}" InputGestureText="F" />
-                <MenuItem Header="Dividir la frase en el cursor"    Command="{Binding SplitPhraseCommand}" InputGestureText="Shift+F" />
-                <MenuItem Header="Borrar la frase del cursor"       Command="{Binding DeletePhraseCommand}" />
+            <MenuItem Header="{l:T 'Frases'}" Foreground="{DynamicResource Text.Fg}" Background="{DynamicResource Menu.Bg}"
+                      ToolTip="{l:T 'El juego solo muestra y puntúa lo que está dentro de una frase'}">
+                <MenuItem Header="{l:T 'Nueva frase (selección o cursor)'}" Command="{Binding NewPhraseCommand}" InputGestureText="F" />
+                <MenuItem Header="{l:T 'Dividir la frase en el cursor'}"    Command="{Binding SplitPhraseCommand}" InputGestureText="Shift+F" />
+                <MenuItem Header="{l:T 'Borrar la frase del cursor'}"       Command="{Binding DeletePhraseCommand}" />
                 <Separator />
-                <MenuItem Header="Frase anterior"  Command="{Binding PrevPhraseCommand}" InputGestureText="Alt+←" />
-                <MenuItem Header="Frase siguiente" Command="{Binding NextPhraseCommand}" InputGestureText="Alt+→" />
-                <MenuItem Header="Repetir esta frase en bucle" Command="{Binding LoopPhraseCommand}" InputGestureText="Alt+L" />
+                <MenuItem Header="{l:T 'Frase anterior'}"  Command="{Binding PrevPhraseCommand}" InputGestureText="Alt+←" />
+                <MenuItem Header="{l:T 'Frase siguiente'}" Command="{Binding NextPhraseCommand}" InputGestureText="Alt+→" />
+                <MenuItem Header="{l:T 'Repetir esta frase en bucle'}" Command="{Binding LoopPhraseCommand}" InputGestureText="Alt+L" />
                 <Separator />
-                <MenuItem Header="Regenerar las frases de esta voz (por silencios)" Command="{Binding RegenPhrasesCommand}"
-                          ToolTip="Rehace las frases de la voz activa a partir de sus notas" />
+                <MenuItem Header="{l:T 'Regenerar las frases de esta voz (por silencios)'}" Command="{Binding RegenPhrasesCommand}"
+                          ToolTip="{l:T 'Rehace las frases de la voz activa a partir de sus notas'}" />
             </MenuItem>
-            <MenuItem Header="Edición" Foreground="#CCD0E8" Background="#1A1C28">
-                <MenuItem Header="Deshacer"          Command="{Binding UndoCommand}"      InputGestureText="Ctrl+Z" />
-                <MenuItem Header="Rehacer"           Command="{Binding RedoCommand}"      InputGestureText="Ctrl+Y" />
+            <MenuItem Header="{l:T 'Edición'}" Foreground="{DynamicResource Text.Fg}" Background="{DynamicResource Menu.Bg}">
+                <MenuItem Header="{l:T 'Deshacer'}"          Command="{Binding UndoCommand}"      InputGestureText="Ctrl+Z" />
+                <MenuItem Header="{l:T 'Rehacer'}"           Command="{Binding RedoCommand}"      InputGestureText="Ctrl+Y" />
                 <Separator />
-                <MenuItem Header="Seleccionar todo"  Command="{Binding SelectAllCommand}" InputGestureText="Ctrl+A" />
-                <MenuItem Header="Nota siguiente"    Command="{Binding SelectNextCommand}" InputGestureText="Tab" />
-                <MenuItem Header="Nota anterior"     Command="{Binding SelectPrevCommand}" InputGestureText="Shift+Tab" />
+                <MenuItem Header="{l:T 'Seleccionar todo'}"  Command="{Binding SelectAllCommand}" InputGestureText="Ctrl+A" />
+                <MenuItem Header="{l:T 'Nota siguiente'}"    Command="{Binding SelectNextCommand}" InputGestureText="Tab" />
+                <MenuItem Header="{l:T 'Nota anterior'}"     Command="{Binding SelectPrevCommand}" InputGestureText="Shift+Tab" />
                 <Separator />
-                <MenuItem Header="Escribir la letra…" Command="{Binding EditLyricCommand}" InputGestureText="Enter" />
-                <MenuItem Header="Copiar"            Command="{Binding CopyCommand}"      InputGestureText="Ctrl+C" />
-                <MenuItem Header="Pegar en el cursor" Command="{Binding PasteCommand}"    InputGestureText="Ctrl+V" />
-                <MenuItem Header="Duplicar"          Command="{Binding DuplicateSelectedCommand}" InputGestureText="Ctrl+D" />
-                <MenuItem Header="Dividir en el cursor" Command="{Binding SplitAtCursorCommand}" InputGestureText="X" />
-                <MenuItem Header="Unir notas"        Command="{Binding JoinSelectedCommand}" InputGestureText="J" />
-                <MenuItem Header="Ajustar a la rejilla" Command="{Binding QuantizeCommand}" InputGestureText="Q" />
-                <MenuItem Header="Borrar"            Command="{Binding DeleteSelectedCommand}"    InputGestureText="Supr" />
+                <MenuItem Header="{l:T 'Escribir la letra…'}" Command="{Binding EditLyricCommand}" InputGestureText="Enter" />
+                <MenuItem Header="{l:T 'Copiar'}"            Command="{Binding CopyCommand}"      InputGestureText="Ctrl+C" />
+                <MenuItem Header="{l:T 'Pegar en el cursor'}" Command="{Binding PasteCommand}"    InputGestureText="Ctrl+V" />
+                <MenuItem Header="{l:T 'Duplicar'}"          Command="{Binding DuplicateSelectedCommand}" InputGestureText="Ctrl+D" />
+                <MenuItem Header="{l:T 'Dividir en el cursor'}" Command="{Binding SplitAtCursorCommand}" InputGestureText="X" />
+                <MenuItem Header="{l:T 'Unir notas'}"        Command="{Binding JoinSelectedCommand}" InputGestureText="J" />
+                <MenuItem Header="{l:T 'Convertir en slide'}" Command="{Binding MakeSlideCommand}" InputGestureText="K"
+                          ToolTip="{l:T 'Las notas elegidas se cantan de un tirón: la voz se desliza de un tono al otro sin cortar la sílaba. Con una sola nota, se une a la anterior.'}" />
+                <MenuItem Header="{l:T 'Quitar slide'}"      Command="{Binding RemoveSlideCommand}" InputGestureText="Shift+K"
+                          ToolTip="{l:T 'La sílaba vuelve a ser una sola nota plana'}" />
+                <MenuItem Header="{l:T 'Ajustar a la rejilla'}" Command="{Binding QuantizeCommand}" InputGestureText="Q" />
+                <MenuItem Header="{l:T 'Borrar'}"            Command="{Binding DeleteSelectedCommand}"    InputGestureText="Supr" />
                 <Separator />
                 <Separator />
-                <MenuItem Header="Sílaba hablada (#)"          Command="{Binding TalkyCommand}"
-                          ToolTip="El juego puntúa el ritmo y no el tono (recitado). Púlsalo otra vez para quitarlo." />
-                <MenuItem Header="Sílaba hablada suave (^)"    Command="{Binding TalkySoftCommand}"
-                          ToolTip="Como la anterior pero más permisiva (RB3)" />
+                <MenuItem Header="{l:T 'Sílaba hablada (#)'}"          Command="{Binding TalkyCommand}"
+                          ToolTip="{l:T 'El juego puntúa el ritmo y no el tono (recitado). Púlsalo otra vez para quitarlo.'}" />
+                <MenuItem Header="{l:T 'Sílaba hablada suave (^)'}"    Command="{Binding TalkySoftCommand}"
+                          ToolTip="{l:T 'Como la anterior pero más permisiva (RB3)'}" />
                 <Separator />
-                <MenuItem Header="Estirar la selección (+25 %)"  Command="{Binding StretchUpCommand}" />
-                <MenuItem Header="Encoger la selección (−20 %)"  Command="{Binding StretchDownCommand}" />
-                <MenuItem Header="Repartir la selección por igual" Command="{Binding DistributeCommand}"
-                          ToolTip="Coloca las notas seleccionadas a la misma distancia entre la primera y la última" />
+                <MenuItem Header="{l:T 'Estirar la selección (+25 %)'}"  Command="{Binding StretchUpCommand}" />
+                <MenuItem Header="{l:T 'Encoger la selección (−20 %)'}"  Command="{Binding StretchDownCommand}" />
+                <MenuItem Header="{l:T 'Repartir la selección por igual'}" Command="{Binding DistributeCommand}"
+                          ToolTip="{l:T 'Coloca las notas seleccionadas a la misma distancia entre la primera y la última'}" />
                 <Separator />
-                <MenuItem Header="Limpiar">
-                    <MenuItem Header="Borrar notas de menos de 60 ms"        Command="{Binding RemoveTinyCommand}" />
-                    <MenuItem Header="Unir los trozos pegados de una sílaba" Command="{Binding MergeCloseCommand}"
-                              ToolTip="Une las notas «+» del mismo tono separadas por menos de 40 ms" />
-                    <MenuItem Header="Alargar cada nota hasta la siguiente"  Command="{Binding ExtendToNextCommand}"
-                              ToolTip="Rellena los huecos de menos de 0,4 s entre sílabas" />
+                <MenuItem Header="{l:T 'Limpiar'}">
+                    <MenuItem Header="{l:T 'Borrar notas de menos de 60 ms'}"        Command="{Binding RemoveTinyCommand}" />
+                    <MenuItem Header="{l:T 'Unir los trozos pegados de una sílaba'}" Command="{Binding MergeCloseCommand}"
+                              ToolTip="{l:T 'Une las notas «+» del mismo tono separadas por menos de 40 ms'}" />
+                    <MenuItem Header="{l:T 'Dar pendiente a los slides'}" Command="{Binding EaseSlidesCommand}"
+                              ToolTip="{l:T 'Los «+» pegados a la nota anterior saltan de golpe en el juego; así suben o bajan en línea, donde lo hace la voz'}" />
+                    <MenuItem Header="{l:T 'Alargar cada nota hasta la siguiente'}"  Command="{Binding ExtendToNextCommand}"
+                              ToolTip="{l:T 'Rellena los huecos de menos de 0,4 s entre sílabas'}" />
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="Ayuda y atajos"    Command="{Binding ToggleHelpCommand}" InputGestureText="F1" />
+                <MenuItem Header="{l:T 'Ayuda y atajos'}"    Command="{Binding ToggleHelpCommand}" InputGestureText="F1" />
             </MenuItem>
         </Menu>
 
         <!-- ── Toolbars ─────────────────────────────────────────────── -->
-        <ToolBarTray DockPanel.Dock="Top" Background="{StaticResource Toolbar.Bg}" IsLocked="True">
+        <ToolBarTray DockPanel.Dock="Top" Background="{DynamicResource Toolbar.Bg}" IsLocked="True">
         <ToolBar Band="0" BandIndex="0" Style="{StaticResource EditorToolbar}">
-            <TextBlock Text="Voz:" Style="{StaticResource TbLabel}" />
-            <ToggleButton Content="V0"  IsChecked="{Binding IsV0Active, Mode=TwoWay}"   Style="{StaticResource TbToggle}" Foreground="#00B4FF" ToolTip="Ver y editar V0 (tecla 1)" />
-            <ToggleButton Content="V1"  IsChecked="{Binding IsV1Active, Mode=TwoWay}"   Style="{StaticResource TbToggle}" Foreground="#FF5050" ToolTip="Ver y editar V1 (tecla 2)" />
-            <ToggleButton Content="V2"  IsChecked="{Binding IsV2Active, Mode=TwoWay}"   Style="{StaticResource TbToggle}" Foreground="#FFC832" ToolTip="Ver y editar V2 (tecla 3)" />
-            <ToggleButton Content="V3"  IsChecked="{Binding IsV3Active, Mode=TwoWay}"   Style="{StaticResource TbToggle}" Foreground="#5ADC82" ToolTip="Ver y editar V3 (tecla 4)" />
-            <ToggleButton Content="Todas" IsChecked="{Binding IsDualActive, Mode=TwoWay}" Style="{StaticResource TbToggle}" Foreground="#CC88FF" ToolTip="V1, V2 y V3 a la vez (tecla 5); se edita V1" />
+            <TextBlock Text="{l:T 'Voz:'}" Style="{StaticResource TbLabel}" />
+            <ToggleButton Content="V0"  IsChecked="{Binding IsV0Active, Mode=TwoWay}"   Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V0}" ToolTip="{l:T 'Ver y editar V0 (tecla 1)'}" />
+            <ToggleButton Content="V1"  IsChecked="{Binding IsV1Active, Mode=TwoWay}"   Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V1}" ToolTip="{l:T 'Ver y editar V1 (tecla 2)'}" />
+            <ToggleButton Content="V2"  IsChecked="{Binding IsV2Active, Mode=TwoWay}"   Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V2}" ToolTip="{l:T 'Ver y editar V2 (tecla 3)'}" />
+            <ToggleButton Content="V3"  IsChecked="{Binding IsV3Active, Mode=TwoWay}"   Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V3}" ToolTip="{l:T 'Ver y editar V3 (tecla 4)'}" />
+            <ToggleButton Content="{l:T 'Todas'}" IsChecked="{Binding IsDualActive, Mode=TwoWay}" Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.All}" ToolTip="{l:T 'V1, V2 y V3 a la vez (tecla 5); se edita V1'}" />
 
             <Separator Style="{StaticResource TbSep}" />
 
-            <TextBlock Text="Ratón:" Style="{StaticResource TbLabel}" />
-            <ToggleButton Content="↖ Seleccionar" IsChecked="{Binding IsSelectTool, Mode=TwoWay}" Style="{StaticResource TbToggle}" AutomationProperties.Name="HerramientaSeleccionar"
-                          ToolTip="Clic y arrastrar en un hueco: caja de selección · arrastrar una nota: moverla · por su borde: duración (tecla V)" />
-            <ToggleButton Content="✋ Mover vista" IsChecked="{Binding IsPanTool, Mode=TwoWay}" Style="{StaticResource TbToggle}" AutomationProperties.Name="HerramientaMano"
-                          ToolTip="Arrastrar desplaza la vista sin tocar las notas (tecla H; el botón central del ratón lo hace siempre)" />
-            <ToggleButton Content="✎ Añadir notas" IsChecked="{Binding IsDrawTool, Mode=TwoWay}" Style="{StaticResource TbToggle}" AutomationProperties.Name="HerramientaAnadir"
-                          ToolTip="Clic en un hueco crea una nota (arrastra para darle duración) (tecla N)" />
-            <ToggleButton Content="⌖ Imán" IsChecked="{Binding MagnetToOtherVoices, Mode=TwoWay}" Style="{StaticResource TbToggle}" AutomationProperties.Name="Iman"
-                          ToolTip="Al mover o estirar una nota se ajusta sola al inicio, final o altura de la nota más cercana de otra voz (tecla I)" />
+            <TextBlock Text="{l:T 'Ratón:'}" Style="{StaticResource TbLabel}" />
+            <ToggleButton Content="{l:T 'Seleccionar'}" IsChecked="{Binding IsSelectTool, Mode=TwoWay}" Style="{StaticResource TbToggle}" AutomationProperties.Name="HerramientaSeleccionar"
+                          ToolTip="{l:T 'Clic y arrastrar en un hueco: caja de selección · arrastrar una nota: moverla · por su borde: duración (tecla V)'}" />
+            <ToggleButton Content="{l:T 'Mover vista'}" IsChecked="{Binding IsPanTool, Mode=TwoWay}" Style="{StaticResource TbToggle}" AutomationProperties.Name="HerramientaMano"
+                          ToolTip="{l:T 'Arrastrar desplaza la vista sin tocar las notas (tecla H; el botón central del ratón lo hace siempre)'}" />
+            <ToggleButton Content="{l:T 'Añadir notas'}" IsChecked="{Binding IsDrawTool, Mode=TwoWay}" Style="{StaticResource TbToggle}" AutomationProperties.Name="HerramientaAnadir"
+                          ToolTip="{l:T 'Clic en un hueco crea una nota (arrastra para darle duración) (tecla N)'}" />
+            <ToggleButton Content="{l:T 'Imán'}" IsChecked="{Binding MagnetToOtherVoices, Mode=TwoWay}" Style="{StaticResource TbToggle}" AutomationProperties.Name="Iman"
+                          ToolTip="{l:T 'Al mover o estirar una nota se ajusta sola al inicio, final o altura de la nota más cercana de otra voz (tecla I)'}" />
 
             <Separator Style="{StaticResource TbSep}" />
 
-            <ToggleButton Content="Rejilla" IsChecked="{Binding SnapToGrid}" Style="{StaticResource TbToggle}" ToolTip="Las notas se ajustan a la rejilla musical al crearlas o moverlas (G)" />
+            <ToggleButton Content="{l:T 'Rejilla'}" IsChecked="{Binding SnapToGrid}" Style="{StaticResource TbToggle}" ToolTip="{l:T 'Las notas se ajustan a la rejilla musical al crearlas o moverlas (G)'}" />
             <ComboBox x:Name="SnapCombo" Style="{StaticResource TbCombo}" Width="74" SelectionChanged="OnSnapChanged"
-                      ToolTip="Subdivisión de la rejilla (según el tempo del MIDI)" />
+                      ToolTip="{l:T 'Subdivisión de la rejilla (según el tempo del MIDI)'}" />
 
             <Separator Style="{StaticResource TbSep}" />
 
-            <Button Command="{Binding Playback.PlayPauseCommand}" Style="{StaticResource TbBtn}" MinWidth="96" ToolTip="Reproducir / pausar (Espacio)">
-                <TextBlock Text="{Binding Playback.PlayPauseLabel, FallbackValue='▶ Reproducir'}" />
+            <Button Command="{Binding Playback.PlayPauseCommand}" Style="{StaticResource TbBtn}" MinWidth="96" ToolTip="{l:T 'Reproducir / pausar (Espacio)'}">
+                <TextBlock Text="{Binding Playback.PlayPauseLabel, FallbackValue={l:T 'Reproducir'}}" />
             </Button>
-            <Button Content="⏹" Command="{Binding Playback.StopCommand}" Style="{StaticResource TbBtn}" ToolTip="Detener y volver al inicio" />
-            <Button Content="▶ Selección" Command="{Binding PlaySelectionCommand}" Style="{StaticResource TbBtn}" ToolTip="Reproducir desde la primera nota seleccionada (P)" />
+            <Button Content="&#xE71A;" Command="{Binding Playback.StopCommand}" Style="{StaticResource IconBtn}" ToolTip="{l:T 'Detener y volver al inicio'}" />
+            <Button Content="{l:T 'Oír selección'}" Command="{Binding PlaySelectionCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Reproducir desde la primera nota seleccionada (P)'}" />
             <Button Content="A" Command="{Binding SetLoopACommand}" Style="{StaticResource TbBtn}" MinWidth="26" AutomationProperties.Name="LoopA"
-                    ToolTip="Punto A del loop en el cursor (tecla [) · también Shift+arrastrar en la regla" />
+                    ToolTip="{l:T 'Punto A del loop en el cursor (tecla [) · también Shift+arrastrar en la regla'}" />
             <Button Content="B" Command="{Binding SetLoopBCommand}" Style="{StaticResource TbBtn}" MinWidth="26" AutomationProperties.Name="LoopB"
-                    ToolTip="Punto B del loop en el cursor (tecla ]): con A y B puestos el loop se activa solo" />
-            <ToggleButton Content="⟳ Loop" IsChecked="{Binding IsLoopEnabled, Mode=TwoWay}"
-                          Style="{StaticResource TbToggle}" ToolTip="{Binding LoopLabel, StringFormat=Repetir el tramo A–B: {0}}" />
-            <Button Content="⟳ Selección" Command="{Binding LoopSelectionCommand}" Style="{StaticResource TbBtn}" ToolTip="Repetir en bucle las notas seleccionadas (L)" />
-            <ToggleButton Content="↓ Seguir" IsChecked="{Binding IsFollowModeEnabled, Mode=TwoWay}"
-                          Style="{StaticResource TbToggle}" ToolTip="La vista sigue al cursor de reproducción" />
-            <TextBlock Text="{Binding BpmLabel}" Style="{StaticResource TbLabel}" FontFamily="Consolas" Margin="8,0,4,0" />
+                    ToolTip="{l:T 'Punto B del loop en el cursor (tecla ]): con A y B puestos el loop se activa solo'}" />
+            <ToggleButton Content="Loop" IsChecked="{Binding IsLoopEnabled, Mode=TwoWay}"
+                          Style="{StaticResource TbToggle}" ToolTip="{Binding LoopLabel, StringFormat={l:T 'Repetir el tramo A–B: {0}'}}" />
+            <Button Content="{l:T 'Repetir selección'}" Command="{Binding LoopSelectionCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Repetir en bucle las notas seleccionadas (L)'}" />
+            <ToggleButton Content="{l:T 'Seguir'}" IsChecked="{Binding IsFollowModeEnabled, Mode=TwoWay}"
+                          Style="{StaticResource TbToggle}" ToolTip="{l:T 'La vista sigue al cursor de reproducción'}" />
+            <TextBlock Text="{Binding BpmLabel}" Style="{StaticResource TbLabel}" Margin="8,0,4,0" />
 
         </ToolBar>
 
         <ToolBar Band="1" BandIndex="0" Style="{StaticResource EditorToolbar}">
-            <Button Content="↩ Deshacer" Command="{Binding UndoCommand}" Style="{StaticResource TbBtn}" ToolTip="Deshacer (Ctrl+Z)" />
-            <Button Content="↪ Rehacer"  Command="{Binding RedoCommand}" Style="{StaticResource TbBtn}" ToolTip="Rehacer (Ctrl+Y)" />
+            <Button Content="{l:T 'Deshacer'}" Command="{Binding UndoCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Deshacer (Ctrl+Z)'}" />
+            <Button Content="{l:T 'Rehacer'}"  Command="{Binding RedoCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Rehacer (Ctrl+Y)'}" />
             <Separator Style="{StaticResource TbSep}" />
-            <TextBlock Text="Audio:" Style="{StaticResource TbLabel}" />
+            <TextBlock Text="{l:T 'Audio:'}" Style="{StaticResource TbLabel}" />
             <StackPanel Orientation="Horizontal" DataContext="{x:Static svc:StemSetAudio.Vocals}" ToolTip="{Binding StemLabel}" VerticalAlignment="Center">
-                <TextBlock Text="Voz" Style="{StaticResource TbLabel}" Margin="2,0,4,0" />
-                <ToggleButton Content="M" Style="{StaticResource MixBtn}" Tag="#B03030" IsChecked="{Binding IsMuted}" IsEnabled="{Binding HasAudio}" ToolTip="Silenciar la voz" />
-                <ToggleButton Content="S" Style="{StaticResource MixBtn}" Tag="#B08A20" IsChecked="{Binding IsSolo}"  IsEnabled="{Binding HasAudio}" ToolTip="Solo la voz" />
+                <TextBlock Text="{l:T 'Voz'}" Style="{StaticResource TbLabel}" Margin="2,0,4,0" />
+                <ToggleButton Content="M" Style="{StaticResource MixBtn}" Tag="{DynamicResource Mix.Mute}" IsChecked="{Binding IsMuted}" IsEnabled="{Binding HasAudio}" ToolTip="{l:T 'Silenciar la voz'}" />
+                <ToggleButton Content="S" Style="{StaticResource MixBtn}" Tag="{DynamicResource Mix.Solo}" IsChecked="{Binding IsSolo}"  IsEnabled="{Binding HasAudio}" ToolTip="{l:T 'Solo la voz'}" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" DataContext="{x:Static svc:StemSetAudio.Backing}" ToolTip="{Binding StemLabel}" VerticalAlignment="Center" Margin="8,0,0,0">
-                <TextBlock Text="Música" Style="{StaticResource TbLabel}" Margin="2,0,4,0" />
-                <ToggleButton Content="M" Style="{StaticResource MixBtn}" Tag="#B03030" IsChecked="{Binding IsMuted}" IsEnabled="{Binding HasAudio}" ToolTip="Silenciar la música" />
-                <ToggleButton Content="S" Style="{StaticResource MixBtn}" Tag="#B08A20" IsChecked="{Binding IsSolo}"  IsEnabled="{Binding HasAudio}" ToolTip="Solo la música" />
+                <TextBlock Text="{l:T 'Música'}" Style="{StaticResource TbLabel}" Margin="2,0,4,0" />
+                <ToggleButton Content="M" Style="{StaticResource MixBtn}" Tag="{DynamicResource Mix.Mute}" IsChecked="{Binding IsMuted}" IsEnabled="{Binding HasAudio}" ToolTip="{l:T 'Silenciar la música'}" />
+                <ToggleButton Content="S" Style="{StaticResource MixBtn}" Tag="{DynamicResource Mix.Solo}" IsChecked="{Binding IsSolo}"  IsEnabled="{Binding HasAudio}" ToolTip="{l:T 'Solo la música'}" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" DataContext="{x:Static svc:StemSetAudio.AiLead}" VerticalAlignment="Center" Margin="8,0,0,0"
-                        Visibility="{Binding HasAudio, Converter={StaticResource BoolToVis}}" ToolTip="La voz principal que separó el generador de voces (lead.wav): empieza en silencio">
-                <TextBlock Text="Principal IA" Style="{StaticResource TbLabel}" Margin="2,0,4,0" />
-                <ToggleButton Content="M" Style="{StaticResource MixBtn}" Tag="#B03030" IsChecked="{Binding IsMuted}" ToolTip="Silenciar la voz principal separada" />
-                <ToggleButton Content="S" Style="{StaticResource MixBtn}" Tag="#B08A20" IsChecked="{Binding IsSolo}"  ToolTip="Solo la voz principal separada" />
+                        Visibility="{Binding HasAudio, Converter={StaticResource BoolToVis}}" ToolTip="{l:T 'La voz principal que separó el generador de voces (lead.wav): empieza en silencio'}">
+                <TextBlock Text="{l:T 'Principal IA'}" Style="{StaticResource TbLabel}" Margin="2,0,4,0" />
+                <ToggleButton Content="M" Style="{StaticResource MixBtn}" Tag="{DynamicResource Mix.Mute}" IsChecked="{Binding IsMuted}" ToolTip="{l:T 'Silenciar la voz principal separada'}" />
+                <ToggleButton Content="S" Style="{StaticResource MixBtn}" Tag="{DynamicResource Mix.Solo}" IsChecked="{Binding IsSolo}"  ToolTip="{l:T 'Solo la voz principal separada'}" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" DataContext="{x:Static svc:StemSetAudio.AiBacking}" VerticalAlignment="Center" Margin="8,0,0,0"
-                        Visibility="{Binding HasAudio, Converter={StaticResource BoolToVis}}" ToolTip="Los coros / la segunda voz que separó el generador (backing.wav): empieza en silencio">
-                <TextBlock Text="Coros IA" Style="{StaticResource TbLabel}" Margin="2,0,4,0" />
-                <ToggleButton Content="M" Style="{StaticResource MixBtn}" Tag="#B03030" IsChecked="{Binding IsMuted}" ToolTip="Silenciar los coros separados" />
-                <ToggleButton Content="S" Style="{StaticResource MixBtn}" Tag="#B08A20" IsChecked="{Binding IsSolo}"  ToolTip="Solo los coros separados" />
+                        Visibility="{Binding HasAudio, Converter={StaticResource BoolToVis}}" ToolTip="{l:T 'Los coros / la segunda voz que separó el generador (backing.wav): empieza en silencio'}">
+                <TextBlock Text="{l:T 'Coros IA'}" Style="{StaticResource TbLabel}" Margin="2,0,4,0" />
+                <ToggleButton Content="M" Style="{StaticResource MixBtn}" Tag="{DynamicResource Mix.Mute}" IsChecked="{Binding IsMuted}" ToolTip="{l:T 'Silenciar los coros separados'}" />
+                <ToggleButton Content="S" Style="{StaticResource MixBtn}" Tag="{DynamicResource Mix.Solo}" IsChecked="{Binding IsSolo}"  ToolTip="{l:T 'Solo los coros separados'}" />
             </StackPanel>
             <Separator Style="{StaticResource TbSep}" />
-            <TextBlock Text="Oír notas:" Style="{StaticResource TbLabel}" ToolTip="Las notas de esa voz suenan como un sintetizador junto a la canción: para comprobar si calzan con la melodía" />
-            <ToggleButton Content="V0" IsChecked="{Binding ListenV0, Mode=TwoWay}" Style="{StaticResource TbToggle}" Foreground="#00B4FF" MinWidth="30" ToolTip="Oír las notas de V0 como sintetizador" AutomationProperties.Name="OirV0" />
-            <ToggleButton Content="V1" IsChecked="{Binding ListenV1, Mode=TwoWay}" Style="{StaticResource TbToggle}" Foreground="#FF5050" MinWidth="30" ToolTip="Oír las notas de V1 como sintetizador" AutomationProperties.Name="OirV1" />
-            <ToggleButton Content="V2" IsChecked="{Binding ListenV2, Mode=TwoWay}" Style="{StaticResource TbToggle}" Foreground="#FFC832" MinWidth="30" ToolTip="Oír las notas de V2 como sintetizador" AutomationProperties.Name="OirV2" />
-            <ToggleButton Content="V3" IsChecked="{Binding ListenV3, Mode=TwoWay}" Style="{StaticResource TbToggle}" Foreground="#5ADC82" MinWidth="30" ToolTip="Oír las notas de V3 como sintetizador" AutomationProperties.Name="OirV3" />
+            <TextBlock Text="{l:T 'Oír notas:'}" Style="{StaticResource TbLabel}" ToolTip="{l:T 'Las notas de esa voz suenan como un sintetizador junto a la canción: para comprobar si calzan con la melodía'}" />
+            <ToggleButton Content="V0" IsChecked="{Binding ListenV0, Mode=TwoWay}" Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V0}" MinWidth="30" ToolTip="{l:T 'Oír las notas de V0 como sintetizador'}" AutomationProperties.Name="OirV0" />
+            <ToggleButton Content="V1" IsChecked="{Binding ListenV1, Mode=TwoWay}" Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V1}" MinWidth="30" ToolTip="{l:T 'Oír las notas de V1 como sintetizador'}" AutomationProperties.Name="OirV1" />
+            <ToggleButton Content="V2" IsChecked="{Binding ListenV2, Mode=TwoWay}" Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V2}" MinWidth="30" ToolTip="{l:T 'Oír las notas de V2 como sintetizador'}" AutomationProperties.Name="OirV2" />
+            <ToggleButton Content="V3" IsChecked="{Binding ListenV3, Mode=TwoWay}" Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V3}" MinWidth="30" ToolTip="{l:T 'Oír las notas de V3 como sintetizador'}" AutomationProperties.Name="OirV3" />
             <Separator Style="{StaticResource TbSep}" />
-            <ToggleButton x:Name="VolumeToggle" Content="🔊 Volúmenes" Style="{StaticResource TbToggle}" AutomationProperties.Name="Volumenes" ToolTip="Volumen de cada pista, de las notas y general" />
+            <ToggleButton x:Name="VolumeToggle" Content="{l:T 'Volúmenes'}" Style="{StaticResource TbToggle}" AutomationProperties.Name="Volumenes" ToolTip="{l:T 'Volumen de cada pista, de las notas y general'}" />
             <Popup IsOpen="{Binding IsChecked, ElementName=VolumeToggle, Mode=TwoWay}" PlacementTarget="{Binding ElementName=VolumeToggle}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
-                <Border Background="#212438" BorderBrush="#3A3F5C" BorderThickness="1" CornerRadius="6" Padding="12,8">
+                <Border Background="{DynamicResource Popup.Bg}" BorderBrush="{DynamicResource Panel.Border}" BorderThickness="1" CornerRadius="3" Padding="12,8">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" /><ColumnDefinition Width="150" /><ColumnDefinition Width="44" />
@@ -240,97 +247,98 @@
                         <Grid.RowDefinitions>
                             <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                         </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Voz" Style="{StaticResource TbLabel}" Margin="0,0,10,0" />
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{l:T 'Voz'}" Style="{StaticResource TbLabel}" Margin="0,0,10,0" />
                         <Slider Grid.Row="0" Grid.Column="1" Minimum="0" Maximum="1" DataContext="{x:Static svc:StemSetAudio.Vocals}" Value="{Binding Volume, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding HasAudio}" VerticalAlignment="Center" />
                         <TextBlock Grid.Row="0" Grid.Column="2" DataContext="{x:Static svc:StemSetAudio.Vocals}" Text="{Binding VolumeLabel}" Style="{StaticResource TbLabel}" TextAlignment="Right" />
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Música" Style="{StaticResource TbLabel}" Margin="0,0,10,0" />
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{l:T 'Música'}" Style="{StaticResource TbLabel}" Margin="0,0,10,0" />
                         <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="1" DataContext="{x:Static svc:StemSetAudio.Backing}" Value="{Binding Volume, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding HasAudio}" VerticalAlignment="Center" />
                         <TextBlock Grid.Row="1" Grid.Column="2" DataContext="{x:Static svc:StemSetAudio.Backing}" Text="{Binding VolumeLabel}" Style="{StaticResource TbLabel}" TextAlignment="Right" />
-                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Principal IA" Style="{StaticResource TbLabel}" Margin="0,0,10,0" />
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{l:T 'Principal IA'}" Style="{StaticResource TbLabel}" Margin="0,0,10,0" />
                         <Slider Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="1" DataContext="{x:Static svc:StemSetAudio.AiLead}" Value="{Binding Volume, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding HasAudio}" VerticalAlignment="Center" />
                         <TextBlock Grid.Row="2" Grid.Column="2" DataContext="{x:Static svc:StemSetAudio.AiLead}" Text="{Binding VolumeLabel}" Style="{StaticResource TbLabel}" TextAlignment="Right" />
-                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Coros IA" Style="{StaticResource TbLabel}" Margin="0,0,10,0" />
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="{l:T 'Coros IA'}" Style="{StaticResource TbLabel}" Margin="0,0,10,0" />
                         <Slider Grid.Row="3" Grid.Column="1" Minimum="0" Maximum="1" DataContext="{x:Static svc:StemSetAudio.AiBacking}" Value="{Binding Volume, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding HasAudio}" VerticalAlignment="Center" />
                         <TextBlock Grid.Row="3" Grid.Column="2" DataContext="{x:Static svc:StemSetAudio.AiBacking}" Text="{Binding VolumeLabel}" Style="{StaticResource TbLabel}" TextAlignment="Right" />
-                        <TextBlock Grid.Row="6" Grid.Column="0" Text="Metrónomo" Style="{StaticResource TbLabel}" Margin="0,0,10,0" />
+                        <TextBlock Grid.Row="6" Grid.Column="0" Text="{l:T 'Metrónomo'}" Style="{StaticResource TbLabel}" Margin="0,0,10,0" />
                         <Slider Grid.Row="6" Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding ClickVolume, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" AutomationProperties.Name="VolumenMetronomo" />
                         <TextBlock Grid.Row="6" Grid.Column="2" Text="{Binding ClickVolumeLabel}" Style="{StaticResource TbLabel}" TextAlignment="Right" />
-                        <TextBlock Grid.Row="4" Grid.Column="0" Text="Notas (sinte)" Style="{StaticResource TbLabel}" Margin="0,0,10,0" />
+                        <TextBlock Grid.Row="4" Grid.Column="0" Text="{l:T 'Notas (sinte)'}" Style="{StaticResource TbLabel}" Margin="0,0,10,0" />
                         <Slider Grid.Row="4" Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding SynthVolume, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" AutomationProperties.Name="VolumenNotas" />
                         <TextBlock Grid.Row="4" Grid.Column="2" Text="{Binding SynthVolumeLabel}" Style="{StaticResource TbLabel}" TextAlignment="Right" />
-                        <TextBlock Grid.Row="5" Grid.Column="0" Text="General" Style="{StaticResource TbLabel}" Margin="0,0,10,0" FontWeight="SemiBold" />
+                        <TextBlock Grid.Row="5" Grid.Column="0" Text="{l:T 'General'}" Style="{StaticResource TbLabel}" Margin="0,0,10,0" FontWeight="SemiBold" />
                         <Slider Grid.Row="5" Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding MasterVolume, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" AutomationProperties.Name="VolumenGeneral" />
                         <TextBlock Grid.Row="5" Grid.Column="2" Text="{Binding MasterVolumeLabel}" Style="{StaticResource TbLabel}" TextAlignment="Right" />
                     </Grid>
                 </Border>
             </Popup>
-            <CheckBox Content="Onda" Style="{StaticResource {x:Type CheckBox}}" IsChecked="{Binding ShowWaveform}"
-                      Foreground="#CCD0E8" VerticalAlignment="Center" Margin="8,0,4,0"
-                      ToolTip="Muestra la forma de onda de la voz: clic para ir a ese punto" />
+            <CheckBox Content="{l:T 'Onda'}" Style="{StaticResource {x:Type CheckBox}}" IsChecked="{Binding ShowWaveform}"
+                      Foreground="{DynamicResource Text.Fg}" VerticalAlignment="Center" Margin="8,0,4,0"
+                      ToolTip="{l:T 'Muestra la forma de onda de la voz: clic para ir a ese punto'}" />
             <Separator Style="{StaticResource TbSep}" />
-            <ToggleButton Content="🎤 Voz real" IsChecked="{Binding ShowPitch, Mode=TwoWay}" IsEnabled="{Binding HasPitch}"
+            <ToggleButton Content="{l:T 'Voz real'}" IsChecked="{Binding ShowPitch, Mode=TwoWay}" IsEnabled="{Binding HasPitch}"
                           Style="{StaticResource TbToggle}" AutomationProperties.Name="VozReal"
-                          ToolTip="Dibuja detrás de las notas el tono que se canta de verdad: azul la voz principal, naranja los coros / segunda voz" />
-            <Button Content="Detectar" Command="{Binding DetectPitchCommand}" Style="{StaticResource TbBtn}" AutomationProperties.Name="DetectarTono"
-                    ToolTip="Escucha la canción con el motor de IA y dibuja la línea del canto (usa la voz ya separada si existe; si no, la separa: ~1 min)" />
+                          ToolTip="{l:T 'Dibuja detrás de las notas el tono que se canta de verdad: azul la voz principal, naranja los coros / segunda voz'}" />
+            <Button Content="{l:T 'Detectar'}" Command="{Binding DetectPitchCommand}" Style="{StaticResource TbBtn}" AutomationProperties.Name="DetectarTono"
+                    ToolTip="{l:T 'Escucha la canción con el motor de IA y dibuja la línea del canto (usa la voz ya separada si existe; si no, la separa: ~1 min)'}" />
             <Separator Style="{StaticResource TbSep}" />
-            <ToggleButton Content="? Ayuda" IsChecked="{Binding ShowHelp, Mode=TwoWay}" Style="{StaticResource TbToggle}" ToolTip="Panel con todos los atajos (F1)" AutomationProperties.Name="Ayuda" />
+            <ToggleButton Content="{l:T '? Ayuda'}" IsChecked="{Binding ShowHelp, Mode=TwoWay}" Style="{StaticResource TbToggle}" ToolTip="{l:T 'Panel con todos los atajos (F1)'}" AutomationProperties.Name="Ayuda" />
         </ToolBar>
 
         <ToolBar Band="3" BandIndex="0" Style="{StaticResource EditorToolbar}">
-            <TextBlock Text="Velocidad:" Style="{StaticResource TbLabel}"
-                       ToolTip="Reproduce más despacio sin cambiar el tono: para letras rápidas y melismas" />
+            <TextBlock Text="{l:T 'Velocidad:'}" Style="{StaticResource TbLabel}"
+                       ToolTip="{l:T 'Reproduce más despacio sin cambiar el tono: para letras rápidas y melismas'}" />
             <ToggleButton Content="100 %" IsChecked="{Binding IsSpeed100, Mode=TwoWay}" Style="{StaticResource TbToggle}" MinWidth="52" AutomationProperties.Name="Vel100" />
             <ToggleButton Content="75 %"  IsChecked="{Binding IsSpeed75,  Mode=TwoWay}" Style="{StaticResource TbToggle}" MinWidth="48" AutomationProperties.Name="Vel75" />
             <ToggleButton Content="50 %"  IsChecked="{Binding IsSpeed50,  Mode=TwoWay}" Style="{StaticResource TbToggle}" MinWidth="48" AutomationProperties.Name="Vel50" />
             <Separator Style="{StaticResource TbSep}" />
-            <ToggleButton Content="🥁 Metrónomo" IsChecked="{Binding Metronome, Mode=TwoWay}" Style="{StaticResource TbToggle}" AutomationProperties.Name="Metronomo"
-                          ToolTip="Un clic en cada pulso de la rejilla del chart (acento en el primer tiempo del compás)" />
-            <ToggleButton Content="📖 Letra" IsChecked="{Binding ShowKaraoke, Mode=TwoWay}" Style="{StaticResource TbToggle}" AutomationProperties.Name="LetraEnPantalla"
-                          ToolTip="Muestra la frase que se está cantando con la sílaba actual resaltada" />
+            <ToggleButton Content="{l:T 'Metrónomo'}" IsChecked="{Binding Metronome, Mode=TwoWay}" Style="{StaticResource TbToggle}" AutomationProperties.Name="Metronomo"
+                          ToolTip="{l:T 'Un clic en cada pulso de la rejilla del chart (acento en el primer tiempo del compás)'}" />
+            <ToggleButton Content="{l:T 'Letra'}" IsChecked="{Binding ShowKaraoke, Mode=TwoWay}" Style="{StaticResource TbToggle}" AutomationProperties.Name="LetraEnPantalla"
+                          ToolTip="{l:T 'Muestra la frase que se está cantando con la sílaba actual resaltada'}" />
             <Separator Style="{StaticResource TbSep}" />
-            <Button Content="✔ Revisar" Command="{Binding CheckCommand}" Style="{StaticResource TbBtn}" AutomationProperties.Name="RevisarVoces"
-                    ToolTip="Revisa el chart de voces con las reglas del juego (Ctrl+Shift+R en la ventana principal)" />
+            <Button Content="{l:T 'Revisar'}" Command="{Binding CheckCommand}" Style="{StaticResource TbBtn}" AutomationProperties.Name="RevisarVoces"
+                    ToolTip="{l:T 'Revisa el chart de voces con las reglas del juego (Ctrl+Shift+R en la ventana principal)'}" />
         </ToolBar>
 
         <ToolBar Band="2" BandIndex="0" Style="{StaticResource EditorToolbar}">
-            <TextBlock Text="Nota:" Style="{StaticResource TbLabel}" />
-            <Button Content="✎ Letra" Command="{Binding EditLyricCommand}" Style="{StaticResource TbBtn}" ToolTip="Escribir la letra de la nota seleccionada (Enter o doble clic). Tab pasa a la siguiente." />
-            <Button Content="◀" Command="{Binding NudgeLeftCommand}"  Style="{StaticResource TbBtn}" MinWidth="28" ToolTip="Mover antes, un paso de rejilla (←)" />
-            <Button Content="▶" Command="{Binding NudgeRightCommand}" Style="{StaticResource TbBtn}" MinWidth="28" ToolTip="Mover después, un paso de rejilla (→)" />
-            <Button Content="▲" Command="{Binding TransposeUpCommand}"   Style="{StaticResource TbBtn}" MinWidth="28" ToolTip="Subir un semitono (↑); una octava con Ctrl+↑" />
-            <Button Content="▼" Command="{Binding TransposeDownCommand}" Style="{StaticResource TbBtn}" MinWidth="28" ToolTip="Bajar un semitono (↓); una octava con Ctrl+↓" />
-            <Button Content="⇤ Corta" Command="{Binding ShortenCommand}"  Style="{StaticResource TbBtn}" ToolTip="Acortar el final un paso de rejilla (Shift+←)" />
-            <Button Content="⇥ Larga" Command="{Binding LengthenCommand}" Style="{StaticResource TbBtn}" ToolTip="Alargar el final un paso de rejilla (Shift+→)" />
-            <Button Content="✂ Dividir" Command="{Binding SplitAtCursorCommand}" Style="{StaticResource TbBtn}" ToolTip="Dividir la nota que está bajo el cursor de reproducción; la segunda parte queda como «+» (ligado) hasta que le escribas letra (X)" />
-            <Button Content="⧉ Unir" Command="{Binding JoinSelectedCommand}" Style="{StaticResource TbBtn}" ToolTip="Unir las notas seleccionadas en una sola (J)" />
-            <Button Content="⌗ Rejilla" Command="{Binding QuantizeCommand}" Style="{StaticResource TbBtn}" ToolTip="Ajustar el inicio y el final de la selección a la rejilla (Q)" />
-            <Button Content="♪ Afinar" Command="{Binding SnapPitchCommand}" Style="{StaticResource TbBtn}" AutomationProperties.Name="Afinar"
-                    ToolTip="Pone las notas seleccionadas en el tono que se canta de verdad (hace falta «Voz real»)" />
-            <Button Content="⇋ Al canto" Command="{Binding SnapEdgesCommand}" Style="{StaticResource TbBtn}" AutomationProperties.Name="AlCanto"
-                    ToolTip="Mueve el principio y el final de las notas seleccionadas a donde empieza y acaba el canto" />
-            <Button Content="⧉ Duplicar" Command="{Binding DuplicateSelectedCommand}" Style="{StaticResource TbBtn}" ToolTip="Duplicar la selección justo después (Ctrl+D)" />
-            <Button Content="✕ Borrar" Command="{Binding DeleteSelectedCommand}" Style="{StaticResource TbBtn}" ToolTip="Borrar las notas seleccionadas (Supr)" />
+            <TextBlock Text="{l:T 'Nota:'}" Style="{StaticResource TbLabel}" />
+            <Button Content="{l:T 'Letra'}" Command="{Binding EditLyricCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Escribir la letra de la nota seleccionada (Enter o doble clic). Tab pasa a la siguiente.'}" />
+            <Button Content="&#xE76B;" Command="{Binding NudgeLeftCommand}"  Style="{StaticResource IconBtn}" MinWidth="28" ToolTip="{l:T 'Mover antes, un paso de rejilla (←)'}" />
+            <Button Content="&#xE76C;" Command="{Binding NudgeRightCommand}" Style="{StaticResource IconBtn}" MinWidth="28" ToolTip="{l:T 'Mover después, un paso de rejilla (→)'}" />
+            <Button Content="&#xE70E;" Command="{Binding TransposeUpCommand}"   Style="{StaticResource IconBtn}" MinWidth="28" ToolTip="{l:T 'Subir un semitono (↑); una octava con Ctrl+↑'}" />
+            <Button Content="&#xE70D;" Command="{Binding TransposeDownCommand}" Style="{StaticResource IconBtn}" MinWidth="28" ToolTip="{l:T 'Bajar un semitono (↓); una octava con Ctrl+↓'}" />
+            <Button Content="{l:T 'Corta'}" Command="{Binding ShortenCommand}"  Style="{StaticResource TbBtn}" ToolTip="{l:T 'Acortar el final un paso de rejilla (Shift+←)'}" />
+            <Button Content="{l:T 'Larga'}" Command="{Binding LengthenCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Alargar el final un paso de rejilla (Shift+→)'}" />
+            <Button Content="{l:T 'Dividir'}" Command="{Binding SplitAtCursorCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Dividir la nota que está bajo el cursor de reproducción; la segunda parte queda como «+» (ligado) hasta que le escribas letra (X)'}" />
+            <Button Content="{l:T 'Unir'}" Command="{Binding JoinSelectedCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Unir las notas seleccionadas en una sola (J)'}" />
+            <Button Content="Slide" Command="{Binding MakeSlideCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Las notas elegidas se cantan de un tirón, deslizando la voz de un tono al otro (K). Mayús+K lo quita.'}" />
+            <Button Content="{l:T 'Rejilla'}" Command="{Binding QuantizeCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Ajustar el inicio y el final de la selección a la rejilla (Q)'}" />
+            <Button Content="{l:T 'Afinar'}" Command="{Binding SnapPitchCommand}" Style="{StaticResource TbBtn}" AutomationProperties.Name="Afinar"
+                    ToolTip="{l:T 'Pone las notas seleccionadas en el tono que se canta de verdad (hace falta «Voz real»)'}" />
+            <Button Content="{l:T 'Al canto'}" Command="{Binding SnapEdgesCommand}" Style="{StaticResource TbBtn}" AutomationProperties.Name="AlCanto"
+                    ToolTip="{l:T 'Mueve el principio y el final de las notas seleccionadas a donde empieza y acaba el canto'}" />
+            <Button Content="{l:T 'Duplicar'}" Command="{Binding DuplicateSelectedCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Duplicar la selección justo después (Ctrl+D)'}" />
+            <Button Content="{l:T 'Borrar'}" Command="{Binding DeleteSelectedCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Borrar las notas seleccionadas (Supr)'}" />
 
             <Separator Style="{StaticResource TbSep}" />
-            <TextBlock Text="Mover a:" Style="{StaticResource TbLabel}" />
-            <Button Content="V0" Command="{Binding MoveToV0Command}" Style="{StaticResource TbBtn}" Foreground="#00B4FF" MinWidth="30" ToolTip="Pasar la selección a V0 (Ctrl+1)" />
-            <Button Content="V1" Command="{Binding MoveToV1Command}" Style="{StaticResource TbBtn}" Foreground="#FF5050" MinWidth="30" ToolTip="Pasar la selección a V1 (Ctrl+2)" />
-            <Button Content="V2" Command="{Binding MoveToV2Command}" Style="{StaticResource TbBtn}" Foreground="#FFC832" MinWidth="30" ToolTip="Pasar la selección a V2 (Ctrl+3)" />
-            <Button Content="V3" Command="{Binding MoveToV3Command}" Style="{StaticResource TbBtn}" Foreground="#5ADC82" MinWidth="30" ToolTip="Pasar la selección a V3 (Ctrl+4)" />
+            <TextBlock Text="{l:T 'Mover a:'}" Style="{StaticResource TbLabel}" />
+            <Button Content="V0" Command="{Binding MoveToV0Command}" Style="{StaticResource ColorBtn}" BorderBrush="{DynamicResource Voice.V0}" MinWidth="30" ToolTip="{l:T 'Pasar la selección a V0 (Ctrl+1)'}" />
+            <Button Content="V1" Command="{Binding MoveToV1Command}" Style="{StaticResource ColorBtn}" BorderBrush="{DynamicResource Voice.V1}" MinWidth="30" ToolTip="{l:T 'Pasar la selección a V1 (Ctrl+2)'}" />
+            <Button Content="V2" Command="{Binding MoveToV2Command}" Style="{StaticResource ColorBtn}" BorderBrush="{DynamicResource Voice.V2}" MinWidth="30" ToolTip="{l:T 'Pasar la selección a V2 (Ctrl+3)'}" />
+            <Button Content="V3" Command="{Binding MoveToV3Command}" Style="{StaticResource ColorBtn}" BorderBrush="{DynamicResource Voice.V3}" MinWidth="30" ToolTip="{l:T 'Pasar la selección a V3 (Ctrl+4)'}" />
         </ToolBar>
         </ToolBarTray>
 
         <!-- ── Teleprompter: the line being sung ─────────────────────── -->
-        <Border DockPanel.Dock="Top" Background="#141621" BorderBrush="#2A2E48" BorderThickness="0,0,0,1"
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Screen.Bg}" BorderBrush="{DynamicResource Panel.Border}" BorderThickness="0,0,0,1"
                 Padding="10,5" Visibility="{Binding KaraokeVisibility}">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Left" Text="{Binding KaraokeLabel}" Foreground="#6E7AA8" FontSize="11"
+                <TextBlock DockPanel.Dock="Left" Text="{Binding KaraokeLabel}" Foreground="{DynamicResource Text.Dim}" FontSize="{StaticResource T.Note}"
                            VerticalAlignment="Center" Width="34" />
                 <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
-                    <Run Text="{Binding KaraokeBefore, Mode=OneWay}" Foreground="#6E7AA8" FontSize="15" />
-                    <Run Text="{Binding KaraokeCurrent, Mode=OneWay}" Foreground="#FFD27A" FontSize="17" FontWeight="Bold" />
-                    <Run Text="{Binding KaraokeAfter, Mode=OneWay}" Foreground="#AAB2D8" FontSize="15" />
+                    <Run Text="{Binding KaraokeBefore, Mode=OneWay}" Foreground="{DynamicResource Text.Dim}" FontSize="{StaticResource T.Tape}" />
+                    <Run Text="{Binding KaraokeCurrent, Mode=OneWay}" Foreground="{DynamicResource Text.Warn}" FontSize="{StaticResource T.Tape}" FontWeight="Bold" />
+                    <Run Text="{Binding KaraokeAfter, Mode=OneWay}" Foreground="{DynamicResource Text.Fg}" FontSize="{StaticResource T.Tape}" />
                 </TextBlock>
             </DockPanel>
         </Border>
@@ -343,9 +351,9 @@
                                   IsPlaying="{Binding Playback.IsPlaying, FallbackValue=False}"
                                   SeekWhilePlaying="True"
                                   Cursor="Hand" />
-            <TextBlock Text="{Binding WaveformLabel}" Foreground="#8A90B4" FontSize="10" Margin="6,3,0,0"
+            <TextBlock Text="{Binding WaveformLabel}" Foreground="{DynamicResource Text.Dim}" FontSize="{StaticResource T.Note}" Margin="6,3,0,0"
                        HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" />
-            <TextBlock Text="clic / arrastrar: ir a ese punto" Foreground="#556688" FontSize="10" Margin="0,3,8,0"
+            <TextBlock Text="{l:T 'clic / arrastrar: ir a ese punto'}" Foreground="{DynamicResource Text.Faint}" FontSize="{StaticResource T.Note}" Margin="0,3,8,0"
                        HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False" />
         </Grid>
 
@@ -355,15 +363,15 @@
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="Zoom:" Style="{StaticResource StatusLabel}" />
                     <Slider Minimum="30" Maximum="2000" Value="{Binding HorizontalZoom, UpdateSourceTrigger=PropertyChanged}"
-                            Width="110" VerticalAlignment="Center" ToolTip="px por segundo — o Ctrl+rueda" />
-                    <TextBlock Text="Alto:" Style="{StaticResource StatusLabel}" Margin="10,0,4,0" />
+                            Width="110" VerticalAlignment="Center" ToolTip="{l:T 'px por segundo — o Ctrl+rueda'}" />
+                    <TextBlock Text="{l:T 'Alto:'}" Style="{StaticResource StatusLabel}" Margin="10,0,4,0" />
                     <Slider Minimum="6" Maximum="40" Value="{Binding VerticalZoom, UpdateSourceTrigger=PropertyChanged}"
-                            Width="70" VerticalAlignment="Center" ToolTip="px por semitono — o Ctrl+Shift+rueda" />
+                            Width="70" VerticalAlignment="Center" ToolTip="{l:T 'px por semitono — o Ctrl+Shift+rueda'}" />
                 </StackPanel>
             </StatusBarItem>
             <Separator />
             <StatusBarItem>
-                <TextBlock Style="{StaticResource StatusLabel}" Text="{Binding SelectionInfo}" Foreground="#E0E4FF" />
+                <TextBlock Style="{StaticResource StatusLabel}" Text="{Binding SelectionInfo}" Foreground="{DynamicResource Text.Fg}" />
             </StatusBarItem>
             <Separator />
             <StatusBarItem>
@@ -371,11 +379,11 @@
             </StatusBarItem>
             <Separator Visibility="{Binding HasPitchInfo, Converter={StaticResource BoolToVis}}" />
             <StatusBarItem Visibility="{Binding HasPitchInfo, Converter={StaticResource BoolToVis}}">
-                <TextBlock Style="{StaticResource StatusLabel}" Foreground="#FFC864" Text="{Binding PitchInfo}" />
+                <TextBlock Style="{StaticResource StatusLabel}" Foreground="{DynamicResource Text.Warn}" Text="{Binding PitchInfo}" />
             </StatusBarItem>
             <Separator Visibility="{Binding HasActionInfo, Converter={StaticResource BoolToVis}}" />
             <StatusBarItem Visibility="{Binding HasActionInfo, Converter={StaticResource BoolToVis}}">
-                <TextBlock Style="{StaticResource StatusLabel}" Foreground="#7FD8A0" Text="{Binding ActionInfo}" AutomationProperties.Name="UltimaAccion" />
+                <TextBlock Style="{StaticResource StatusLabel}" Foreground="{DynamicResource Text.Ok}" Text="{Binding ActionInfo}" AutomationProperties.Name="UltimaAccion" />
             </StatusBarItem>
         </StatusBar>
 
@@ -386,63 +394,64 @@
                    SmallChange="500" LargeChange="5000" />
 
         <!-- ── Help panel (F1) ────────────────────────────────────────── -->
-        <Border DockPanel.Dock="Right" Width="290" Background="#171A2A" BorderBrush="#2A2E48" BorderThickness="1,0,0,0"
+        <Border DockPanel.Dock="Right" Width="290" Background="{DynamicResource Panel.Bg}" BorderBrush="{DynamicResource Panel.Border}" BorderThickness="1,0,0,0"
                 Visibility="{Binding ShowHelp, Converter={StaticResource BoolToVis}}">
             <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10,4">
                 <StackPanel>
-                    <TextBlock Text="Ratón" Style="{StaticResource HelpTitle}" />
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Ratón</Run>: Seleccionar (V) = arrastrar en un hueco hace una caja · Mover vista (H) = arrastrar desplaza · Añadir notas (N) = clic en un hueco crea una nota</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Imán</Run> (I): al mover o estirar, la nota se pega al inicio, final o altura de la nota más cercana de otra voz (línea azul)</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Borde de la vista</Run>: si arrastras una nota fuera, la vista se desplaza sola</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Teclas del piano</Run>: clic = suena esa nota (para comparar con la melodía)</TextBlock>
-                    <TextBlock Text="Referencia" Style="{StaticResource HelpTitle}" />
-                    <TextBlock Style="{StaticResource HelpRow}">Menú <Run Style="{StaticResource HelpKey}">Referencia</Run>: carga otro notes.mid y sus notas de voz se dibujan en gris detrás de las tuyas, para comparar sincronía o copiar el estilo. No se tocan nunca.</TextBlock>
-                    <TextBlock Text="Retoques finos" Style="{StaticResource HelpTitle}" />
-                    <TextBlock Style="{StaticResource HelpRow}">Menú <Run Style="{StaticResource HelpKey}">Edición</Run>: sílaba hablada (# / ^), estirar o encoger la selección, repartirla por igual y «Limpiar» (borrar notas diminutas, unir los trozos de una sílaba, alargar hasta la siguiente).</TextBlock>
-                    <TextBlock Text="Mientras trabajas" Style="{StaticResource HelpTitle}" />
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Velocidad</Run> 75 % / 50 %: la canción suena más despacio sin cambiar de tono · <Run Style="{StaticResource HelpKey}">Metrónomo</Run>: clic en cada pulso · <Run Style="{StaticResource HelpKey}">Letra</Run>: la frase que se canta, con la sílaba actual en amarillo · <Run Style="{StaticResource HelpKey}">✔ Revisar</Run>: las reglas del juego</TextBlock>
-                    <TextBlock Text="Armonías" Style="{StaticResource HelpTitle}" />
-                    <TextBlock Style="{StaticResource HelpRow}">Menú <Run Style="{StaticResource HelpKey}">Voces</Run>: «Rellenar esta voz con el tono de los coros» copia el ritmo y la letra de V0 y pone el tono que cantan los coros en cada sílaba (necesita «Detectar»); «con V0 transpuesta» crea una 3.ª, 5.ª u 8.ª como punto de partida. Luego afina lo que no encaje con <Run Style="{StaticResource HelpKey}">♪ Afinar</Run>.</TextBlock>
-                    <TextBlock Text="Frases" Style="{StaticResource HelpTitle}" />
-                    <TextBlock Style="{StaticResource HelpRow}">La banda bajo la regla son las frases de la voz activa: el juego solo muestra y puntúa lo que está dentro de una. Arrastra sus bordes para cambiarlas, el centro para moverlas, un hueco para crear una y clic derecho para borrarla.</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">F</Run>: nueva frase sobre la selección · <Run Style="{StaticResource HelpKey}">Shift+F</Run>: dividir la frase en el cursor · <Run Style="{StaticResource HelpKey}">Alt+← →</Run>: frase anterior / siguiente · <Run Style="{StaticResource HelpKey}">Alt+L</Run>: repetirla en bucle</TextBlock>
-                    <TextBlock Text="Voz real y afinación" Style="{StaticResource HelpTitle}" />
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Voz real</Run>: la línea del canto detectada por la IA, detrás de las notas (azul = principal, naranja = coros). «Detectar» la calcula para esta canción; <Run Style="{StaticResource HelpKey}">♪ Afinar</Run> pone las notas en ese tono y <Run Style="{StaticResource HelpKey}">⇋ Al canto</Run> ajusta sus bordes a donde se canta.</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Arrastrar</Run> una nota: moverla · por su borde: cambiar la duración</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Doble clic</Run>: escribir la letra</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Clic derecho</Run>: menú de la nota (letra, dividir, voz, borrar…)</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Ctrl+clic</Run>: añadir o quitar de la selección · <Run Style="{StaticResource HelpKey}">Shift+arrastrar</Run>: caja</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Rueda</Run>: desplazar · <Run Style="{StaticResource HelpKey}">Shift+rueda</Run>: subir/bajar · <Run Style="{StaticResource HelpKey}">Ctrl+rueda</Run>: zoom · <Run Style="{StaticResource HelpKey}">botón central</Run>: arrastrar la vista</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Regla</Run>: clic = ir a ese punto · Shift+arrastrar = región de loop</TextBlock>
+                    <TextBlock Text="{l:T 'Ratón'}" Style="{StaticResource HelpTitle}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Ratón⟧: Seleccionar (V) = arrastrar en un hueco hace una caja · Mover vista (H) = arrastrar desplaza · Añadir notas (N) = clic en un hueco crea una nota'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Imán⟧ (I): al mover o estirar, la nota se pega al inicio, final o altura de la nota más cercana de otra voz (línea azul)'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Borde de la vista⟧: si arrastras una nota fuera, la vista se desplaza sola'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Teclas del piano⟧: clic = suena esa nota (para comparar con la melodía)'}" />
+                    <TextBlock Text="{l:T 'Referencia'}" Style="{StaticResource HelpTitle}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T 'Menú ⟦Referencia⟧: carga otro notes.mid y sus notas de voz se dibujan en gris detrás de las tuyas, para comparar sincronía o copiar el estilo. No se tocan nunca.'}" />
+                    <TextBlock Text="{l:T 'Retoques finos'}" Style="{StaticResource HelpTitle}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T 'Menú ⟦Edición⟧: sílaba hablada (# / ^), estirar o encoger la selección, repartirla por igual y «Limpiar» (borrar notas diminutas, unir los trozos de una sílaba, alargar hasta la siguiente).'}" />
+                    <TextBlock Text="{l:T 'Mientras trabajas'}" Style="{StaticResource HelpTitle}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Velocidad⟧ 75 % / 50 %: la canción suena más despacio sin cambiar de tono · ⟦Metrónomo⟧: clic en cada pulso · ⟦Letra⟧: la frase que se canta, con la sílaba actual en amarillo · ⟦✔ Revisar⟧: las reglas del juego'}" />
+                    <TextBlock Text="{l:T 'Armonías'}" Style="{StaticResource HelpTitle}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T 'Menú ⟦Voces⟧: «Rellenar esta voz con el tono de los coros» copia el ritmo y la letra de V0 y pone el tono que cantan los coros en cada sílaba (necesita «Detectar»); «con V0 transpuesta» crea una 3.ª, 5.ª u 8.ª como punto de partida. Luego afina lo que no encaje con ⟦♪ Afinar⟧.'}" />
+                    <TextBlock Text="{l:T 'Frases'}" Style="{StaticResource HelpTitle}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T 'La banda bajo la regla son las frases de la voz activa: el juego solo muestra y puntúa lo que está dentro de una. Arrastra sus bordes para cambiarlas, el centro para moverlas, un hueco para crear una y clic derecho para borrarla.'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦F⟧: nueva frase sobre la selección · ⟦Shift+F⟧: dividir la frase en el cursor · ⟦Alt+← →⟧: frase anterior / siguiente · ⟦Alt+L⟧: repetirla en bucle'}" />
+                    <TextBlock Text="{l:T 'Voz real y afinación'}" Style="{StaticResource HelpTitle}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Voz real⟧: la línea del canto detectada por la IA, detrás de las notas (azul = principal, naranja = coros). «Detectar» la calcula para esta canción; ⟦♪ Afinar⟧ pone las notas en ese tono y ⟦⇋ Al canto⟧ ajusta sus bordes a donde se canta.'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Arrastrar⟧ una nota: moverla · por su borde: cambiar la duración'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Doble clic⟧: escribir la letra'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Clic derecho⟧: menú de la nota (letra, dividir, voz, borrar…)'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Ctrl+clic⟧: añadir o quitar de la selección · ⟦Shift+arrastrar⟧: caja'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Rueda⟧: desplazar · ⟦Shift+rueda⟧: subir/bajar · ⟦Ctrl+rueda⟧: zoom · ⟦botón central⟧: arrastrar la vista'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Regla⟧: clic = ir a ese punto · Shift+arrastrar = región de loop'}" />
 
-                    <TextBlock Text="Selección" Style="{StaticResource HelpTitle}" />
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Tab / Shift+Tab</Run>: nota siguiente / anterior</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Ctrl+A</Run>: todas · <Run Style="{StaticResource HelpKey}">Esc</Run>: ninguna</TextBlock>
+                    <TextBlock Text="{l:T 'Selección'}" Style="{StaticResource HelpTitle}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Tab / Shift+Tab⟧: nota siguiente / anterior'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Ctrl+A⟧: todas · ⟦Esc⟧: ninguna'}" />
 
-                    <TextBlock Text="Editar la nota seleccionada" Style="{StaticResource HelpTitle}" />
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">← →</Run>: mover un paso de rejilla · <Run Style="{StaticResource HelpKey}">Ctrl+← →</Run>: 10 ms</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">↑ ↓</Run>: un semitono · <Run Style="{StaticResource HelpKey}">Ctrl+↑ ↓</Run>: una octava</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Shift+← →</Run>: acortar / alargar el final</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Enter / F2</Run>: letra (Tab pasa a la siguiente nota)</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">X</Run>: dividir en el cursor · <Run Style="{StaticResource HelpKey}">J</Run>: unir · <Run Style="{StaticResource HelpKey}">Q</Run>: ajustar a la rejilla</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Ctrl+D</Run>: duplicar · <Run Style="{StaticResource HelpKey}">Ctrl+C / V</Run>: copiar / pegar en el cursor · <Run Style="{StaticResource HelpKey}">Supr</Run>: borrar</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Ctrl+1…4</Run>: pasar la selección a V0…V3</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Ctrl+Z / Y</Run>: deshacer / rehacer</TextBlock>
+                    <TextBlock Text="{l:T 'Editar la nota seleccionada'}" Style="{StaticResource HelpTitle}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦← →⟧: mover un paso de rejilla · ⟦Ctrl+← →⟧: 10 ms'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦↑ ↓⟧: un semitono · ⟦Ctrl+↑ ↓⟧: una octava'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦K⟧: convertir en slide (un tirón de voz de un tono a otro) · ⟦Shift+K⟧: quitarlo'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Shift+← →⟧: acortar / alargar el final'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Enter / F2⟧: letra (Tab pasa a la siguiente nota)'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦X⟧: dividir en el cursor · ⟦J⟧: unir · ⟦Q⟧: ajustar a la rejilla'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Ctrl+D⟧: duplicar · ⟦Ctrl+C / V⟧: copiar / pegar en el cursor · ⟦Supr⟧: borrar'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Ctrl+1…4⟧: pasar la selección a V0…V3'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Ctrl+Z / Y⟧: deshacer / rehacer'}" />
 
-                    <TextBlock Text="Vista y reproducción" Style="{StaticResource HelpTitle}" />
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">1 2 3 4</Run>: ver V0…V3 · <Run Style="{StaticResource HelpKey}">5</Run>: todas las armonías</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Espacio</Run>: reproducir / pausar · <Run Style="{StaticResource HelpKey}">P</Run>: desde la selección · <Run Style="{StaticResource HelpKey}">L</Run>: loop de la selección</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">Inicio / Fin</Run>: ir al principio / final · sin selección, <Run Style="{StaticResource HelpKey}">← →</Run> mueven el cursor</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">[ ]</Run>: punto A / B del loop en el cursor · <Run Style="{StaticResource HelpKey}">Oír notas V0…V3</Run>: la voz suena como sintetizador · <Run Style="{StaticResource HelpKey}">Principal IA / Coros IA</Run>: las voces separadas por el generador · <Run Style="{StaticResource HelpKey}">Volúmenes</Run>: cada pista y el general</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">G</Run>: rejilla sí / no · <Run Style="{StaticResource HelpKey}">Ctrl + / − / 0</Run>: zoom · <Run Style="{StaticResource HelpKey}">Ctrl+S</Run>: guardar</TextBlock>
-                    <TextBlock Text="Símbolos de la letra (Rock Band / YARG)" Style="{StaticResource HelpTitle}" />
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">can-</Run> <Run Style="{StaticResource HelpKey}">tan-</Run> <Run Style="{StaticResource HelpKey}">do</Run>: «-» al final une con la sílaba siguiente (misma palabra, el guion no se ve)</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">rock=</Run>: igual que «-» pero el guion sí se muestra (palabras con guion de verdad)</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">+</Run> solo: la nota continúa la sílaba anterior con otro tono (ligado / melisma); en el juego se ve como una curva sin letra</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">yeah#</Run>: hablado (talky): se puntúa el ritmo, no el tono · <Run Style="{StaticResource HelpKey}">yeah^</Run>: hablado pero más permisivo (RB3) · <Run Style="{StaticResource HelpKey}">yeah*</Run>: lo mismo en charts antiguos</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">oh§yeah</Run>: dos palabras en una sola nota (se ven con espacio)</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}"><Run Style="{StaticResource HelpKey}">%</Run> al final: cambio de rango (la pantalla del juego recoloca el pentagrama desde aquí) · <Run Style="{StaticResource HelpKey}">$</Run> al final en V2/V3: la letra se oculta porque es la misma que la principal</TextBlock>
-                    <TextBlock Style="{StaticResource HelpRow}" Foreground="#8A90B4">Este editor muestra la letra sin esos símbolos; se guardan tal cual en el MIDI. Notas sin letra dentro de una frase se ven como «+».</TextBlock>
+                    <TextBlock Text="{l:T 'Vista y reproducción'}" Style="{StaticResource HelpTitle}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦1 2 3 4⟧: ver V0…V3 · ⟦5⟧: todas las armonías'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Espacio⟧: reproducir / pausar · ⟦P⟧: desde la selección · ⟦L⟧: loop de la selección'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦Inicio / Fin⟧: ir al principio / final · sin selección, ⟦← →⟧ mueven el cursor'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦[ ]⟧: punto A / B del loop en el cursor · ⟦Oír notas V0…V3⟧: la voz suena como sintetizador · ⟦Principal IA / Coros IA⟧: las voces separadas por el generador · ⟦Volúmenes⟧: cada pista y el general'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦G⟧: rejilla sí / no · ⟦Ctrl + / − / 0⟧: zoom · ⟦Ctrl+S⟧: guardar'}" />
+                    <TextBlock Text="{l:T 'Símbolos de la letra (Rock Band / YARG)'}" Style="{StaticResource HelpTitle}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦can-⟧ ⟦tan-⟧ ⟦do⟧: «-» al final une con la sílaba siguiente (misma palabra, el guion no se ve)'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦rock=⟧: igual que «-» pero el guion sí se muestra (palabras con guion de verdad)'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦+⟧ solo: la nota continúa la sílaba anterior con otro tono (ligado / melisma); en el juego se ve como una curva sin letra'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦yeah#⟧: hablado (talky): se puntúa el ritmo, no el tono · ⟦yeah^⟧: hablado pero más permisivo (RB3) · ⟦yeah*⟧: lo mismo en charts antiguos'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦oh§yeah⟧: dos palabras en una sola nota (se ven con espacio)'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" l:Rich.Text="{l:T '⟦%⟧ al final: cambio de rango (la pantalla del juego recoloca el pentagrama desde aquí) · ⟦$⟧ al final en V2/V3: la letra se oculta porque es la misma que la principal'}" />
+                    <TextBlock Style="{StaticResource HelpRow}" Foreground="{DynamicResource Text.Dim}" l:Rich.Text="{l:T 'Este editor muestra la letra sin esos símbolos; se guardan tal cual en el MIDI. Notas sin letra dentro de una frase se ven como «+».'}" />
                 </StackPanel>
             </ScrollViewer>
         </Border>
@@ -459,35 +468,37 @@
                     <ContextMenu Opened="OnRollMenuOpened">
                         <MenuItem x:Name="RollMenuHeader" IsEnabled="False" FontWeight="SemiBold" />
                         <Separator />
-                        <MenuItem Header="Escribir la letra…" Command="{Binding EditLyricCommand}" InputGestureText="Enter" />
-                        <MenuItem Header="Reproducir desde aquí" Click="OnRollMenuPlayHere" InputGestureText="P" />
-                        <MenuItem Header="Repetir en bucle la selección" Command="{Binding LoopSelectionCommand}" InputGestureText="L" />
+                        <MenuItem Header="{l:T 'Escribir la letra…'}" Command="{Binding EditLyricCommand}" InputGestureText="Enter" />
+                        <MenuItem Header="{l:T 'Reproducir desde aquí'}" Click="OnRollMenuPlayHere" InputGestureText="P" />
+                        <MenuItem Header="{l:T 'Repetir en bucle la selección'}" Command="{Binding LoopSelectionCommand}" InputGestureText="L" />
                         <Separator />
-                        <MenuItem Header="Dividir aquí" Click="OnRollMenuSplitHere" InputGestureText="X" />
-                        <MenuItem Header="Unir notas" Command="{Binding JoinSelectedCommand}" InputGestureText="J" />
-                        <MenuItem Header="Ajustar a la rejilla" Command="{Binding QuantizeCommand}" InputGestureText="Q" />
-                        <MenuItem Header="Duplicar" Command="{Binding DuplicateSelectedCommand}" InputGestureText="Ctrl+D" />
-                        <MenuItem Header="Copiar" Command="{Binding CopyCommand}" InputGestureText="Ctrl+C" />
-                        <MenuItem Header="Pegar aquí" Click="OnRollMenuPasteHere" />
-                        <MenuItem Header="Nueva nota aquí" Click="OnRollMenuAddHere" />
-                        <MenuItem Header="Sílaba hablada (#)" Command="{Binding TalkyCommand}" />
-                        <MenuItem Header="Mover a la voz">
-                            <MenuItem Header="V0 — Voz principal" Command="{Binding MoveToV0Command}" InputGestureText="Ctrl+1" />
-                            <MenuItem Header="V1 — Armonía 1"     Command="{Binding MoveToV1Command}" InputGestureText="Ctrl+2" />
-                            <MenuItem Header="V2 — Armonía 2"     Command="{Binding MoveToV2Command}" InputGestureText="Ctrl+3" />
-                            <MenuItem Header="V3 — Armonía 3"     Command="{Binding MoveToV3Command}" InputGestureText="Ctrl+4" />
+                        <MenuItem Header="{l:T 'Dividir aquí'}" Click="OnRollMenuSplitHere" InputGestureText="X" />
+                        <MenuItem Header="{l:T 'Unir notas'}" Command="{Binding JoinSelectedCommand}" InputGestureText="J" />
+                        <MenuItem Header="{l:T 'Convertir en slide'}" Command="{Binding MakeSlideCommand}" InputGestureText="K" />
+                        <MenuItem Header="{l:T 'Quitar slide'}" Command="{Binding RemoveSlideCommand}" InputGestureText="Shift+K" />
+                        <MenuItem Header="{l:T 'Ajustar a la rejilla'}" Command="{Binding QuantizeCommand}" InputGestureText="Q" />
+                        <MenuItem Header="{l:T 'Duplicar'}" Command="{Binding DuplicateSelectedCommand}" InputGestureText="Ctrl+D" />
+                        <MenuItem Header="{l:T 'Copiar'}" Command="{Binding CopyCommand}" InputGestureText="Ctrl+C" />
+                        <MenuItem Header="{l:T 'Pegar aquí'}" Click="OnRollMenuPasteHere" />
+                        <MenuItem Header="{l:T 'Nueva nota aquí'}" Click="OnRollMenuAddHere" />
+                        <MenuItem Header="{l:T 'Sílaba hablada (#)'}" Command="{Binding TalkyCommand}" />
+                        <MenuItem Header="{l:T 'Mover a la voz'}">
+                            <MenuItem Header="{l:T 'V0 — Voz principal'}" Command="{Binding MoveToV0Command}" InputGestureText="Ctrl+1" />
+                            <MenuItem Header="{l:T 'V1 — Armonía 1'}"     Command="{Binding MoveToV1Command}" InputGestureText="Ctrl+2" />
+                            <MenuItem Header="{l:T 'V2 — Armonía 2'}"     Command="{Binding MoveToV2Command}" InputGestureText="Ctrl+3" />
+                            <MenuItem Header="{l:T 'V3 — Armonía 3'}"     Command="{Binding MoveToV3Command}" InputGestureText="Ctrl+4" />
                         </MenuItem>
                         <Separator />
-                        <MenuItem Header="Borrar" Command="{Binding DeleteSelectedCommand}" InputGestureText="Supr" />
+                        <MenuItem Header="{l:T 'Borrar'}" Command="{Binding DeleteSelectedCommand}" InputGestureText="Supr" />
                     </ContextMenu>
                 </ctrl:PianoRollControl.ContextMenu>
             </ctrl:PianoRollControl>
             <Canvas x:Name="OverlayCanvas" IsHitTestVisible="True">
                 <TextBox x:Name="LyricBox" Visibility="Collapsed"
-                         MinWidth="90" Height="24" FontSize="13" Padding="4,2"
-                         Background="#F4F6FF" Foreground="#101420" BorderBrush="#4D7CE8" BorderThickness="2"
+                         MinWidth="90" Height="24" FontSize="{StaticResource T.Body}" Padding="4,2"
+                         Background="{DynamicResource Primary.Bg}" Foreground="{DynamicResource Primary.Fg}" BorderBrush="{DynamicResource Accent}" BorderThickness="2"
                          VerticalContentAlignment="Center"
-                         ToolTip="Enter: aplicar · Tab: siguiente nota · Shift+Tab: anterior · Esc: cancelar" />
+                         ToolTip="{l:T 'Enter: aplicar · Tab: siguiente nota · Shift+Tab: anterior · Esc: cancelar'}" />
             </Canvas>
         </Grid>
     </DockPanel>

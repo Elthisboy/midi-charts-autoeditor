@@ -42,6 +42,29 @@ public class VocalCheckTests
     }
 
     [Fact]
+    public void An_octave_nobody_sings_is_pointed_out()
+    {
+        // one low melody with a syllable, half a syllable and the start of another written an octave up
+        List<VocalNote> notes =
+        [
+            N(0, 400, 59, "la"), N(450, 700, 72, "no-"), N(750, 1300, 59, "ra"), N(1340, 1900, 71, "+"),
+            N(1950, 2010, 71, "pe"), N(2050, 2200, 59, "+"), N(2300, 2700, 60, "fa"),
+        ];
+        var found = VocalCheck.Run(notes, [P(0, 3000)], []).Where(i => i.Kind == "octave").ToList();
+        Assert.Equal([450.0, 750, 1950], found.Select(i => i.AtMs));
+        Assert.All(found, i => Assert.True(i is { Level: CheckLevel.Warning, CanFix: false }));
+        Assert.Contains("dentro de la sílaba", found[1].Message);
+
+        // a leap that stays up, one down, a sixth and back, and an octave after a rest are melodies like any other
+        List<VocalNote> sung =
+        [
+            N(0, 400, 55), N(450, 900, 67), N(950, 1400, 67), N(1450, 1900, 69), N(1950, 2400, 67), N(2450, 2900, 67), N(2950, 3400, 55),
+            N(3450, 3900, 64), N(3950, 4400, 55), N(6000, 6400, 67), N(8000, 8400, 55), N(8440, 8900, 60, "+"),
+        ];
+        Assert.DoesNotContain(VocalCheck.Run(sung, [P(0, 9000)], []), i => i.Kind == "octave");
+    }
+
+    [Fact]
     public void Harmonies_must_live_inside_the_phrases_of_v1()
     {
         var notes = new List<VocalNote>

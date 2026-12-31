@@ -1,3 +1,4 @@
+using MidiLyricEditor.Services;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
@@ -24,7 +25,7 @@ public partial class ImportPartsWindow : Window
     {
         var dialog = new OpenFolderDialog
         {
-            Title = "Carpeta de la canción de la que traer los instrumentos",
+            Title = L.T("Carpeta de la canción de la que traer los instrumentos"),
             InitialDirectory = _startFolder is not null && Directory.Exists(_startFolder) ? _startFolder : "",
         };
         if (dialog.ShowDialog(this) == true) _vm.SetSource(dialog.FolderName);
@@ -34,8 +35,8 @@ public partial class ImportPartsWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Chart del que traer los instrumentos",
-            Filter = "Charts (notes.mid, notes.chart)|*.mid;*.midi;*.chart|Todos los archivos|*.*",
+            Title = L.T("Chart del que traer los instrumentos"),
+            Filter = L.T("Charts (notes.mid, notes.chart)|*.mid;*.midi;*.chart|Todos los archivos|*.*"),
             InitialDirectory = _startFolder is not null && Directory.Exists(_startFolder) ? _startFolder : "",
         };
         if (dialog.ShowDialog(this) == true) _vm.SetSource(dialog.FileName);

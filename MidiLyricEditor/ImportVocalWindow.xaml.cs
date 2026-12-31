@@ -1,3 +1,4 @@
+using MidiLyricEditor.Services;
 using System.Windows;
 using Microsoft.Win32;
 using MidiLyricEditor.ViewModels;
@@ -21,8 +22,8 @@ public partial class ImportVocalWindow : Window
         if (DataContext is not ImportVocalViewModel vm) return;
         var dlg = new OpenFileDialog
         {
-            Title = "Elegir el MIDI con la melodía",
-            Filter = "Archivos MIDI (*.mid;*.midi)|*.mid;*.midi|Todos los archivos (*.*)|*.*",
+            Title = L.T("Elegir el MIDI con la melodía"),
+            Filter = L.T("Archivos MIDI (*.mid;*.midi)|*.mid;*.midi|Todos los archivos (*.*)|*.*"),
         };
         if (dlg.ShowDialog(this) == true) vm.LoadFile(dlg.FileName);
     }

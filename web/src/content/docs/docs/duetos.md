@@ -37,9 +37,30 @@ V1+V2: Y bailar hasta el amanecer
 
 ## Revisar el reparto
 
-La ventana muestra quién canta cada palabra. Las líneas donde el detector no está seguro quedan señaladas: escúchalas. Si los cantantes salen al revés, usa **A ↔ B**. Si falla una línea, márcala y genera otra vez.
+La ventana muestra quién canta cada palabra. Las líneas donde el detector no está seguro quedan señaladas: escúchalas. Si los cantantes salen al revés, usa **A ↔ B**. Si falla una línea, cambia su cantante en la lista **Quién canta cada línea**, antes de importar. No hace falta generar otra vez.
+
+### Reconocer el resto por la voz
+
+Desde la versión 1.22.0. Sirve sobre todo cuando cantan dos hombres o dos mujeres:
+
+1. Corrige las líneas que estén mal y marca con **✓** las que estén bien. Hacen falta al menos tres de cada cantante, de un segundo o más, donde cante uno solo.
+2. Pulsa **Reconocer el resto**. El programa compara la voz de las demás líneas con tus muestras.
+3. Escucha algunas de las que han cambiado, que salen en cursiva.
+
+Si las voces se parecen demasiado, hay muchas líneas dudosas o el reparto ya acertaba tus muestras, no cambia nada y te lo dice. **Reparto detectado** vuelve al reparto inicial. Las líneas que cantan los dos a la vez se marcan a mano con **AB**.
+
+### Usar un karaoke o una letra con nombres
+
+Desde la versión 1.22.0. Si alguien ya ha escrito quién canta cada parte, el programa puede usarlo como pista:
+
+- **Karaoke UltraStar…**: elige un archivo `.txt` de dos cantantes (con `P1` y `P2`).
+- **Pegar letra con nombres**: copia una letra que diga quién canta y pulsa el botón. Vale `[Verso 1: Ana]`, `Ana: …` o el nombre solo en una línea.
+- **Buscar en el navegador**: abre una búsqueda en Google con el título y el artista, para que copies tú la letra.
+
+Tu letra no cambia. El programa compara la pista con las voces de la canción y solo la aplica si encaja. Si es de otra versión, o el reparto ya coincidía, no cambia nada y te lo dice. **Reparto detectado** también deshace esto.
 
 ## Desde un enlace o de UltraStar
 
 - En [Canciones desde un enlace](../desde-enlace/), la casilla **Dueto** se marca según los artistas. Cámbiala si no acierta.
+- Desde la 1.22.0, en esos duetos el programa busca solo quién canta cada línea en [AMLL](https://github.com/amll-dev/amll-ttml-db). Usa lo que encuentra solo si encaja con las voces; si no, queda el reparto detectado. El **Registro** dice qué ha pasado. Tiene pocas canciones y casi ninguna en español. Se apaga con **Buscar quién canta en los duetos**.
 - En [UltraStar](../ultrastar/), los archivos con dos cantantes se pueden repartir entre las armonías al importar.

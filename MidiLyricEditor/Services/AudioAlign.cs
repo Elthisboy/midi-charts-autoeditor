@@ -24,10 +24,10 @@ public sealed record AudioAlignResult(double OffsetMs, double Confidence, double
 
     public string ConfidenceLabel => Confidence switch
     {
-        >= 0.75 => "muy fiable",
-        >= 0.45 => "fiable",
-        >= 0.2 => "dudoso",
-        _ => "poco fiable",
+        >= 0.75 => L.T("muy fiable"),
+        >= 0.45 => L.T("fiable"),
+        >= 0.2 => L.T("dudoso"),
+        _ => L.T("poco fiable"),
     };
 }
 

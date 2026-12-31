@@ -30,6 +30,7 @@ public sealed class ExportReport
 public static class SongExporter
 {
     private static readonly string[] AudioExt = [".ogg", ".opus", ".mp3", ".wav", ".flac"];
+    public static bool IsAudio(string path) => AudioExt.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
     private static readonly string[] MediaExt = [".png", ".jpg", ".jpeg", ".webm", ".mp4", ".avi", ".mpeg", ".mpg", ".ogv"];
 
     /// <summary>
@@ -40,7 +41,7 @@ public static class SongExporter
     {
         var dest = Path.GetFullPath(o.DestinationFolder);
         if (sourceFolder is not null && string.Equals(Path.GetFullPath(sourceFolder).TrimEnd('\\'), dest.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("La carpeta de destino es la misma que la de la canción: elige otra.");
+            throw new InvalidOperationException(L.T("La carpeta de destino es la misma que la de la canción: elige otra."));
         Directory.CreateDirectory(dest);
         var report = new ExportReport { Folder = dest };
 

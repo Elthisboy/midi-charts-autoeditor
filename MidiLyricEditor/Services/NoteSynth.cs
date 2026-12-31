@@ -4,7 +4,48 @@ using NAudio.Wave.SampleProviders;
 namespace MidiLyricEditor.Services;
 
 /// <summary>One note the synth plays: absolute song time, MIDI pitch.</summary>
-public readonly record struct SynthNote(double StartMs, double EndMs, int Midi);
+public readonly record struct SynthNote(double StartMs, double EndMs, int Midi)
+{
+    /// <summary>The note glides on to this pitch until <see cref="GlideEndMs"/>, where the slide note takes over.</summary>
+    public int GlideTo { get; init; }
+    public double GlideEndMs { get; init; }
+    /// <summary>It carries on a note that glided into it: no new attack.</summary>
+    public bool Tied { get; init; }
+    /// <summary>Phase (rad) the note starts with, so a slide sounds as one held note.</summary>
+    public double Phase { get; init; }
+
+    private static double Hz(double midi) => 440.0 * Math.Pow(2.0, (midi - 69) / 12.0);
+
+    /// <summary>Phase (rad) at a time in seconds: the pitch is held, then moves in a straight line of semitones.</summary>
+    public double PhaseAt(double t)
+    {
+        double s = StartMs / 1000, e = EndMs / 1000, f = Hz(Midi);
+        if (GlideEndMs <= EndMs || t <= e) return Phase + 2 * Math.PI * f * (t - s);
+        double len = GlideEndMs / 1000 - e, u = Math.Min(t - e, len);
+        double k = Math.Log(2) / 12 * (GlideTo - Midi) / len;
+        double glide = Math.Abs(k) < 1e-9 ? f * u : f * (Math.Exp(k * u) - 1) / k;
+        return Phase + 2 * Math.PI * (f * (e - s) + glide + Hz(GlideTo) * Math.Max(0, t - e - len));
+    }
+
+    /// <summary>The notes of one voice with its slides («+») tied to the note before them.</summary>
+    public static List<SynthNote> Voice(IEnumerable<(double StartMs, double EndMs, int Midi, string Lyric)> notes)
+    {
+        const double MaxGapMs = 1000;
+        var list = new List<SynthNote>();
+        foreach (var n in notes.OrderBy(n => n.StartMs))
+        {
+            var note = new SynthNote(n.StartMs, n.EndMs, n.Midi);
+            if (list.Count > 0 && VocalSlides.IsSlide(n.Lyric) && n.StartMs - list[^1].EndMs is >= -1 and <= MaxGapMs)
+            {
+                var before = list[^1] with { GlideTo = n.Midi, GlideEndMs = n.StartMs };
+                list[^1] = before;
+                note = note with { Tied = true, Phase = before.PhaseAt(n.StartMs / 1000) % (2 * Math.PI) };
+            }
+            list.Add(note);
+        }
+        return list;
+    }
+}
 
 /// <summary>
 /// A soft synth voice (sine with a little second harmonic, short attack, short release) that
@@ -56,20 +97,19 @@ public sealed class NoteSynthProvider : ISampleProvider
             // notes are sorted by start; the window is small, a linear scan over the overlap is fine
             foreach (var n in notes)
             {
-                double ns = n.StartMs / 1000.0, ne = n.EndMs / 1000.0 + ReleaseS;
+                bool glides = n.GlideEndMs > 0;
+                double noteEnd = glides ? Math.Max(n.EndMs, n.GlideEndMs) / 1000.0 : n.EndMs / 1000.0;
+                double ns = n.StartMs / 1000.0, ne = noteEnd + (glides ? 0 : ReleaseS);
                 if (ne <= t0) continue;
                 if (ns >= t1) break;
-                double freq = 440.0 * Math.Pow(2.0, (n.Midi - 69) / 12.0);
-                double w = 2 * Math.PI * freq;
-                double noteEnd = n.EndMs / 1000.0;
                 for (int f = 0; f < frames; f++)
                 {
                     double t = (start + f) / (double)_rate;
                     if (t < ns || t >= ne) continue;
-                    double env = t < ns + AttackS ? (t - ns) / AttackS
+                    double env = !n.Tied && t < ns + AttackS ? (t - ns) / AttackS
                                : t > noteEnd ? Math.Max(0, 1 - (t - noteEnd) / ReleaseS)
                                : 1.0;
-                    double ph = w * (t - ns);
+                    double ph = n.PhaseAt(t);
                     float s = (float)((Math.Sin(ph) + 0.25 * Math.Sin(2 * ph) + 0.08 * Math.Sin(3 * ph)) * env * gain);
                     int b = offset + f * _channels;
                     for (int c = 0; c < _channels; c++) buffer[b + c] += s;

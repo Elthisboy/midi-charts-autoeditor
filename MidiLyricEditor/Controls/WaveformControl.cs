@@ -165,31 +165,31 @@ public class WaveformControl : FrameworkElement
     // ── Rendering ──────────────────────────────────────────────────────
 
     // Playback cursor: red line with soft glow
-    private static readonly Pen CursorPen = new(Brushes.Red, 2);
-    private static readonly Pen CursorGlowPen = new(new SolidColorBrush(Color.FromArgb(60, 255, 50, 50)), 6);
+    private static readonly Pen CursorPen = new(new SolidColorBrush(Color.FromRgb(255, 90, 60)), 2);
+    private static readonly Pen CursorGlowPen = new(new SolidColorBrush(Color.FromArgb(50, 255, 90, 60)), 6);
 
     // Hover cursor
     private static readonly Pen HoverPen = new(new SolidColorBrush(Color.FromArgb(120, 255, 255, 255)), 1)
         { DashStyle = DashStyles.Dash };
 
     // Played region tint
-    private static readonly Brush PlayedTintBrush = new SolidColorBrush(Color.FromArgb(30, 0, 180, 255));
+    private static readonly Brush PlayedTintBrush = new SolidColorBrush(Color.FromArgb(14, 230, 227, 217));
 
-    private static readonly Pen MarkerPen = new(new SolidColorBrush(Color.FromArgb(80, 0, 120, 215)), 1);
-    private static readonly Brush WaveBrush = new SolidColorBrush(Color.FromRgb(0, 120, 215));
-    private static readonly Brush WavePlayedBrush = new SolidColorBrush(Color.FromRgb(80, 180, 255));
-    private static readonly Brush BgBrush = new SolidColorBrush(Color.FromRgb(30, 30, 30));
+    private static readonly Pen MarkerPen = new(new SolidColorBrush(Color.FromArgb(60, 240, 165, 49)), 1);
+    private static readonly Brush WaveBrush = new SolidColorBrush(Color.FromRgb(131, 128, 119));
+    private static readonly Brush WavePlayedBrush = new SolidColorBrush(Color.FromRgb(214, 210, 198));
+    private static readonly Brush BgBrush = new SolidColorBrush(Color.FromRgb(19, 19, 18));
 
     // Time labels
-    private static readonly Brush TimeLabelBrush = new SolidColorBrush(Color.FromRgb(140, 140, 160));
-    private static readonly Brush HoverLabelBg = new SolidColorBrush(Color.FromArgb(200, 30, 30, 40));
-    private static readonly Brush HoverLabelFg = new SolidColorBrush(Color.FromRgb(220, 220, 240));
-    private static readonly Pen TimeTickPen = new(new SolidColorBrush(Color.FromArgb(30, 150, 150, 180)), 1);
+    private static readonly Brush TimeLabelBrush = new SolidColorBrush(Color.FromRgb(165, 162, 152));
+    private static readonly Brush HoverLabelBg = new SolidColorBrush(Color.FromArgb(200, 32, 31, 30));
+    private static readonly Brush HoverLabelFg = new SolidColorBrush(Color.FromRgb(227, 222, 211));
+    private static readonly Pen TimeTickPen = new(new SolidColorBrush(Color.FromArgb(30, 156, 153, 146)), 1);
 
-    private static readonly Typeface CachedTypeface = new("Segoe UI");
-    private static readonly Pen SectionPen = new(new SolidColorBrush(Color.FromArgb(110, 255, 200, 90)), 1);
-    private static readonly Brush SectionLabelBg = new SolidColorBrush(Color.FromArgb(170, 24, 24, 34));
-    private static readonly Brush SectionLabelFg = new SolidColorBrush(Color.FromRgb(255, 214, 140));
+    private static readonly Typeface CachedTypeface = new("Bahnschrift, Segoe UI");
+    private static readonly Pen SectionPen = new(new SolidColorBrush(Color.FromArgb(120, 131, 128, 119)), 1);
+    private static readonly Brush SectionLabelBg = new SolidColorBrush(Color.FromArgb(170, 26, 25, 24));
+    private static readonly Brush SectionLabelFg = new SolidColorBrush(Color.FromRgb(230, 227, 217));
 
     static WaveformControl()
     {
@@ -290,7 +290,7 @@ public class WaveformControl : FrameworkElement
                 dc.DrawLine(SectionPen, new Point(sx, 0), new Point(sx, h - 15));
                 if (sx < nextFree - 1) continue;
                 var ft = new FormattedText(sections[i].Name, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                                           CachedTypeface, 10, SectionLabelFg, 1.0)
+                                           CachedTypeface, 13, SectionLabelFg, 1.0)
                 {
                     MaxTextWidth = Math.Max(8, until - sx - 6),
                     MaxLineCount = 1,
@@ -335,8 +335,8 @@ public class WaveformControl : FrameworkElement
             int sec = (int)(t % 60);
             var ft = new FormattedText($"{min}:{sec:D2}",
                 CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                CachedTypeface, 9, TimeLabelBrush, 1.0);
-            dc.DrawText(ft, new Point(x - ft.Width / 2, h - 14));
+                CachedTypeface, 11, TimeLabelBrush, 1.0);
+            dc.DrawText(ft, new Point(Math.Clamp(x - ft.Width / 2, 3, Math.Max(3, w - ft.Width - 3)), h - 14));
         }
     }
 
@@ -351,7 +351,7 @@ public class WaveformControl : FrameworkElement
         string label = $"{min}:{sec:D2}.{ms:D3}";
         var ft = new FormattedText(label,
             CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            CachedTypeface, 11, HoverLabelFg, 1.0);
+            CachedTypeface, 13, HoverLabelFg, 1.0);
 
         double padX = 4, padY = 2;
         double boxW = ft.Width + padX * 2;

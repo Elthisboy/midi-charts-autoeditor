@@ -18,7 +18,7 @@ En instrumentos puedes arreglar solo los avisos de la misma familia que el selec
 
 ## Qué busca
 
-- **Voces:** notas que el juego no puede puntuar, letra que no llega a verse, armonías fuera de las frases de V1 y Star Power descuadrado.
+- **Voces:** notas que el juego no puede puntuar, letra que no llega a verse, armonías fuera de las frases de V1, saltos de octava sospechosos y Star Power descuadrado.
 - **Instrumentos:** notas repetidas, acordes imposibles, sostenidos que se pisan, dificultades vacías o que ya no siguen a Expert y Star Power sin notas.
 
 ## Una colección entera

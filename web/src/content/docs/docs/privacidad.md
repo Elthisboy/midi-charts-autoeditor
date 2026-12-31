@@ -19,6 +19,10 @@ Si instalas la IA, se conecta a los servicios que alojan sus componentes: Astral
 
 Si creas una canción desde un enlace, el programa consulta YouTube, Spotify, LRCLIB (letra) e iTunes (carátula). Reciben el enlace o el nombre de la canción y tu dirección IP.
 
+Desde la 1.22.0, si esa canción está marcada como dueto, también consulta en GitHub la colección de letras AMLL. Descarga su índice, como mucho una vez por semana, y busca la canción en tu equipo. Solo si está, descarga su archivo: GitHub recibe entonces qué archivo es y tu dirección IP. Se desactiva con **Buscar quién canta en los duetos**.
+
+En un dueto, **Buscar en el navegador** abre una búsqueda en Google con el título y el artista. Solo ocurre si pulsas el botón.
+
 ## Donaciones
 
 Son opcionales y se hacen en una página externa, con sus propias condiciones.

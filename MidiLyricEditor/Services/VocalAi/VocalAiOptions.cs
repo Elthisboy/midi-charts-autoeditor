@@ -25,6 +25,11 @@ public sealed class VocalAiOptions
     public string HintV3 { get; set; } = "";
     /// <summary>The A / B fixes of a duet (lyric line → singer), valid for the result written at <see cref="ResultTicks"/>.</summary>
     public Dictionary<string, int> Singers { get; set; } = [];
+    /// <summary>The lines of the duet the user answered for, and whether A and B were exchanged (null: older version).</summary>
+    public List<int> SingersConfirmed { get; set; } = [];
+    public bool? SingersSwapped { get; set; }
+    /// <summary>The split a karaoke or some lyrics with names left; empty without one.</summary>
+    public Dictionary<string, int> SingersFromClues { get; set; } = [];
     public long ResultTicks { get; set; }
 
     public const string FileName = "vocalai_options.json";

@@ -1,3 +1,4 @@
+using MidiLyricEditor.Services;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -21,8 +22,8 @@ public partial class AiInstallWindow : Window
     public bool ConfirmStop()
     {
         if (!_vm.IsBusy) return true;
-        var r = MessageBox.Show(this, "La IA se está instalando. ¿Parar y cerrar?\n\nLo que ya esté terminado se conserva, y la próxima vez seguirá por lo que falte.",
-                                "Instalar la IA", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        var r = MessageBox.Show(this, L.T("La IA se está instalando. ¿Parar y cerrar?\n\nLo que ya esté terminado se conserva, y la próxima vez seguirá por lo que falte."),
+                                L.T("Instalar la IA"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
         if (r != MessageBoxResult.Yes) return false;
         _vm.Cancel();
         return true;

@@ -10,10 +10,13 @@ pulsa «Más información» > «Ejecutar de todas formas». El programa no está
 Los ajustes se guardan en la carpeta «data», junto al programa. La IA es opcional: se instala en
 %LOCALAPPDATA%\MidiChartsAutoEditor\ai y ocupa unos 8 GB, más los modelos.
 
+El programa usa el idioma del equipo (español o inglés); se cambia en Archivo > Ajustes generales.
+
 F1 muestra los atajos. Licencia AGPL-3.0: LICENSE.txt, NOTICE.txt y AVISOS-TERCEROS.txt.
 Código: https://github.com/Elthisboy/midi-charts-autoeditor
 
 ---
-Unzip the whole folder and open MidiChartsAutoEditor.exe. The interface is in Spanish.
+Unzip the whole folder and open MidiChartsAutoEditor.exe. The program uses your computer's
+language (English or Spanish); change it in File > General settings.
 AGPL-3.0 licence: LICENSE.txt, NOTICE.txt and AVISOS-TERCEROS.txt.
 Source: https://github.com/Elthisboy/midi-charts-autoeditor

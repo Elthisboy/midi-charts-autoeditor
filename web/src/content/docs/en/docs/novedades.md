@@ -3,14 +3,25 @@ title: "Changelog"
 description: "Changes in each published version."
 ---
 
+## 1.22.0
+
+- **In English or Spanish:** the program uses your computer's language. Change it in **File → General settings → Idioma / Language**.
+- **New look:** graphite colours, clearer buttons and shorter texts. **View → Theme** also has a dark theme, **Dark**. The icon is new too.
+- **Main window:** the lyrics read as phrases (syllables are one click away), each part has its own channel with volume, **Edit** and **Generate**, and the game view always stays on the right.
+- **Start screen:** paste a YouTube or Spotify link right there. When the song is ready, **Open in the editor** opens it.
+- **Export** shows the warnings first and takes you to each one. It never stops you from exporting.
+- **Slides in the vocals:** where the voice moves from one pitch to another within a syllable, the game draws a line instead of a jump. In the vocal editor, **K** turns notes into a slide and **Shift+K** undoes it.
+- **Octaves in the vocals:** the AI checks against the singing that no syllable ends an octave too high or too low, and **Check the vocals** points out such jumps in songs you already made.
+- **Duets:** before importing you can check who sings each line, correct a few and press **Recognise the rest**. An UltraStar karaoke or lyrics with the singers' names also work as a hint.
+
 ## 1.21.2
 
-- **Short tour:** when the program opens, five short steps explain how to go from an empty song to one ready to play. Tick **No volver a mostrar** (Don't show again) to stop it. It is always in **Ayuda → Mini recorrido** (Help → Short tour).
-- **Guide:** open this guide from **Ayuda → Guía de uso (web)** (Help → Guide) or from the start screen. The AI windows and the songs-from-a-link window have a **Guía** button that goes to their page. It opens the Spanish guide; switch languages at the top.
+- **Short tour:** when the program opens, five short steps explain how to go from an empty song to one ready to play. Tick **Do not show again** to stop it. It is always in **Help → Mini tour**.
+- **Guide:** open this guide from **Help → User guide (web)** or from the start screen. The AI windows and the songs-from-a-link window have a **Guide** button that goes to their page.
 
 ## 1.21.1
 
-- **Quick AI installer:** in **IA → Instalar la IA** (AI → Install the AI), and on the start screen. It installs the engine, the vocal and instrument models and the YouTube downloader in one go, and shows what is installed, what is missing and how big it is.
+- **Quick AI installer:** in **AI → Install the AI**, and on the start screen. It installs the engine, the vocal and instrument models and the YouTube downloader in one go, and shows what is installed, what is missing and how big it is.
 - You can stop the installation and carry on another day, and retry only what failed.
 - **You no longer need to install Node.js yourself** to use Fretformer 3: if you don't have it, the installer adds it.
 - Stopping a download halfway no longer leaves a broken model.
@@ -19,7 +30,7 @@ description: "Changes in each published version."
 ## 1.21.0
 
 - **Duets between a man and a woman:** each one gets their own lyrics and pitch, even when they sing at once or answer each other. Check who sings each line. The first duet downloads a 527 MB model.
-- **The program updates itself.** You can turn it off in **Ayuda** (Help). From an earlier version, install 1.21.0 by hand.
+- **The program updates itself.** You can turn it off in **Help**. From an earlier version, install 1.21.0 by hand.
 - **Songs from a link:** more lyrics are found, you are told when they are missing, and names come out clean. If YouTube refuses the download, the program updates yt-dlp and tries again.
 - **Guitar:** the first chord of songs that start at once is no longer lost, and HOPO marks follow the game's rules.
 - **Bass and drums:** more accurate.

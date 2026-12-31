@@ -1,3 +1,4 @@
+using MidiLyricEditor.Services;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -39,7 +40,7 @@ public partial class ShiftVoiceWindow : Window
         V2.IsChecked = voice == VoiceId.Harmony2;
         V3.IsChecked = voice == VoiceId.Harmony3;
         int n = _vm.NotesOf(voice).Count;
-        VoiceInfo.Text = n == 0 ? "sin notas" : $"{n} notas";
+        VoiceInfo.Text = n == 0 ? L.T("sin notas") : L.F($"{n} notas");
         RefreshTotal();
     }
 

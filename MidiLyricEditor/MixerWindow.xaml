@@ -1,77 +1,23 @@
 <Window x:Class="MidiLyricEditor.MixerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:MidiLyricEditor.Services"
         xmlns:svc="clr-namespace:MidiLyricEditor.Services"
-        Title="Mezclador"
+        Title="{l:T 'Mezclador'}"
         SizeToContent="WidthAndHeight"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         WindowStartupLocation="Manual"
-        Background="{StaticResource Win.Bg}">
+        Background="{DynamicResource Win.Bg}"
+        Foreground="{DynamicResource Text.Fg}" FontFamily="{StaticResource UiFont}" FontSize="{StaticResource T.Note}" UseLayoutRounding="True">
 
     <Window.Resources>
-        <!-- Vertical fader -->
-        <Style x:Key="Fader" TargetType="Slider">
-            <Setter Property="Orientation" Value="Vertical" />
-            <Setter Property="Width" Value="26" />
-            <Setter Property="Height" Value="150" />
-            <Setter Property="Minimum" Value="0" />
-            <Setter Property="Maximum" Value="1" />
-            <Setter Property="SmallChange" Value="0.02" />
-            <Setter Property="LargeChange" Value="0.1" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Slider">
-                        <Grid HorizontalAlignment="Center" Width="26">
-                            <Border Width="6" CornerRadius="3" Background="#2A2E48" HorizontalAlignment="Center" Margin="0,7" />
-                            <Track x:Name="PART_Track" Orientation="Vertical">
-                                <Track.DecreaseRepeatButton>
-                                    <RepeatButton Command="Slider.DecreaseLarge">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate TargetType="RepeatButton">
-                                                <Border Width="6" CornerRadius="3" Background="{StaticResource Accent}" HorizontalAlignment="Center" Margin="0,0,0,7" />
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.DecreaseRepeatButton>
-                                <Track.Thumb>
-                                    <Thumb Width="22" Height="14">
-                                        <Thumb.Template>
-                                            <ControlTemplate TargetType="Thumb">
-                                                <Border x:Name="B" CornerRadius="3" Background="#DEE2FF" BorderBrush="{StaticResource Accent}" BorderThickness="2">
-                                                    <Border Height="2" Background="{StaticResource Accent}" Margin="4,0" VerticalAlignment="Center" />
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="B" Property="Background" Value="White" />
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Thumb.Template>
-                                    </Thumb>
-                                </Track.Thumb>
-                                <Track.IncreaseRepeatButton>
-                                    <RepeatButton Command="Slider.IncreaseLarge">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate TargetType="RepeatButton">
-                                                <Border Background="Transparent" />
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.IncreaseRepeatButton>
-                            </Track>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
     </Window.Resources>
 
     <StackPanel Margin="12">
         <DockPanel Margin="0,0,0,8">
-            <Button DockPanel.Dock="Right" Content="Restablecer" Command="{Binding ResetMixerCommand}" Style="{StaticResource TbBtn}" ToolTip="Todas las pistas al 100 %, sin silencios ni solos" />
-            <TextBlock Text="Pistas de la canción" FontSize="13" Foreground="{StaticResource Text.Fg}" VerticalAlignment="Center" />
+            <Button DockPanel.Dock="Right" Content="{l:T 'Restablecer'}" Command="{Binding ResetMixerCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Todas las pistas al 100 %, sin silencios ni solos'}" />
+            <TextBlock Text="{l:T 'Pistas de la canción'}" FontSize="{StaticResource T.Body}" Foreground="{DynamicResource Text.Fg}" VerticalAlignment="Center" />
         </DockPanel>
 
         <ItemsControl ItemsSource="{Binding MixerChannels}">
@@ -82,48 +28,37 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type svc:MixerChannel}">
-                    <Border Width="86" Margin="0,0,6,0" Padding="6,8" CornerRadius="6"
-                            Background="{StaticResource Panel.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="1">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsDimmedBySolo}" Value="True">
-                                        <Setter Property="Opacity" Value="0.55" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding IsMuted}" Value="True">
-                                        <Setter Property="Opacity" Value="0.55" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <StackPanel HorizontalAlignment="Center">
-                            <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Text.Fg}"
-                                       HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                            <TextBlock Text="{Binding Name}" FontSize="9" Foreground="{StaticResource Text.Faint}" HorizontalAlignment="Center" Margin="0,0,0,6" />
-                            <Slider Style="{StaticResource Fader}" Value="{Binding Volume, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" />
-                            <TextBlock Text="{Binding VolumeLabel}" FontSize="11" FontFamily="Consolas" Foreground="{StaticResource Text.Dim}" HorizontalAlignment="Center" Margin="0,4,0,6" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                <ToggleButton Content="M" IsChecked="{Binding IsMuted}" Style="{StaticResource MixBtn}" Tag="#B03030" ToolTip="Silenciar" />
-                                <ToggleButton Content="S" IsChecked="{Binding IsSolo}"  Style="{StaticResource MixBtn}" Tag="#B08A20" ToolTip="Solo: escuchar solo esta pista (y las demás en solo)" />
+                    <Border Width="112" Padding="8,8,8,10" Background="{DynamicResource Channel.Bg}" BorderBrush="{DynamicResource Panel.Border}" BorderThickness="0,0,1,0">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" Style="{StaticResource Tape}" Padding="6,3" ToolTip="{Binding Name}">
+                                <TextBlock Text="{Binding Label}" Style="{StaticResource TapeText}" FontSize="{StaticResource T.Body}" TextTrimming="CharacterEllipsis" />
+                            </Border>
+                            <TextBlock DockPanel.Dock="Top" Text="{Binding Name}" Foreground="{DynamicResource Text.Dim}" TextTrimming="CharacterEllipsis" Margin="0,6,0,8" />
+                            <Slider DockPanel.Dock="Left" Style="{StaticResource Fader}" Height="170" Value="{Binding Volume, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Label, StringFormat={l:T 'Volumen: {0}'}}" />
+                            <StackPanel Margin="10,0,0,0">
+                                <ToggleButton Content="M" IsChecked="{Binding IsMuted}" Style="{StaticResource MixBtn}" Width="NaN" Margin="0,0,0,4" Tag="{DynamicResource Mix.Mute}" ToolTip="{l:T 'Silenciar'}" />
+                                <ToggleButton Content="S" IsChecked="{Binding IsSolo}"  Style="{StaticResource MixBtn}" Width="NaN" Margin="0,0,0,8" Tag="{DynamicResource Mix.Solo}" ToolTip="{l:T 'Oír solo esta pista (y las demás en solo)'}" />
+                                <TextBlock Text="{Binding VolumeLabel}" FontSize="{StaticResource T.Body}" HorizontalAlignment="Center" />
+                                <TextBlock Text="{l:T 'no suena'}" Foreground="{DynamicResource Text.Dim}" HorizontalAlignment="Center" Margin="0,4,0,0" Visibility="{Binding IsDimmedBySolo, Converter={StaticResource BoolToVis}}" />
                             </StackPanel>
-                        </StackPanel>
+                        </DockPanel>
                     </Border>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
         <!-- Master -->
-        <Border Margin="0,8,0,0" Padding="8,6" CornerRadius="6" Background="{StaticResource Panel.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="1">
+        <Border Margin="0,8,0,0" Padding="8,6" Background="{DynamicResource Channel.Bg}">
             <DockPanel>
-                <TextBlock Text="General" DockPanel.Dock="Left" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Text.Fg}" VerticalAlignment="Center" Width="56" />
-                <Button DockPanel.Dock="Left" Content="{Binding MuteIcon}" Command="{Binding MuteToggleCommand}" Style="{StaticResource IconBtn}" ToolTip="Silenciar todo" />
+                <TextBlock Text="{l:T 'General'}" DockPanel.Dock="Left" FontSize="{StaticResource T.Note}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Fg}" VerticalAlignment="Center" Width="56" />
+                <Button DockPanel.Dock="Left" Content="{Binding MuteIcon}" Command="{Binding MuteToggleCommand}" Style="{StaticResource IconBtn}" ToolTip="{l:T 'Silenciar todo'}" />
                 <TextBlock DockPanel.Dock="Right" Text="{Binding MasterVolume, StringFormat={}{0:P0}}" Style="{StaticResource TbLabel}" Width="40" TextAlignment="Right" />
                 <Slider Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1" Margin="6,0"
                         Value="{Binding MasterVolume, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" MinWidth="160" />
             </DockPanel>
         </Border>
 
-        <TextBlock Text="Los cambios se aplican al instante y valen también para los editores de voces e instrumentos. Las pistas «(IA)» son las que separaron los generadores; aparecen cuando abres el editor correspondiente y empiezan silenciadas."
-                   FontSize="11" Foreground="{StaticResource Text.Faint}" Margin="0,8,0,0" TextWrapping="Wrap" MaxWidth="560" />
+        <TextBlock Text="{l:T 'También vale para los editores. Las pistas «(IA)» empiezan silenciadas.'}"
+                   FontSize="{StaticResource T.Note}" Foreground="{DynamicResource Text.Faint}" Margin="0,8,0,0" TextWrapping="Wrap" MaxWidth="560" />
     </StackPanel>
 </Window>

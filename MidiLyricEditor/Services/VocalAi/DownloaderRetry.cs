@@ -34,19 +34,19 @@ public sealed class DownloaderRetry(Func<IProgress<string>?, CancellationToken, 
         try
         {
             if (_tried is { } t && _clock() - t < Pause) return;
-            log?.Report("   YouTube rechaza la descarga: se actualiza yt-dlp y se prueba otra vez…");
-            progress?.Report(new VocalAiProgress("fetch", 1, "Actualizando el descargador…"));
+            log?.Report(L.T("   YouTube rechaza la descarga: se actualiza yt-dlp y se prueba otra vez…"));
+            progress?.Report(new VocalAiProgress("fetch", 1, L.T("Actualizando el descargador…")));
             var before = await version(ct);
             await update(null, ct);
             var after = await version(ct);
-            log?.Report(before == after ? $"   yt-dlp ya estaba al día ({after})." : $"   yt-dlp actualizado: {before} → {after}.");
+            log?.Report(before == after ? L.F($"   yt-dlp ya estaba al día ({after}).") : L.F($"   yt-dlp actualizado: {before} → {after}."));
             _tried = _clock();
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)      // no connection, no uv…: the song may still come from another upload
         {
             _tried = _clock();
-            log?.Report("   AVISO: no se pudo actualizar yt-dlp (" + ex.Message + "): se sigue con el que hay.");
+            log?.Report(L.X("   AVISO: no se pudo actualizar yt-dlp ({0}): se sigue con el que hay.", ex.Message));
             AppLog.Error("yt-dlp update", ex);
         }
         finally { _gate.Release(); }

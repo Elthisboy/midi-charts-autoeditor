@@ -76,8 +76,8 @@ public class VoiceManager : INotifyPropertyChanged
 
     public string ModeLabel => _mode switch
     {
-        VoiceMode.Single      => "Única",
-        VoiceMode.Harmony     => "Armonías",
+        VoiceMode.Single      => L.T("Única"),
+        VoiceMode.Harmony     => L.T("Armonías"),
         VoiceMode.HarmonyDual => "V1+V2+V3",
         _                     => "Single"
     };

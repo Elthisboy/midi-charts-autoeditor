@@ -35,7 +35,7 @@ public partial class LibraryWindow : Window
     {
         var dlg = new OpenFolderDialog
         {
-            Title = "Elegir la carpeta con las canciones",
+            Title = L.T("Elegir la carpeta con las canciones"),
             InitialDirectory = _vm.Root.Length > 0 ? _vm.Root : _start,
         };
         if (dlg.ShowDialog(this) == true) await _vm.AnalyzeAsync(dlg.FolderName);
@@ -44,20 +44,20 @@ public partial class LibraryWindow : Window
     private async void Fix()
     {
         var r = MessageBox.Show(this,
-            $"Se va a hacer en las {_vm.MarkedCount} canciones marcadas:\n\n{_vm.Plan}\n\nNada se borra: los archivos que salen se guardan en una carpeta aparte, y de los charts queda la versión anterior.\n\n¿Seguir?",
-            "Arreglar canciones", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            L.F($"Se va a hacer en las {_vm.MarkedCount} canciones marcadas:\n\n{_vm.Plan}\n\nNada se borra: los archivos que salen se guardan en una carpeta aparte, y de los charts queda la versión anterior.\n\n¿Seguir?"),
+            L.T("Arreglar canciones"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (r == MessageBoxResult.Yes) await _vm.FixAsync();
     }
 
     private void Export()
     {
-        var dlg = new SaveFileDialog { Title = "Guardar la lista", Filter = "Tabla para Excel (*.csv)|*.csv", FileName = "canciones.csv" };
+        var dlg = new SaveFileDialog { Title = L.T("Guardar la lista"), Filter = L.T("Tabla para Excel (*.csv)|*.csv"), FileName = "canciones.csv" };
         if (dlg.ShowDialog(this) != true) return;
         try { File.WriteAllText(dlg.FileName, _vm.ToCsv(), new UTF8Encoding(true)); }
         catch (Exception ex)
         {
             AppLog.Error("library csv", ex);
-            MessageBox.Show(this, "No se pudo guardar la lista: " + ex.Message, "Guardar la lista", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, L.X("No se pudo guardar la lista: {0}", ex.Message), L.T("Guardar la lista"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

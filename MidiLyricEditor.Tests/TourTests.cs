@@ -72,6 +72,7 @@ public class TourTests
         foreach (var page in new[] { WebHelp.Start, WebHelp.InstallAi, WebHelp.VocalAi, WebHelp.ChartAi, WebHelp.FromUrl })
             Assert.True(File.Exists(Path.Combine(root.FullName, "web", "src", "content", "docs", "docs", page.Split('/')[0] + ".md")), page);
         Assert.Contains("## Desde un enlace", File.ReadAllText(Path.Combine(root.FullName, "web", "src", "content", "docs", "docs", "primera-cancion.md")));
+        Assert.Contains("## From a link", File.ReadAllText(Path.Combine(root.FullName, "web", "src", "content", "docs", "en", "docs", "primera-cancion.md")));
     }
 
     /// <summary>The window opens, its buttons move it and it closes by itself; with MLE_TOUR_SHOTS also leaves pictures.</summary>

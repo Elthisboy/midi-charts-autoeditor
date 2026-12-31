@@ -25,10 +25,10 @@ public partial class MainViewModel
         {
             var solo = AudioMixer.Channels.Where(c => c.IsSolo).Select(c => c.Label).ToList();
             var muted = AudioMixer.Channels.Where(c => c.IsMuted).Select(c => c.Label).ToList();
-            if (solo.Count > 0) return $"Mezclador · Solo: {string.Join(", ", solo)}";
-            if (muted.Count > 0) return $"Mezclador · Silenciadas: {string.Join(", ", muted)}";
+            if (solo.Count > 0) return L.F($"Mezclador · Solo: {string.Join(", ", solo)}");
+            if (muted.Count > 0) return L.F($"Mezclador · Silenciadas: {string.Join(", ", muted)}");
             var low = AudioMixer.Channels.Count(c => c.Volume < 0.99f);
-            return low > 0 ? $"Mezclador · {low} ajustadas" : "Mezclador";
+            return low > 0 ? L.F($"Mezclador · {low} ajustadas") : L.T("Mezclador");
         }
     }
 
@@ -72,7 +72,7 @@ public partial class MainViewModel
     public void ImportVocalNotes(IReadOnlyList<VocalNote> notes, IReadOnlyList<VocalPhrase>? phrases, VoiceId voice, bool replace)
     {
         if (notes.Count == 0) return;
-        PushUndo($"Importar voz {VoiceConfig.GetShortLabel(voice)}");
+        PushUndo(L.F($"Importar voz {VoiceConfig.GetShortLabel(voice)}"));
         if (replace)
         {
             Notes.RemoveAll(n => n.Voice == voice);
@@ -103,8 +103,7 @@ public partial class MainViewModel
         if (voice != VoiceId.Main && !VoiceManager.IsHarmonyMode) VoiceManager.Mode = VoiceMode.Harmony;
         VoiceManager.ActiveVoice = voice;
         int noText = notes.Count(n => string.IsNullOrWhiteSpace(n.Text));
-        Notify($"{notes.Count} notas importadas en {VoiceConfig.GetShortLabel(voice)}" +
-               (noText > 0 ? $". {noText} sin letra: escríbela en «Letra por frases» (Ctrl+L)." : "."), ToastKind.Success);
+        Notify(L.X("{0} notas importadas en {1}{2}", notes.Count, VoiceConfig.GetShortLabel(voice), noText > 0 ? L.F($". {noText} sin letra: escríbela en «Letra por frases» (Ctrl+L).") : "."), ToastKind.Success);
     }
 
     // ── Convert a whole UltraStar library in one go ───────────────────
@@ -142,16 +141,14 @@ public partial class MainViewModel
     public void ImportUltraStar(UltraStarImportResult result, VoiceId voice, bool replace)
     {
         if (result.Notes.Count == 0) return;
-        PushUndo($"Importar UltraStar en {VoiceConfig.GetShortLabel(voice)}");
+        PushUndo(L.F($"Importar UltraStar en {VoiceConfig.GetShortLabel(voice)}"));
         ApplyUltraStar(result, voice, replace);
         FinishUltraStarImport(voice);
 
         var extra = new List<string>();
-        if (result.Overdrive.Count > 0) extra.Add($"{result.Overdrive.Count} de Star Power");
-        if (result.SpokenNotes > 0) extra.Add($"{result.SpokenNotes} habladas");
-        Notify($"{result.Notes.Count} notas y {result.Phrases.Count} frases importadas en {VoiceConfig.GetShortLabel(voice)}" +
-               (extra.Count > 0 ? $" ({string.Join(", ", extra)})." : ".") +
-               " Comprueba la sincronización con el audio antes de guardar.", ToastKind.Success);
+        if (result.Overdrive.Count > 0) extra.Add(L.F($"{result.Overdrive.Count} de Star Power"));
+        if (result.SpokenNotes > 0) extra.Add(L.F($"{result.SpokenNotes} habladas"));
+        Notify(L.X("{0} notas y {1} frases importadas en {2}{3} Comprueba la sincronización con el audio antes de guardar.", result.Notes.Count, result.Phrases.Count, VoiceConfig.GetShortLabel(voice), extra.Count > 0 ? $" ({string.Join(", ", extra)})." : "."), ToastKind.Success);
     }
 
     /// <summary>
@@ -162,7 +159,7 @@ public partial class MainViewModel
     {
         var real = parts.Where(p => p.Result.Notes.Count > 0).ToList();
         if (real.Count == 0) return;
-        PushUndo("Importar dueto de UltraStar");
+        PushUndo(L.T("Importar dueto de UltraStar"));
         foreach (var (result, voice) in real) ApplyUltraStar(result, voice, replace: true);
 
         // YARG scores V2 and V3 inside the phrases of V1: make sure they are covered.
@@ -170,7 +167,7 @@ public partial class MainViewModel
         FinishUltraStarImport(real[0].Voice);
 
         var who = string.Join(" · ", real.Select(p => $"{VoiceConfig.GetShortLabel(p.Voice)} {p.Result.Notes.Count}"));
-        Notify($"Dueto importado: {who} notas. V0 lleva la letra completa y cada armonía a un cantante.", ToastKind.Success);
+        Notify(L.F($"Dueto importado: {who} notas. V0 lleva la letra completa y cada armonía a un cantante."), ToastKind.Success);
     }
 
     /// <summary>Puts one karaoke voice in place (no undo step of its own).</summary>
@@ -224,7 +221,7 @@ public partial class MainViewModel
             var parts = UltraStarImport.BuildAll(song, new UltraStarImportOptions { Voice = VoiceId.Main, GoldenAsOverdrive = true });
             if (parts.All(p => p.Result.Notes.Count == 0))
             {
-                Notify("El karaoke no tiene notas que importar.", ToastKind.Error);
+                Notify(L.T("El karaoke no tiene notas que importar."), ToastKind.Error);
                 return;
             }
             if (parts.Count > 1) ImportUltraStarDuet(parts);
@@ -233,7 +230,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             AppLog.Error("ultrastar import", ex);
-            Notify("No se pudo leer el karaoke: " + ex.Message, ToastKind.Error);
+            Notify(L.X("No se pudo leer el karaoke: {0}", ex.Message), ToastKind.Error);
         }
     }
 
@@ -287,7 +284,7 @@ public partial class MainViewModel
         track.IsVisible = true;
         NotifyNotesChanged();
         RefreshVoiceCommands();
-        Notify($"{total} notas generadas en {track.Name} ({string.Join(" / ", notes.Keys.OrderDescending())}). Revísalas en el editor de instrumentos (Ctrl+E).", ToastKind.Success);
+        Notify(L.F($"{total} notas generadas en {track.Name} ({string.Join(" / ", notes.Keys.OrderDescending())}). Revísalas en el editor de instrumentos (Ctrl+E)."), ToastKind.Success);
         return total;
     }
 
@@ -307,7 +304,7 @@ public partial class MainViewModel
         if (notes.Count == 0) return;
         double minStart = Math.Min(notes.Min(n => n.StartMs), PhrasesOf(voice).DefaultIfEmpty().Min(p => p?.StartMs ?? double.MaxValue));
         if (minStart + deltaMs < 0) deltaMs = -minStart;
-        if (pushUndo) PushUndo($"Desplazar {VoiceConfig.GetShortLabel(voice)} {deltaMs:+0;-0} ms");
+        if (pushUndo) PushUndo(L.F($"Desplazar {VoiceConfig.GetShortLabel(voice)} {deltaMs:+0;-0} ms"));
         foreach (var n in notes) { n.StartMs += deltaMs; n.EndMs += deltaMs; }
         foreach (var p in PhrasesOf(voice)) { p.StartMs += deltaMs; p.EndMs += deltaMs; }
         Notes.Sort((a, b) => a.StartMs.CompareTo(b.StartMs));

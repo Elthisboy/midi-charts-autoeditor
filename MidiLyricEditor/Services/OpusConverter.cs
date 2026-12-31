@@ -28,10 +28,10 @@ public static class OpusConverter
     public static async Task<List<string>> ConvertAsync(IReadOnlyList<string> opusFiles, IProgress<string>? progress, CancellationToken ct)
     {
         if (!CanConvert)
-            throw new InvalidOperationException("Para convertir .opus hace falta el motor de IA: instálalo desde IA → Instalar la IA.");
+            throw new InvalidOperationException(L.T("Para convertir .opus hace falta el motor de IA: instálalo desde IA → Instalar la IA."));
         if (!VocalAiEnvironment.IsInstalled)
         {
-            progress?.Report("Actualizando el motor de IA (hace falta el conversor de .opus)…");
+            progress?.Report(L.T("Actualizando el motor de IA (hace falta el conversor de .opus)…"));
             await VocalAiEnvironment.InstallAsync(new Progress<string>(l => progress?.Report(l)), ct);
         }
         var written = new List<string>();
@@ -39,7 +39,7 @@ public static class OpusConverter
         {
             var src = opusFiles[i];
             var dst = Path.ChangeExtension(src, ".ogg");
-            progress?.Report($"Convirtiendo {Path.GetFileName(src)} a .ogg ({i + 1} de {opusFiles.Count})…");
+            progress?.Report(L.F($"Convirtiendo {Path.GetFileName(src)} a .ogg ({i + 1} de {opusFiles.Count})…"));
             string? error = null;
             bool done = false;
             int code = await VocalAiEnvironment.RunAsync(VocalAiEnvironment.PythonExe,
@@ -50,13 +50,13 @@ public static class OpusConverter
                     try
                     {
                         using var doc = System.Text.Json.JsonDocument.Parse(line);
-                        if (doc.RootElement.TryGetProperty("error", out var e)) error = e.GetString();
+                        if (doc.RootElement.TryGetProperty("error", out var e)) error = L.Engine(e.GetString());
                         else if (doc.RootElement.TryGetProperty("done", out _)) done = true;
                     }
                     catch { /* not ours */ }
                 });
             if (error is not null || code != 0 || !done || !File.Exists(dst))
-                throw new InvalidOperationException(error ?? $"La conversión de {Path.GetFileName(src)} terminó con código {code}.");
+                throw new InvalidOperationException(error ?? L.F($"La conversión de {Path.GetFileName(src)} terminó con código {code}."));
             written.Add(dst);
             try
             {

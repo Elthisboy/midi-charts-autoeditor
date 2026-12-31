@@ -27,15 +27,15 @@ public sealed class LipsyncResult
     /// <summary>One line in Spanish for a toast / the status bar.</summary>
     public string Describe() => Status switch
     {
-        "written" => $"Lipsync para YARG generado ({LanguageName}{(LanguageReason == "song.ini" ? ", según song.ini" : LanguageReason == "letra" ? ", detectado por la letra" : "")}): {LipsyncRunner.GeneratedFileName}.",
-        "would_write" => $"Se generaría el lipsync ({LanguageName}).",
-        "own_lipsync" => $"La canción ya tiene lipsync propio ({OwnFile}): no se toca.",
-        "no_vocals" => "No hay notas de voz (PART VOCALS / HARM1): no se genera lipsync.",
-        "no_midi" => "No hay notes.mid: no se genera lipsync.",
-        _ => "No se pudo generar el lipsync: " + (Error ?? Status),
+        "written" => L.F($"Lipsync para YARG generado ({LanguageName}{(LanguageReason == "song.ini" ? L.T(", según song.ini") : LanguageReason == "letra" ? L.T(", detectado por la letra") : "")}): {LipsyncRunner.GeneratedFileName}."),
+        "would_write" => L.F($"Se generaría el lipsync ({LanguageName})."),
+        "own_lipsync" => L.F($"La canción ya tiene lipsync propio ({OwnFile}): no se toca."),
+        "no_vocals" => L.T("No hay notas de voz (PART VOCALS / HARM1): no se genera lipsync."),
+        "no_midi" => L.T("No hay notes.mid: no se genera lipsync."),
+        _ => L.X("No se pudo generar el lipsync: {0}", Error ?? Status),
     };
 
-    public string LanguageName => Language switch { "es" => "español", "en" => "inglés", _ => Language ?? "?" };
+    public string LanguageName => Language switch { "es" => L.T("español"), "en" => L.T("inglés"), _ => Language ?? "?" };
 }
 
 /// <summary>
@@ -82,7 +82,7 @@ public static class LipsyncRunner
     {
         if (OwnLipsyncFile(songFolder) is { } own) return new LipsyncResult { Status = "own_lipsync", OwnFile = own };
         if (!IsAvailable)
-            return new LipsyncResult { Status = "error", Error = "hace falta el motor de IA (se instala desde «Generar la voz con IA»)." };
+            return new LipsyncResult { Status = "error", Error = L.T("hace falta el motor de IA (se instala desde «Generar la voz con IA»).") };
 
         var args = $"\"{ScriptPath}\" \"{songFolder.TrimEnd('\\')}\" --language {NormalizeLanguage(language)} --engine {(engine == "rules" ? "rules" : "network")}";
         if (midiPath is not null) args += $" --midi \"{midiPath}\"";
@@ -97,7 +97,7 @@ public static class LipsyncRunner
             try { result = JsonSerializer.Deserialize<LipsyncResult>(last); }
             catch (JsonException) { /* reported below */ }
         }
-        result ??= new LipsyncResult { Status = "error", Error = errors.LastOrDefault() ?? $"código {code}" };
+        result ??= new LipsyncResult { Status = "error", Error = errors.LastOrDefault() ?? L.F($"código {code}") };
         AppLog.Write($"lipsync: {songFolder} → {result.Status} {result.Language} {result.Error}");
         return result;
     }

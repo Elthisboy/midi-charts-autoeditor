@@ -44,9 +44,9 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
     private readonly Stack<VocalSnapshot> _undoStack = new();
     private readonly Stack<VocalSnapshot> _redoStack = new();
 
-    private string _statusText = "Listo. Abre una carpeta de canción o un archivo .mid.";
+    private string _statusText = L.T("Listo. Abre una carpeta de canción o un archivo .mid.");
     private string _audioTimeDisplay = "—";
-    private string _playPauseLabel = "Reproducir";
+    private string _playPauseLabel = L.T("Reproducir");
     private bool _autoFollow = true;
     private int _snapIntervalMs = 50;
     private double _playbackProgress;
@@ -151,13 +151,13 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
             App.Current.Dispatcher.Invoke(() =>
             {
                 IsPlaying = false;
-                PlayPauseLabel = "Reproducir";
+                PlayPauseLabel = L.T("Reproducir");
                 _playbackTimer.Stop();
                 UpdateAudioTimeDisplay();
                 if (e.Exception is not null)
-                    Notify($"El audio se detuvo por un error: {e.Exception.Message}. Prueba Audio → Dispositivo de salida.", ToastKind.Error);
+                    Notify(L.F($"El audio se detuvo por un error: {e.Exception.Message}. Prueba Audio → Dispositivo de salida."), ToastKind.Error);
                 else if (_audio.IsAtEnd)
-                    StatusText = "Fin de la canción. Reproducir vuelve a empezar desde el principio.";
+                    StatusText = L.T("Fin de la canción. Reproducir vuelve a empezar desde el principio.");
             });
 
         AudioMixer.Changed += () => OnPropertyChanged(nameof(MixerLabel));
@@ -276,6 +276,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
             .OrderBy(n => n.StartMs)
             .ToList();
         OnPropertyChanged(nameof(VocalNotes));
+        ScheduleBoard();
     }
 
     /// <summary>Call after any in-place note mutation (time/text/pitch) so every view refreshes.</summary>
@@ -423,7 +424,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
             {
                 _playbackTimer.Stop();
                 IsPlaying = false;
-                PlayPauseLabel = "Reproducir";
+                PlayPauseLabel = L.T("Reproducir");
                 try
                 {
                     _audio.ReloadOnCurrentDevice();
@@ -431,11 +432,11 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
                     var total = _audio.TotalTime.TotalMilliseconds;
                     PlaybackProgress = total > 0 ? CurrentTimeMs / total : 0;
                     UpdateAudioTimeDisplay();
-                    StatusText = $"Salida: {value?.Name ?? "Default"} — pulsa Play para continuar.";
+                    StatusText = L.F($"Salida: {value?.Name ?? "Default"} — pulsa Play para continuar.");
                 }
                 catch (Exception ex)
                 {
-                    StatusText = $"No se pudo cambiar de dispositivo: {ex.Message}";
+                    StatusText = L.F($"No se pudo cambiar de dispositivo: {ex.Message}");
                 }
             }
         }
@@ -593,8 +594,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
     {
         var dialog = new OpenFileDialog
         {
-            Filter = "Charts y audio (*.mid;*.midi;*.chart;*.ogg;*.mp3;*.opus;*.wav)|*.mid;*.midi;*.chart;*.ogg;*.mp3;*.opus;*.wav|MIDI (*.mid;*.midi)|*.mid;*.midi|Clone Hero .chart (*.chart)|*.chart|Audio (*.ogg;*.mp3;*.opus;*.wav)|*.ogg;*.mp3;*.opus;*.wav|All files (*.*)|*.*",
-            Title = "Abrir archivo MIDI, .chart o audio (empezar desde cero)"
+            Filter = L.T("Charts y audio (*.mid;*.midi;*.chart;*.ogg;*.mp3;*.opus;*.wav)|*.mid;*.midi;*.chart;*.ogg;*.mp3;*.opus;*.wav|MIDI (*.mid;*.midi)|*.mid;*.midi|Clone Hero .chart (*.chart)|*.chart|Audio (*.ogg;*.mp3;*.opus;*.wav)|*.ogg;*.mp3;*.opus;*.wav|All files (*.*)|*.*"),
+            Title = L.T("Abrir archivo MIDI, .chart o audio (empezar desde cero)")
         };
         if (dialog.ShowDialog() != true) return;
         LoadMidiFile(dialog.FileName);
@@ -621,12 +622,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
     {
         if (NewProjectRequested is null)
         {
-            Notify("No hay ningún .mid ni .chart en la carpeta seleccionada.", ToastKind.Error);
+            Notify(L.T("No hay ningún .mid ni .chart en la carpeta seleccionada."), ToastKind.Error);
             return;
         }
         var result = NewProjectRequested(folder, audio);
         if (result is null) return;
-        Notify($"Proyecto nuevo: notes.mid y song.ini creados en {result.Folder}.", ToastKind.Success);
+        Notify(L.F($"Proyecto nuevo: notes.mid y song.ini creados en {result.Folder}."), ToastKind.Success);
         LoadFolder(result.Folder);
         if (result.UltraStarPath is { } karaoke) ImportUltraStarFile(karaoke);
     }
@@ -652,23 +653,23 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
             if (midi is null) return null;
             if (report is null)
             {
-                Notify($"Ya existe notes.mid junto a {Path.GetFileName(chartPath)}: se abre ese.", ToastKind.Info);
+                Notify(L.F($"Ya existe notes.mid junto a {Path.GetFileName(chartPath)}: se abre ese."), ToastKind.Info);
                 return midi;
             }
             var parts = new List<string>();
             if (report.Tracks.Count > 0) parts.Add(string.Join(", ", report.Tracks.Select(t => t.Replace("PART ", ""))));
-            if (report.LyricCount > 0) parts.Add($"{report.LyricCount} sílabas de letra (sin tono)");
-            if (report.Skipped.Count > 0) parts.Add("omitido: " + string.Join(", ", report.Skipped));
-            var msg = $"{Path.GetFileName(chartPath)} convertido a notes.mid" + (parts.Count > 0 ? " — " + string.Join(" · ", parts) : "") + ".";
+            if (report.LyricCount > 0) parts.Add(L.F($"{report.LyricCount} sílabas de letra (sin tono)"));
+            if (report.Skipped.Count > 0) parts.Add(L.X("omitido: {0}", string.Join(", ", report.Skipped)));
+            var msg = L.X("{0} convertido a notes.mid{1}.", Path.GetFileName(chartPath), parts.Count > 0 ? " — " + string.Join(" · ", parts) : "");
             if (Math.Abs(report.OffsetSeconds) > 0.0005)
-                msg += $" El .chart tenía Offset = {report.OffsetSeconds:0.###} s: pon delay = {Math.Round(report.OffsetSeconds * 1000)} en song.ini.";
+                msg += L.F($" El .chart tenía Offset = {report.OffsetSeconds:0.###} s: pon delay = {Math.Round(report.OffsetSeconds * 1000)} en song.ini.");
             Notify(msg, ToastKind.Success);
             AppLog.Write($"chart→mid: {chartPath} → {midi}");
             return midi;
         }
         catch (Exception ex)
         {
-            Notify($"No se pudo convertir el .chart: {ex.Message}", ToastKind.Error);
+            Notify(L.F($"No se pudo convertir el .chart: {ex.Message}"), ToastKind.Error);
             AppLog.Error("chart→mid", ex);
             return null;
         }
@@ -723,12 +724,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
             int harmCount = Notes.Count - mainCount;
             int instCount = InstrumentTracks.Sum(t => t.NotesByDifficulty.Values.Sum(c => c.Count));
 
-            StatusText = $"Cargado {Path.GetFileName(filePath)} — {mainCount} notas vocales";
-            if (harmCount > 0) StatusText += $" + {harmCount} de armonías";
-            if (instCount > 0) StatusText += $", {instCount} notas de instrumentos";
+            StatusText = L.F($"Cargado {Path.GetFileName(filePath)} — {mainCount} notas vocales");
+            if (harmCount > 0) StatusText += L.F($" + {harmCount} de armonías");
+            if (instCount > 0) StatusText += L.F($", {instCount} notas de instrumentos");
             StatusText += ".";
             if (Notes.Count == 0)
-                StatusText += " (Sin pista vocal: se creará PART VOCALS al guardar.)";
+                StatusText += L.T(" (Sin pista vocal: se creará PART VOCALS al guardar.)");
 
             IsDirty = false;
             OnPropertyChanged(nameof(WindowTitle));
@@ -743,7 +744,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         }
         catch (Exception ex)
         {
-            Notify($"No se pudo abrir el MIDI: {ex.Message}", ToastKind.Error);
+            Notify(L.F($"No se pudo abrir el MIDI: {ex.Message}"), ToastKind.Error);
             return false;
         }
     }
@@ -791,7 +792,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
 
     private void OpenFolder()
     {
-        var dialog = new OpenFolderDialog { Title = "Selecciona la carpeta de la canción" };
+        var dialog = new OpenFolderDialog { Title = L.T("Selecciona la carpeta de la canción") };
         if (dialog.ShowDialog() != true) return;
         LoadFolder(dialog.FolderName);
     }
@@ -813,7 +814,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
                 // only audio: start the song from scratch (notes.mid + song.ini next to it)
                 var audio = SongProject.AudioFiles(folder);
                 if (audio.Count > 0) OfferNewProject(folder, audio);
-                else Notify("No hay ningún .mid, .chart ni audio en la carpeta seleccionada.", ToastKind.Error);
+                else Notify(L.T("No hay ningún .mid, .chart ni audio en la carpeta seleccionada."), ToastKind.Error);
                 return;
             }
             var converted = ConvertChart(chart);
@@ -858,7 +859,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         catch (Exception ex)
         {
             AppLog.Error("opus convert", ex);
-            Notify("No se pudo convertir el audio .opus: " + ex.Message, ToastKind.Error);
+            Notify(L.X("No se pudo convertir el audio .opus: {0}", ex.Message), ToastKind.Error);
         }
     }
 
@@ -882,7 +883,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
                     .SelectMany(ext => Directory.GetFiles(folder, ext))
                     .FirstOrDefault();
             if (fallback is not null) LoadAudioFile(fallback);
-            else Notify(loadStatus + " Sin audio en la carpeta.", ToastKind.Info);
+            else Notify(L.X("{0} Sin audio en la carpeta.", loadStatus), ToastKind.Info);
         }
     }
 
@@ -893,11 +894,11 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         try
         {
             SaveTo(null);
-            Notify($"Guardado {LoadedFileName}  ·  copia de seguridad en {LoadedFileName}.bak", ToastKind.Success);
+            Notify(L.F($"Guardado {LoadedFileName}  ·  copia de seguridad en {LoadedFileName}.bak"), ToastKind.Success);
         }
         catch (Exception ex)
         {
-            Notify($"No se pudo guardar: {ex.Message}", ToastKind.Error);
+            Notify(L.F($"No se pudo guardar: {ex.Message}"), ToastKind.Error);
         }
     }
 
@@ -906,7 +907,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         var dialog = new SaveFileDialog
         {
             Filter = "MIDI files (*.mid)|*.mid|All files (*.*)|*.*",
-            Title = "Guardar MIDI como",
+            Title = L.T("Guardar MIDI como"),
             FileName = Path.GetFileName(_service.GetLoadedFilePath() ?? "notes.mid")
         };
         if (dialog.ShowDialog() != true) return;
@@ -914,11 +915,11 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         try
         {
             SaveTo(dialog.FileName);
-            Notify($"Guardado en {Path.GetFileName(dialog.FileName)}", ToastKind.Success);
+            Notify(L.F($"Guardado en {Path.GetFileName(dialog.FileName)}"), ToastKind.Success);
         }
         catch (Exception ex)
         {
-            Notify($"No se pudo guardar: {ex.Message}", ToastKind.Error);
+            Notify(L.F($"No se pudo guardar: {ex.Message}"), ToastKind.Error);
         }
     }
 
@@ -971,13 +972,13 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         var parts = new List<string>();
         if (vocals && Notes.Any(n => n.Voice == VoiceId.Main))
         {
-            PushUndo("Star Power de voces");
+            PushUndo(L.T("Star Power de voces"));
             var spans = StarPowerPlanner.PlanVocalOverdrive(Phrases.Where(p => p.Voice == VoiceId.Main).ToList(),
                                                             Notes.Where(n => n.Voice == VoiceId.Main).ToList(), end);
             Overdrive = spans.Select(s => new VocalPhrase { Voice = VoiceId.Main, Pitch = MidiLyricService.OverdrivePitch, StartMs = s.StartMs, EndMs = s.EndMs }).ToList();
             _overdriveDirty = true;
             OnPropertyChanged(nameof(Overdrive));
-            parts.Add($"voces {spans.Count}");
+            parts.Add(L.F($"voces {spans.Count}"));
         }
         if (instruments)
             foreach (var track in InstrumentTracks)
@@ -999,7 +1000,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
                           (track.Instrument == InstrumentType.Drums ? $" ({track.PhrasesOf(PhraseKind.DrumFill).Count()} fills)" : ""));
             }
         MarkDirty();
-        var msg = parts.Count == 0 ? "No hay ninguna pista con notas." : "Star Power: " + string.Join(" · ", parts) + ".";
+        var msg = parts.Count == 0 ? L.T("No hay ninguna pista con notas.") : L.X("Star Power: {0}", string.Join(" · ", parts)) + ".";
         Notify(msg, parts.Count == 0 ? ToastKind.Info : ToastKind.Success);
         return msg;
     }
@@ -1019,7 +1020,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
     /// <summary>Replaces the vocal star power phrases (undoable).</summary>
     public void SetOverdrive(IEnumerable<VocalPhrase> phrases)
     {
-        PushUndo("Star Power de voces");
+        PushUndo(L.T("Star Power de voces"));
         Overdrive = phrases.Select(p => p.Clone()).ToList();
         _overdriveDirty = true;
         OnPropertyChanged(nameof(Overdrive));
@@ -1052,20 +1053,20 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
     public async Task GenerateLipsyncAsync(string language = "auto")
     {
         var folder = LoadedFilePath is { } p ? Path.GetDirectoryName(p) : null;
-        if (folder is null || !Directory.Exists(folder)) { Notify("Guarda la canción en una carpeta primero.", ToastKind.Error); return; }
+        if (folder is null || !Directory.Exists(folder)) { Notify(L.T("Guarda la canción en una carpeta primero."), ToastKind.Error); return; }
         if (!Notes.Any(n => n.Voice == VoiceId.Main) && !Notes.Any(n => n.Voice == VoiceId.Harmony1))
         {
-            Notify("La canción no tiene notas de voz: no hay lipsync que generar.", ToastKind.Error);
+            Notify(L.T("La canción no tiene notas de voz: no hay lipsync que generar."), ToastKind.Error);
             return;
         }
         if (Services.VocalAi.LipsyncRunner.OwnLipsyncFile(folder) is { } own)
         {
-            Notify($"La canción ya tiene lipsync propio ({own}): no se toca.", ToastKind.Info);
+            Notify(L.F($"La canción ya tiene lipsync propio ({own}): no se toca."), ToastKind.Info);
             return;
         }
         if (!Services.VocalAi.LipsyncRunner.IsAvailable)
         {
-            Notify("El lipsync usa el motor de IA: instálalo desde IA → Instalar la IA.", ToastKind.Error);
+            Notify(L.T("El lipsync usa el motor de IA: instálalo desde IA → Instalar la IA."), ToastKind.Error);
             return;
         }
         var temp = Path.Combine(Path.GetTempPath(), $"mle-lipsync-{Guid.NewGuid():N}.mid");
@@ -1073,7 +1074,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         RaiseLipsyncCommands();
         try
         {
-            StatusText = "Generando el lipsync para YARG…";
+            StatusText = L.T("Generando el lipsync para YARG…");
             ExportMidiTo(temp);
             var r = await Services.VocalAi.LipsyncRunner.RunAsync(folder, temp, language);
             Notify(r.Describe(), r.Written ? ToastKind.Success : r.Status == "error" ? ToastKind.Error : ToastKind.Info);
@@ -1081,7 +1082,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         catch (Exception ex)
         {
             AppLog.Error("lipsync", ex);
-            Notify("No se pudo generar el lipsync: " + ex.Message, ToastKind.Error);
+            Notify(L.X("No se pudo generar el lipsync: {0}", ex.Message), ToastKind.Error);
         }
         finally
         {
@@ -1102,15 +1103,15 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
     {
         if (!IsDirty) return true;
         var r = MessageBox.Show(
-            "Hay cambios sin guardar en la canción abierta. ¿Quieres guardarlos antes de continuar?",
-            "Cambios sin guardar", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+            L.T("Hay cambios sin guardar en la canción abierta. ¿Quieres guardarlos antes de continuar?"),
+            L.T("Cambios sin guardar"), MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
         if (r == MessageBoxResult.Cancel) return false;
         if (r == MessageBoxResult.Yes)
         {
             try { SaveTo(null); }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message, "Error al guardar", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(ex.Message, L.T("Error al guardar"), MessageBoxButton.OK, MessageBoxImage.Error);
                 return false;
             }
         }
@@ -1123,7 +1124,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
 
     private void AddEvent()
     {
-        PushUndo("Añadir nota");
+        PushUndo(L.T("Añadir nota"));
 
         double start = 0, dur = DefaultNewNoteMs;
         int pitch = 60;
@@ -1142,7 +1143,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
 
         var note = new VocalNote { StartMs = start, EndMs = start + dur, MidiPitch = pitch, Voice = EditVoice };
         InsertNote(note);
-        StatusText = $"Nota nueva en {MidiLyricService.FormatMs(start)} ({VoiceConfig.GetShortLabel(note.Voice)}). Escribe la sílaba.";
+        StatusText = L.F($"Nota nueva en {MidiLyricService.FormatMs(start)} ({VoiceConfig.GetShortLabel(note.Voice)}). Escribe la sílaba.");
     }
 
     private void InsertNote(VocalNote note)
@@ -1160,7 +1161,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
     private void RemoveEvent()
     {
         if (SelectedEvent is null) return;
-        PushUndo("Eliminar nota");
+        PushUndo(L.T("Eliminar nota"));
 
         var visible = GetVisibleEvents();
         int idx = visible.IndexOf(SelectedEvent);
@@ -1173,13 +1174,13 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         SelectedEvent = visible.Count > 0 ? visible[Math.Clamp(idx, 0, visible.Count - 1)] : null;
         NotifyNotesChanged();
         RefreshVoiceCommands();
-        StatusText = "Nota eliminada.";
+        StatusText = L.T("Nota eliminada.");
     }
 
     private void InsertAtAudioTime()
     {
         if (!_audio.IsLoaded) return;
-        PushUndo("Insertar en tiempo de audio");
+        PushUndo(L.T("Insertar en tiempo de audio"));
 
         double ms = _audio.CurrentTime.TotalMilliseconds;
         var prev = Notes.Where(n => n.Voice == EditVoice && n.StartMs <= ms).MaxBy(n => n.StartMs);
@@ -1193,7 +1194,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
             Voice = EditVoice,
         };
         InsertNote(note);
-        StatusText = $"Nota insertada en {MidiLyricService.FormatMs(ms)} ({VoiceConfig.GetShortLabel(note.Voice)}).";
+        StatusText = L.F($"Nota insertada en {MidiLyricService.FormatMs(ms)} ({VoiceConfig.GetShortLabel(note.Voice)}).");
     }
 
     // ── Audio ─────────────────────────────────────────────────────────
@@ -1203,7 +1204,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         var dialog = new OpenFileDialog
         {
             Filter = "Audio files (*.mp3;*.wav;*.ogg)|*.mp3;*.wav;*.ogg|All files (*.*)|*.*",
-            Title = "Cargar audio"
+            Title = L.T("Cargar audio")
         };
         if (dialog.ShowDialog() != true) return;
         LoadAudioFile(dialog.FileName);
@@ -1219,15 +1220,15 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
             _loadedStemPaths = null;
             AudioMixer.Configure([Path.GetFileNameWithoutExtension(filePath)]);
             _audio.Load(filePath);
-            StatusText = $"Audio: {Path.GetFileName(filePath)}. Generando forma de onda…";
+            StatusText = L.F($"Audio: {Path.GetFileName(filePath)}. Generando forma de onda…");
             RefreshAudioCommands();
             UpdateAudioTimeDisplay();
             CurrentTimeMs = 0; PlaybackProgress = 0;
-            GenerateWaveform(filePath, $"Audio: {Path.GetFileName(filePath)}");
+            GenerateWaveform(filePath, L.F($"Audio: {Path.GetFileName(filePath)}"));
         }
         catch (Exception ex)
         {
-            Notify($"No se pudo cargar el audio: {ex.Message}", ToastKind.Error);
+            Notify(L.F($"No se pudo cargar el audio: {ex.Message}"), ToastKind.Error);
         }
     }
 
@@ -1241,7 +1242,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
             _audio.LoadStems(stemPaths);
 
             var stemNames = string.Join(" + ", _audio.LoadedStemNames.Select(MixerChannel.StemLabel));
-            StatusText = $"Audio: {_audio.StemCount} pistas ({stemNames}). Generando forma de onda…";
+            StatusText = L.F($"Audio: {_audio.StemCount} pistas ({stemNames}). Generando forma de onda…");
             RefreshAudioCommands();
             UpdateAudioTimeDisplay();
             CurrentTimeMs = 0; PlaybackProgress = 0;
@@ -1249,17 +1250,17 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
             var waveformPath = stemPaths.FirstOrDefault(p =>
                 Path.GetFileNameWithoutExtension(p).Equals("vocals", StringComparison.OrdinalIgnoreCase))
                 ?? stemPaths[0];
-            GenerateWaveform(waveformPath, $"Audio: {_audio.StemCount} pistas ({stemNames})");
+            GenerateWaveform(waveformPath, L.F($"Audio: {_audio.StemCount} pistas ({stemNames})"));
         }
         catch (Exception ex)
         {
-            Notify($"No se pudieron cargar las pistas de audio: {ex.Message}", ToastKind.Error);
+            Notify(L.F($"No se pudieron cargar las pistas de audio: {ex.Message}"), ToastKind.Error);
         }
     }
 
     private void GenerateWaveform(string path, string doneStatus)
     {
-        SetBusy(true, "Generando forma de onda…");
+        SetBusy(true, L.T("Generando forma de onda…"));
         var dispatcher = Dispatcher.CurrentDispatcher;
         Task.Run(() => WaveformService.GeneratePeaks(path))
             .ContinueWith(t => dispatcher.BeginInvoke(() =>
@@ -1274,7 +1275,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
                 }
                 else
                 {
-                    Notify($"No se pudo generar la forma de onda: {t.Exception?.InnerException?.Message ?? "error desconocido"}", ToastKind.Error);
+                    Notify(L.F($"No se pudo generar la forma de onda: {t.Exception?.InnerException?.Message ?? L.T("error desconocido")}"), ToastKind.Error);
                 }
             }));
     }
@@ -1292,16 +1293,16 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         if (_audio.IsPlaying)
         {
             PlaybackManager.Instance.NotifyPlay("vocals");
-            PlayPauseLabel = "Pausar";
+            PlayPauseLabel = L.T("Pausar");
             _playbackTimer.Start();
-            StatusText = "▶ Reproduciendo";
+            StatusText = L.T("Reproduciendo");
         }
         else
         {
-            PlayPauseLabel = "Reproducir";
+            PlayPauseLabel = L.T("Reproducir");
             _playbackTimer.Stop();
             UpdateAudioTimeDisplay();
-            StatusText = $"⏸ Pausado en {_audio.GetFormattedTime()}";
+            StatusText = L.F($"Pausado en {_audio.GetFormattedTime()}");
         }
     }
 
@@ -1309,25 +1310,25 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
     {
         _audio.Stop();
         IsPlaying = false;
-        PlayPauseLabel = "Reproducir";
+        PlayPauseLabel = L.T("Reproducir");
         _playbackTimer.Stop();
         UpdateAudioTimeDisplay();
         CurrentTimeMs = 0;
         PlaybackProgress = 0;
-        StatusText = "⏹ Detenido";
+        StatusText = L.T("Detenido");
     }
 
     private void SetTimeFromAudio()
     {
         if (SelectedEvent is null || !_audio.IsLoaded) return;
-        PushUndo("Fijar tiempo");
+        PushUndo(L.T("Fijar tiempo"));
 
         double ms = _audio.CurrentTime.TotalMilliseconds;
         double snapped = Math.Round(ms / _snapIntervalMs) * _snapIntervalMs;
         string oldTime = SelectedEvent.FormattedTime;
         SelectedEvent.SetStartMs(snapped);
         NotifyNotesChanged();
-        StatusText = $"Tiempo: {oldTime} → {SelectedEvent.FormattedTime}  (snap {_snapIntervalMs} ms, Δ{snapped - ms:+0;-0} ms)";
+        StatusText = L.F($"Tiempo: {oldTime} → {SelectedEvent.FormattedTime}  (snap {_snapIntervalMs} ms, Δ{snapped - ms:+0;-0} ms)");
     }
 
     private void OnPlaybackTick(object? sender, EventArgs e)
@@ -1484,7 +1485,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         _redoStack.Push(TakeSnapshot());
         RestoreSnapshot(_undoStack.Pop());
         RefreshUndoRedoCommands();
-        StatusText = $"Deshacer: {_lastUndoAction}";
+        StatusText = L.F($"Deshacer: {_lastUndoAction}");
     }
 
     private void Redo()
@@ -1494,7 +1495,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         _undoStack.Push(TakeSnapshot());
         RestoreSnapshot(_redoStack.Pop());
         RefreshUndoRedoCommands();
-        StatusText = $"Rehacer: {_lastUndoAction}";
+        StatusText = L.F($"Rehacer: {_lastUndoAction}");
     }
 
     private void RefreshUndoRedoCommands()
@@ -1509,7 +1510,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
     {
         if (SelectedEvent is null || !_audio.IsLoaded) return;
         SeekToMs(SelectedEvent.StartMs);
-        StatusText = $"Posición: {SelectedEvent.FormattedTime}.";
+        StatusText = L.F($"Posición: {SelectedEvent.FormattedTime}.");
     }
 
     public void SeekToEvent(LyricEntryViewModel entry)
@@ -1530,13 +1531,13 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
             PlaybackManager.Instance.NotifyPlay("vocals");
             _audio.Play();
             IsPlaying = true;
-            PlayPauseLabel = "Pausar";
+            PlayPauseLabel = L.T("Pausar");
             _playbackTimer.Start();
         }
 
         UpdateAudioTimeDisplay();
         CurrentTimeMs = seekMs;
-        StatusText = $"Reproduciendo desde {SelectedEvent.FormattedTime} (pre-roll {PreRollMs / 1000:F1}s).";
+        StatusText = L.F($"Reproduciendo desde {SelectedEvent.FormattedTime} (pre-roll {PreRollMs / 1000:F1}s).");
     }
 
     // ── A/B Loop ──────────────────────────────────────────────────────
@@ -1564,7 +1565,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         LoopEnabled = !LoopEnabled;
         UpdateLoopDisplay();
         StatusText = LoopEnabled
-            ? $"Loop ON: {MidiLyricService.FormatMs(_loopStartMs)} → {MidiLyricService.FormatMs(_loopEndMs)}"
+            ? L.F($"Loop ON: {MidiLyricService.FormatMs(_loopStartMs)} → {MidiLyricService.FormatMs(_loopEndMs)}")
             : "Loop OFF";
     }
 
@@ -1573,7 +1574,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         if (_loopStartMs < 0 && _loopEndMs < 0) { LoopDisplay = ""; return; }
         string a = _loopStartMs >= 0 ? MidiLyricService.FormatMs(_loopStartMs) : "—";
         string b = _loopEndMs >= 0 ? MidiLyricService.FormatMs(_loopEndMs) : "—";
-        LoopDisplay = $"{(_loopEnabled ? "🔁" : "○")} A:{a}  B:{b}";
+        LoopDisplay = $"{(_loopEnabled ? L.T("Bucle") : L.T("Bucle apagado"))} {a} – {b}";
     }
 
     // ── Voice system ──────────────────────────────────────────────────
@@ -1598,10 +1599,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         RefreshVoiceCommands();
         StatusText = _voiceManager.Mode switch
         {
-            VoiceMode.Single      => "Modo voz única (V0).",
-            VoiceMode.Harmony     => "Modo armonías — usa V0/V1/V2 para cambiar de voz.",
-            VoiceMode.HarmonyDual => "V1 y V2 visibles a la vez. Haz clic en una fila para editar esa voz.",
-            _                     => "Listo."
+            VoiceMode.Single      => L.T("Modo voz única (V0)."),
+            VoiceMode.Harmony     => L.T("Modo armonías — usa V0/V1/V2 para cambiar de voz."),
+            VoiceMode.HarmonyDual => L.T("V1 y V2 visibles a la vez. Haz clic en una fila para editar esa voz."),
+            _                     => L.T("Listo.")
         };
     }
 
@@ -1611,26 +1612,26 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         // re-enter the collection view from the SelectedEvent setter and crash the DataGrid.
         if (!_voiceManager.IsDualMode)
             RefreshVoiceFilter();
-        StatusText = $"Voz activa: {VoiceConfig.GetLabel(_voiceManager.ActiveVoice)}";
+        StatusText = L.F($"Voz activa: {VoiceConfig.GetLabel(_voiceManager.ActiveVoice)}");
     }
 
     private void OnVoiceVisibilityChanged() => RefreshVoiceFilter();
 
     private void DuplicateMainToHarmony()
     {
-        PushUndo("Duplicar voz");
+        PushUndo(L.T("Duplicar voz"));
         VoiceId target = VoiceIds.Harmonies.FirstOrDefault(v => !_voiceManager.Voices[(int)v].HasData, VoiceId.Harmony3);
         var copies = VoiceManager.DuplicateVoice(Notes, VoiceId.Main, target);
         Notes.AddRange(copies);
         RebuildEvents();
         NotifyNotesChanged();
         RefreshVoiceCommands();
-        StatusText = $"Duplicadas {copies.Count} notas de V0 → {VoiceConfig.GetShortLabel(target)}.";
+        StatusText = L.F($"Duplicadas {copies.Count} notas de V0 → {VoiceConfig.GetShortLabel(target)}.");
     }
 
     private void MergeAllVoicesToMain()
     {
-        PushUndo("Fusionar voces");
+        PushUndo(L.T("Fusionar voces"));
         Notes = Notes
             .Select(n => { n.Voice = VoiceId.Main; return n; })
             .DistinctBy(n => (Math.Round(n.StartMs), n.MidiPitch, n.Text))
@@ -1640,7 +1641,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         _voiceManager.Mode = VoiceMode.Single;
         NotifyNotesChanged();
         RefreshVoiceCommands();
-        StatusText = $"Voces fusionadas → {Notes.Count} notas en V0.";
+        StatusText = L.F($"Voces fusionadas → {Notes.Count} notas en V0.");
     }
 
     private void RefreshVoiceCommands()
@@ -1657,10 +1658,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         var visible = GetVisibleEvents();
         if (visible.Count == 0) return;
 
-        var text = PromptForText("Distribuir letra",
-            "Escribe la frase; cada palabra irá a una nota (separadas por espacio):");
+        var text = PromptForText(L.T("Distribuir letra"),
+            L.T("Escribe la frase; cada palabra irá a una nota (separadas por espacio):"));
         if (text is null) return;
-        ApplyWords(visible, text, "Distribuir letra");
+        ApplyWords(visible, text, L.T("Distribuir letra"));
     }
 
     private void ImportLyrics()
@@ -1668,10 +1669,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         var visible = GetVisibleEvents();
         if (visible.Count == 0) return;
 
-        var text = PromptForText("Importar letra",
-            "Pega la letra completa. Las palabras se repartirán entre las notas existentes.\nEl texto actual se sobrescribe.");
+        var text = PromptForText(L.T("Importar letra"),
+            L.T("Pega la letra completa. Las palabras se repartirán entre las notas existentes.\nEl texto actual se sobrescribe."));
         if (text is null) return;
-        ApplyWords(visible, text, "Importar letra");
+        ApplyWords(visible, text, L.T("Importar letra"));
     }
 
     private void ApplyWords(List<LyricEntryViewModel> visible, string text, string action)
@@ -1684,7 +1685,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         for (int i = 0; i < visible.Count; i++)
             visible[i].Text = i < words.Length ? words[i] : "";
         NotifyNotesChanged();
-        StatusText = $"{words.Length} palabras repartidas en {visible.Count} notas ({VoiceConfig.GetShortLabel(_voiceManager.ActiveVoice)}).";
+        StatusText = L.F($"{words.Length} palabras repartidas en {visible.Count} notas ({VoiceConfig.GetShortLabel(_voiceManager.ActiveVoice)}).");
     }
 
     private static string? PromptForText(string title, string prompt)
@@ -1707,7 +1708,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         sp.Children.Add(tb);
         var btn = new System.Windows.Controls.Button
         {
-            Content = "Aceptar", Width = 90, Margin = new Thickness(0, 8, 0, 0),
+            Content = L.T("Aceptar"), Width = 90, Margin = new Thickness(0, 8, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Right, IsDefault = true
         };
         btn.Click += (_, _) => { result = tb.Text; win.DialogResult = true; };
@@ -1790,7 +1791,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
     /// <summary>
     /// Replaces the phrases with the ones edited in the piano roll's strip (one undo step per edit).
     /// </summary>
-    public void SyncPhrasesFromPianoRoll(IEnumerable<VocalPhrase> rollPhrases, string action = "Editar frases")
+    public void SyncPhrasesFromPianoRoll(IEnumerable<VocalPhrase> rollPhrases, string? action = null)
     {
         var incoming = rollPhrases.Select(p => p.Clone()).OrderBy(p => p.Voice).ThenBy(p => p.StartMs).ToList();
         if (incoming.Count == Phrases.Count &&
@@ -1798,7 +1799,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
                                            Math.Abs(p.First.StartMs - p.Second.StartMs) < 0.5 &&
                                            Math.Abs(p.First.EndMs - p.Second.EndMs) < 0.5))
             return;
-        PushUndo(action);
+        PushUndo(action ?? L.T("Editar en piano roll"));
         Phrases = incoming;
         RebuildEvents();
         NotifyNotesChanged();
@@ -1808,7 +1809,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
     /// Replaces the vocal model with the piano roll's notes. Called on bulk edits and
     /// when the piano roll window closes/saves, so nothing done there is ever lost.
     /// </summary>
-    public void SyncFromPianoRoll(IEnumerable<PianoRollNote> rollNotes, string action = "Editar en piano roll")
+    public void SyncFromPianoRoll(IEnumerable<PianoRollNote> rollNotes, string? action = null)
     {
         var incoming = rollNotes
             .Where(n => n.DurationMs > 0)
@@ -1831,7 +1832,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
                 p.First.Voice == p.Second.Voice))
             return;
 
-        PushUndo(action);
+        PushUndo(action ?? L.T("Editar en piano roll"));
         Notes = incoming;
         RebuildEvents();
         NotifyNotesChanged();
@@ -1853,12 +1854,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
             else if (folder is not null && Directory.Exists(folder))
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
             else
-                Notify("La carpeta de la canción ya no existe.", ToastKind.Error);
+                Notify(L.T("La carpeta de la canción ya no existe."), ToastKind.Error);
         }
         catch (Exception ex)
         {
             AppLog.Error("show folder", ex);
-            Notify("No se pudo abrir el Explorador: " + ex.Message, ToastKind.Error);
+            Notify(L.X("No se pudo abrir el Explorador: {0}", ex.Message), ToastKind.Error);
         }
     }
 
@@ -1883,6 +1884,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         };
         vm.Modified += MarkDirty;
         SeedInstrumentView(vm.Tracks, d => vm.ActiveDifficulty = d, t => vm.ActiveTrack = t, ms => vm.ScrollOffsetMs = ms);
+        if (_editFocus is { } want) vm.ActiveTrack = vm.Tracks.First(t => t.Instrument == want);
+        _editFocus = null;
         OpenInstrumentEditorRequested?.Invoke(vm);
     }
 

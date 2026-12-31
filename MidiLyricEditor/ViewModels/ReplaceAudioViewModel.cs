@@ -27,7 +27,7 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
     private AudioQualityReport? _oldQuality, _newQuality;
     private bool _isBusy;
     private bool _isDetecting;
-    private string _status = "Elige el audio nuevo: puede ser .ogg, .mp3, .wav, .flac o .m4a.";
+    private string _status = L.T("Elige el audio nuevo: puede ser .ogg, .mp3, .wav, .flac o .m4a.");
     private string _log = "";
 
     public ReplaceAudioViewModel(MainViewModel main)
@@ -51,7 +51,7 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
 
     /// <summary>Extensions offered in the file dialog.</summary>
     public static string Filter =>
-        "Audio (*.ogg;*.mp3;*.wav;*.flac;*.m4a;*.wma)|*.ogg;*.mp3;*.wav;*.flac;*.m4a;*.wma|Todos los archivos (*.*)|*.*";
+        L.T("Audio (*.ogg;*.mp3;*.wav;*.flac;*.m4a;*.wma)|*.ogg;*.mp3;*.wav;*.flac;*.m4a;*.wma|Todos los archivos (*.*)|*.*");
 
     // ── what the song has now ─────────────────────────────────────────
 
@@ -60,20 +60,20 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
         get
         {
             var files = _main.LoadedAudioPaths;
-            if (files.Length == 0) return "La canción no tiene audio cargado.";
+            if (files.Length == 0) return L.T("La canción no tiene audio cargado.");
             var names = string.Join(" + ", files.Select(Path.GetFileName));
             return $"{names}  ·  {MidiLyricService.FormatMs(_main.AudioDurationMs)}";
         }
     }
 
     public string CurrentExtra => _main.LoadedAudioPaths.Length > 1
-        ? $"Son {_main.LoadedAudioPaths.Length} pistas separadas: el audio nuevo (una mezcla) las sustituye a todas. Las antiguas se guardan en {SongAudioEditor.BackupFolder}."
-        : $"El archivo actual se guarda en {SongAudioEditor.BackupFolder} por si quieres volver atrás.";
+        ? L.F($"Son {_main.LoadedAudioPaths.Length} pistas separadas: el audio nuevo (una mezcla) las sustituye a todas. Las antiguas se guardan en {SongAudioEditor.BackupFolder}.")
+        : L.F($"El archivo actual se guarda en {SongAudioEditor.BackupFolder} por si quieres volver atrás.");
 
     // ── the new file ──────────────────────────────────────────────────
 
     public bool HasNew => _newAudio is not null;
-    public string NewName => _newAudio is null ? "(ningún archivo)" : Path.GetFileName(_newAudio);
+    public string NewName => _newAudio is null ? L.T("(ningún archivo)") : Path.GetFileName(_newAudio);
     public string NewInfo => _newAudio is null ? "" : $"{MidiLyricService.FormatMs(_newAudioMs)}  ·  {_newFormat}";
 
     /// <summary>Loads the chosen file and measures how it sits against the current audio.</summary>
@@ -81,7 +81,7 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
     {
         if (!AudioEdit.CanRead(path))
         {
-            Status = $"No se puede leer {Path.GetExtension(path)}. Usa .ogg, .mp3, .wav, .flac o .m4a.";
+            Status = L.F($"No se puede leer {Path.GetExtension(path)}. Usa .ogg, .mp3, .wav, .flac o .m4a.");
             return;
         }
         _newAudio = path;
@@ -92,11 +92,11 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
             using var reader = AudioEdit.OpenReader(path);
             _newAudioMs = reader.TotalTime.TotalMilliseconds;
             var format = reader.WaveFormat;
-            _newFormat = $"{format.SampleRate / 1000.0:0.#} kHz · {(format.Channels == 1 ? "mono" : "estéreo")} · {new FileInfo(path).Length / 1048576.0:0.0} MB";
+            _newFormat = $"{format.SampleRate / 1000.0:0.#} kHz · {(format.Channels == 1 ? L.T("mono") : L.T("estéreo"))} · {new FileInfo(path).Length / 1048576.0:0.0} MB";
         }
         catch (Exception ex)
         {
-            Status = "No se pudo leer el audio: " + ex.Message;
+            Status = L.X("No se pudo leer el audio: {0}", ex.Message);
             _newAudio = null;
         }
         // a file the game already plays is copied as it is (no loss): moving the chart is then better
@@ -136,12 +136,12 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
     public string OffsetLabel => $"{_offsetMs:+0;-0;0} ms";
 
     public string AlignInfo => _align is null
-        ? "Pulsa «Detectar» para comparar las dos grabaciones."
+        ? L.T("Pulsa «Detectar» para comparar las dos grabaciones.")
         : _align.Kind == RecordingKind.Different ? SongAudioEditor.Mismatch(_align.Kind)
         : _align.Kind == RecordingKind.Edited ? SongAudioEditor.Mismatch(_align.Kind) + " " + SectionsText
         : Math.Abs(_align.OffsetMs) < 10
-            ? $"Las dos empiezan igual ({_align.ConfidenceLabel}). No hace falta mover nada."
-            : $"El audio nuevo empieza {Math.Abs(_align.OffsetMs) / 1000.0:0.###} s {(_align.OffsetMs > 0 ? "más tarde" : "más pronto")} ({_align.ConfidenceLabel}).";
+            ? L.F($"Las dos empiezan igual ({_align.ConfidenceLabel}). No hace falta mover nada.")
+            : L.F($"El audio nuevo empieza {Math.Abs(_align.OffsetMs) / 1000.0:0.###} s {(_align.OffsetMs > 0 ? L.T("más tarde") : L.T("más pronto"))} ({_align.ConfidenceLabel}).");
 
     /// <summary>Which stretches line up and where, for a recording with something cut or added.</summary>
     private string SectionsText => string.Join("; ", (_align?.Sections ?? []).Select(s =>
@@ -154,15 +154,15 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
     {
         get
         {
-            if (_newQuality is not { } q) return _newAudio is null ? "" : "Revisando la calidad…";
+            if (_newQuality is not { } q) return _newAudio is null ? "" : L.T("Revisando la calidad…");
             var facts = new List<string>();
             if (q.Kbps > 0) facts.Add($"{q.Kbps} kbps");
-            facts.Add(q.CutoffHz is { } c ? $"agudos hasta {c / 1000:0.#} kHz" : "agudos completos");
+            facts.Add(q.CutoffHz is { } c ? L.F($"agudos hasta {c / 1000:0.#} kHz") : L.T("agudos completos"));
             facts.AddRange(q.Problems);
             facts.AddRange(q.Notes);
             string verdict = _oldQuality is not { } old ? ""
-                : old.WorseIn(q) is { Count: > 0 } worse ? "⚠ Peor que el actual: " + string.Join(", ", worse) + ". "
-                : q.WorseIn(old).Count > 0 ? "✓ Mejor que el actual. " : "Calidad parecida a la del actual. ";
+                : old.WorseIn(q) is { Count: > 0 } worse ? L.X("⚠ Peor que el actual: {0}. ", string.Join(", ", worse))
+                : q.WorseIn(old).Count > 0 ? L.T("✓ Mejor que el actual. ") : L.T("Calidad parecida a la del actual. ");
             return verdict + "(" + string.Join(" · ", facts) + ")";
         }
     }
@@ -185,7 +185,7 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
 
     public string DriftInfo => _align is not { HasDrift: true }
         ? ""
-        : $"La grabación nueva va un {Math.Abs(_align.DriftPercent):0.###} % más {(_align.DriftPercent > 0 ? "lenta" : "rápida")}: sin corregirlo se desincroniza hacia el final.";
+        : L.F($"La grabación nueva va un {Math.Abs(_align.DriftPercent):0.###} % más {(_align.DriftPercent > 0 ? L.T("lenta") : L.T("rápida"))}: sin corregirlo se desincroniza hacia el final.");
 
     /// <summary>Stretch the new audio so it runs at the speed of the old master.</summary>
     public bool FixSpeed
@@ -207,7 +207,7 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
     {
         if (_newAudio is null) return;
         IsDetecting = true;
-        Status = "Comparando las dos grabaciones…";
+        Status = L.T("Comparando las dos grabaciones…");
         try
         {
             var reference = _main.LoadedAudioPaths.ToList();
@@ -230,16 +230,16 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
             if (Math.Abs(result.DriftPercent) >= 1) MoveChart = false;
             _fixSpeed = result.HasDrift;
             Status = result.Kind is RecordingKind.Different or RecordingKind.Edited
-                ? "Las dos grabaciones no cuadran enteras: elige otro archivo o confirma que lo quieres igualmente."
-                : result.Kind == RecordingKind.Same ? "Comparación hecha: las dos grabaciones cuadran de principio a fin."
+                ? L.T("Las dos grabaciones no cuadran enteras: elige otro archivo o confirma que lo quieres igualmente.")
+                : result.Kind == RecordingKind.Same ? L.T("Comparación hecha: las dos grabaciones cuadran de principio a fin.")
                 : result.Confidence < 0.2
-                ? "El resultado es poco fiable: repróducelo y ajusta los milisegundos a mano si hace falta."
-                : "Comparación hecha.";
+                ? L.T("El resultado es poco fiable: repróducelo y ajusta los milisegundos a mano si hace falta.")
+                : L.T("Comparación hecha.");
         }
         catch (Exception ex)
         {
             AppLog.Error("align audio", ex);
-            Status = "No se pudieron comparar: " + ex.Message;
+            Status = L.X("No se pudieron comparar: {0}", ex.Message);
         }
         finally
         {
@@ -288,15 +288,15 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
             if (_newAudio is null) return "";
             bool copy = _moveChart && Playable(_newAudio);
             if (copy && FixSpeed && HasDrift)
-                return $"Se copia tal cual (sin recodificar) y el chart se mueve {_offsetMs:+0;-0;0} ms y ajusta su tempo ({_align!.DriftPercent:+0.###;-0.###} %) para seguirlo.";
+                return L.F($"Se copia tal cual (sin recodificar) y el chart se mueve {_offsetMs:+0;-0;0} ms y ajusta su tempo ({_align!.DriftPercent:+0.###;-0.###} %) para seguirlo.");
             if (copy)
                 return Math.Abs(_offsetMs) < 0.5
-                    ? "Se copia tal cual, sin recodificar: calidad idéntica al archivo original."
-                    : $"Se copia tal cual (sin recodificar) y el chart entero se mueve {_offsetMs:+0;-0} ms.";
-            var reason = Playable(_newAudio) ? "se recodifica a .ogg" : $"{Path.GetExtension(_newAudio)} no lo lee el juego: se convierte a .ogg";
+                    ? L.T("Se copia tal cual, sin recodificar: calidad idéntica al archivo original.")
+                    : L.F($"Se copia tal cual (sin recodificar) y el chart entero se mueve {_offsetMs:+0;-0} ms.");
+            var reason = Playable(_newAudio) ? L.T("se recodifica a .ogg") : L.F($"{Path.GetExtension(_newAudio)} no lo lee el juego: se convierte a .ogg");
             return _moveChart
-                ? $"{reason} y el chart se mueve {_offsetMs:+0;-0} ms."
-                : $"{reason} {(Math.Abs(_offsetMs) < 0.5 ? "sin recortar nada" : _offsetMs > 0 ? $"quitándole {_offsetMs / 1000.0:0.###} s del principio" : $"añadiéndole {-_offsetMs / 1000.0:0.###} s de silencio al principio")}; el chart no se toca.";
+                ? L.F($"{reason} y el chart se mueve {_offsetMs:+0;-0} ms.")
+                : L.F($"{reason} {(Math.Abs(_offsetMs) < 0.5 ? L.T("sin recortar nada") : _offsetMs > 0 ? L.F($"quitándole {_offsetMs / 1000.0:0.###} s del principio") : L.F($"añadiéndole {-_offsetMs / 1000.0:0.###} s de silencio al principio"))}; el chart no se toca.");
         }
     }
 
@@ -308,7 +308,7 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
         set { _quality = Math.Clamp(value, 0, 2); OnPropertyChanged(); }
     }
 
-    public string[] QualityNames { get; } = ["Normal (~130 kbps)", "Alta (~160 kbps)", "Sin pérdida (.wav, ocupa mucho)"];
+    public string[] QualityNames { get; } = ["Normal (~130 kbps)", L.T("Alta (~160 kbps)"), L.T("Sin pérdida (.wav, ocupa mucho)")];
 
     /// <summary>The .ogg quality asked for; index 2 writes .wav and this is not used.</summary>
     private float QualityValue => _quality == 0 ? 0.4f : AudioEdit.MaxQuality;
@@ -326,11 +326,11 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
             double chartEnd = _main.LastNoteMs;
             double audioEnd = _moveChart ? _newAudioMs + Math.Min(0, _offsetMs) : _newAudioMs - _offsetMs;
             if (chartEnd > 0 && audioEnd > 0 && chartEnd > audioEnd + 500)
-                lines.Add($"El audio nuevo se queda {(chartEnd - audioEnd) / 1000.0:0.#} s corto: las últimas notas quedarían sin música.");
+                lines.Add(L.F($"El audio nuevo se queda {(chartEnd - audioEnd) / 1000.0:0.#} s corto: las últimas notas quedarían sin música."));
             if (_moveChart && _offsetMs < 0 && _main.FirstNoteMs < -_offsetMs)
-                lines.Add("Al mover el chart hacia atrás se perderían las primeras notas: mejor ajusta el audio.");
+                lines.Add(L.T("Al mover el chart hacia atrás se perderían las primeras notas: mejor ajusta el audio."));
             if (_main.LoadedAudioPaths.Length > 1)
-                lines.Add($"Se sustituyen las {_main.LoadedAudioPaths.Length} pistas separadas por esta mezcla.");
+                lines.Add(L.F($"Se sustituyen las {_main.LoadedAudioPaths.Length} pistas separadas por esta mezcla."));
             return string.Join(Environment.NewLine, lines);
         }
     }
@@ -350,8 +350,8 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
         if (!_main.SaveBeforeFileWork()) return;
 
         IsBusy = true;
-        Status = "Sustituyendo el audio…";
-        Append($"Audio nuevo: {_newAudio}");
+        Status = L.T("Sustituyendo el audio…");
+        Append(L.F($"Audio nuevo: {_newAudio}"));
         try
         {
             _main.ReleaseAudioFiles();
@@ -370,13 +370,13 @@ public sealed class ReplaceAudioViewModel : INotifyPropertyChanged
 
             _main.ReloadSongFromDisk();
             foreach (var line in report.Lines) Append(line);
-            _main.Notify("Audio sustituido  ·  " + report.Summary, ToastKind.Success);
+            _main.Notify(L.X("Audio sustituido  ·  {0}", report.Summary), ToastKind.Success);
             Finished?.Invoke();
         }
         catch (Exception ex)
         {
             AppLog.Error("replace audio", ex);
-            Status = "No se pudo sustituir el audio: " + ex.Message;
+            Status = L.X("No se pudo sustituir el audio: {0}", ex.Message);
             Append(Status);
             _main.ReloadSongFromDisk();
         }

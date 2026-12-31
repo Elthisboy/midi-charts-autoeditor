@@ -1,18 +1,19 @@
 <Window x:Class="MidiLyricEditor.PhraseEditorWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:MidiLyricEditor.Services"
         xmlns:vm="clr-namespace:MidiLyricEditor.ViewModels"
-        Title="Letra por frases — traducir / escribir"
+        Title="{l:T 'Letra por frases — traducir / escribir'}"
         Height="720" Width="1000"
         MinHeight="420" MinWidth="720"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource Win.Bg}">
+        Background="{DynamicResource Win.Bg}"
+        Foreground="{DynamicResource Text.Fg}" FontFamily="{StaticResource UiFont}" FontSize="{StaticResource T.Note}" UseLayoutRounding="True">
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <Style x:Key="RowText" TargetType="TextBox" BasedOn="{StaticResource TbTextBox}">
-            <Setter Property="FontFamily" Value="Segoe UI" />
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+            <Setter Property="FontSize" Value="{StaticResource T.Body}" />
             <Setter Property="Padding" Value="8,6" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
         </Style>
@@ -21,55 +22,55 @@
     <DockPanel>
 
         <!-- ── Toolbar ─────────────────────────────────────────────── -->
-        <ToolBarTray DockPanel.Dock="Top" Background="{StaticResource Toolbar.Bg}" IsLocked="True">
+        <ToolBarTray DockPanel.Dock="Top" Background="{DynamicResource Toolbar.Bg}" IsLocked="True">
             <ToolBar Band="0" BandIndex="0" Style="{StaticResource EditorToolbar}">
-                <TextBlock Text="Voz:" Style="{StaticResource TbLabel}" />
-                <ToggleButton Content="V0" IsChecked="{Binding IsV0, Mode=TwoWay}" Style="{StaticResource TbToggle}" Foreground="#00B4FF" ToolTip="Voz principal (PART VOCALS)" />
-                <ToggleButton Content="V1" IsChecked="{Binding IsV1, Mode=TwoWay}" Style="{StaticResource TbToggle}" Foreground="#FF5050" ToolTip="Armonía 1 (HARM1)" />
-                <ToggleButton Content="V2" IsChecked="{Binding IsV2, Mode=TwoWay}" Style="{StaticResource TbToggle}" Foreground="#FFC832" ToolTip="Armonía 2 (HARM2)" />
-                <ToggleButton Content="V3" IsChecked="{Binding IsV3, Mode=TwoWay}" Style="{StaticResource TbToggle}" Foreground="#5ADC82" ToolTip="Armonía 3 (HARM3)" />
+                <TextBlock Text="{l:T 'Voz:'}" Style="{StaticResource TbLabel}" />
+                <ToggleButton Content="V0" IsChecked="{Binding IsV0, Mode=TwoWay}" Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V0}" ToolTip="{l:T 'Voz principal (PART VOCALS)'}" />
+                <ToggleButton Content="V1" IsChecked="{Binding IsV1, Mode=TwoWay}" Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V1}" ToolTip="{l:T 'Armonía 1 (HARM1)'}" />
+                <ToggleButton Content="V2" IsChecked="{Binding IsV2, Mode=TwoWay}" Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V2}" ToolTip="{l:T 'Armonía 2 (HARM2)'}" />
+                <ToggleButton Content="V3" IsChecked="{Binding IsV3, Mode=TwoWay}" Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V3}" ToolTip="{l:T 'Armonía 3 (HARM3)'}" />
                 <Separator Style="{StaticResource TbSep}" />
-                <TextBlock Text="Silabear:" Style="{StaticResource TbLabel}" />
-                <ToggleButton Content="Español" IsChecked="{Binding IsSpanish, Mode=TwoWay}" Style="{StaticResource TbToggle}" MinWidth="62"
-                              ToolTip="Divide las palabras con las reglas del español (diptongos, hiatos, grupos inseparables)" />
-                <ToggleButton Content="Inglés" IsChecked="{Binding IsEnglish, Mode=TwoWay}" Style="{StaticResource TbToggle}" MinWidth="56"
-                              ToolTip="Divide con reglas del inglés (o-pen, moth-er, ta-ble, «time» una sola sílaba). Es una aproximación: revisa las palabras raras." />
-                <ToggleButton Content="Manual" IsChecked="{Binding IsManual, Mode=TwoWay}" Style="{StaticResource TbToggle}" MinWidth="60"
-                              ToolTip="Solo se divide donde tú pongas guiones (beau-ti-ful)" />
+                <TextBlock Text="{l:T 'Silabear:'}" Style="{StaticResource TbLabel}" />
+                <ToggleButton Content="{l:T 'Español'}" IsChecked="{Binding IsSpanish, Mode=TwoWay}" Style="{StaticResource TbToggle}" MinWidth="62"
+                              ToolTip="{l:T 'Divide las palabras con las reglas del español (diptongos, hiatos, grupos inseparables)'}" />
+                <ToggleButton Content="{l:T 'Inglés'}" IsChecked="{Binding IsEnglish, Mode=TwoWay}" Style="{StaticResource TbToggle}" MinWidth="56"
+                              ToolTip="{l:T 'Divide con reglas del inglés (o-pen, moth-er, ta-ble, «time» una sola sílaba). Es una aproximación: revisa las palabras raras.'}" />
+                <ToggleButton Content="{l:T 'Manual'}" IsChecked="{Binding IsManual, Mode=TwoWay}" Style="{StaticResource TbToggle}" MinWidth="60"
+                              ToolTip="{l:T 'Solo se divide donde tú pongas guiones (beau-ti-ful)'}" />
                 <Separator Style="{StaticResource TbSep}" />
-                <Button Command="{Binding PasteAllCommand}" Style="{StaticResource TbBtn}" ToolTip="Pega la letra completa: una línea por frase">
+                <Button Command="{Binding PasteAllCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Pega la letra completa: una línea por frase'}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE77F;" Style="{StaticResource IconText}" />
-                        <TextBlock Text="Pegar letra completa…" />
+                        <TextBlock Text="{l:T 'Pegar letra completa…'}" />
                     </StackPanel>
                 </Button>
-                <Button Command="{Binding ApplyAllCommand}" Style="{StaticResource TbBtn}" ToolTip="Aplica todas las frases modificadas a las notas">
+                <Button Command="{Binding ApplyAllCommand}" Style="{StaticResource PrimaryBtn}" ToolTip="{l:T 'Aplica todas las frases modificadas a las notas'}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE73E;" Style="{StaticResource IconText}" />
-                        <TextBlock Text="Aplicar todo" />
+                        <TextBlock Text="{l:T 'Aplicar todo'}" />
                     </StackPanel>
                 </Button>
-                <Button Content="↩ Deshacer" Command="{Binding UndoCommand}" Style="{StaticResource TbBtn}" ToolTip="Deshace el último cambio en la canción" />
+                <Button Content="{l:T 'Deshacer'}" Command="{Binding UndoCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Deshace el último cambio en la canción'}" />
                 <Separator Style="{StaticResource TbSep}" />
-                <Button Content="Regenerar frases" Command="{Binding RegenerateCommand}" Style="{StaticResource TbBtn}"
-                        ToolTip="Vuelve a agrupar las notas en frases por silencios (útil tras grabar notas nuevas)" />
-                <Button Content="Recargar" Command="{Binding ReloadCommand}" Style="{StaticResource TbBtn}" ToolTip="Vuelve a leer las notas de la canción" />
+                <Button Content="{l:T 'Regenerar frases'}" Command="{Binding RegenerateCommand}" Style="{StaticResource TbBtn}"
+                        ToolTip="{l:T 'Vuelve a agrupar las notas en frases por silencios (útil tras grabar notas nuevas)'}" />
+                <Button Content="{l:T 'Recargar'}" Command="{Binding ReloadCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Vuelve a leer las notas de la canción'}" />
             </ToolBar>
         </ToolBarTray>
 
         <!-- ── Status ──────────────────────────────────────────────── -->
         <StatusBar DockPanel.Dock="Bottom" Style="{StaticResource EditorStatusBar}">
             <StatusBarItem>
-                <TextBlock Text="{Binding Summary}" Style="{StaticResource StatusValue}" FontFamily="Segoe UI" />
+                <TextBlock Text="{Binding Summary}" Style="{StaticResource StatusValue}" />
             </StatusBarItem>
         </StatusBar>
 
         <!-- ── Help strip ──────────────────────────────────────────── -->
-        <Border DockPanel.Dock="Top" Background="#161A2E" BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,0,1" Padding="14,8">
-            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Text.Dim}" FontSize="12">
-                <Run Text="Escribe la nueva letra de cada frase (por ejemplo la traducción). Al aplicar, las sílabas se reparten sobre las notas de la frase: si hay más sílabas que notas se dividen las notas más largas; si hay menos, se unen las más cortas." />
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Panel.Bg}" BorderBrush="{DynamicResource Panel.Border}" BorderThickness="0,0,0,1" Padding="14,8">
+            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Text.Dim}" FontSize="{StaticResource T.Note}">
+                <Run Text="{l:T 'Escribe la letra nueva de cada frase. Al aplicarla, las sílabas se reparten entre las notas: si sobran notas se unen y si faltan se dividen.'}" />
                 <LineBreak />
-                <Run Text="Guiones = división manual (co-ra-zón). Tokens especiales: + (ligado), # (hablado). Luego afina tiempos y tonos en el piano roll." />
+                <Run Text="{l:T 'Un guion separa sílabas (co-ra-zón), + alarga la anterior y # es hablado.'}" />
             </TextBlock>
         </Border>
 
@@ -78,8 +79,7 @@
             <ItemsControl ItemsSource="{Binding Rows}" Margin="8">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:PhraseRowViewModel}">
-                        <Border Background="{StaticResource Panel.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="1"
-                                CornerRadius="6" Padding="10,8" Margin="0,0,0,6">
+                        <Border BorderBrush="{DynamicResource Panel.Border}" BorderThickness="0,0,0,1" Padding="10,10">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="42" />
@@ -92,12 +92,12 @@
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
 
-                                <TextBlock Grid.Row="0" Grid.RowSpan="3" Text="{Binding Number}" FontSize="18" FontWeight="SemiBold"
-                                           Foreground="{StaticResource Text.Dim}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                                <TextBlock Grid.Row="0" Grid.RowSpan="3" Text="{Binding Number}" FontSize="{StaticResource T.Title}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Text.Dim}" VerticalAlignment="Top" Margin="0,2,0,0" />
 
                                 <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,4">
-                                    <TextBlock Text="{Binding TimeLabel}" FontFamily="Consolas" FontSize="11" Foreground="{StaticResource Text.Faint}" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding Original}" FontSize="13" Foreground="{StaticResource Text.Dim}" Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding TimeLabel}" FontSize="{StaticResource T.Note}" Foreground="{DynamicResource Text.Faint}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Original}" FontSize="{StaticResource T.Body}" Foreground="{DynamicResource Text.Dim}" Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
 
                                 <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource RowText}"
@@ -105,13 +105,13 @@
                                          ToolTip="{Binding Preview}" />
 
                                 <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,4,0,0">
-                                    <TextBlock Text="{Binding CountLabel}" FontSize="11" Foreground="{StaticResource Text.Dim}" />
-                                    <TextBlock Text="{Binding Status}" FontSize="11" Foreground="#7FE0A0" Margin="14,0,0,0" />
+                                    <TextBlock Text="{Binding CountLabel}" FontSize="{StaticResource T.Note}" Foreground="{DynamicResource Text.Dim}" />
+                                    <TextBlock Text="{Binding Status}" FontSize="{StaticResource T.Note}" Foreground="{DynamicResource Text.Ok}" Margin="14,0,0,0" />
                                 </StackPanel>
 
                                 <StackPanel Grid.Row="0" Grid.RowSpan="3" Grid.Column="2" Orientation="Vertical" Margin="10,0,0,0" VerticalAlignment="Center">
-                                    <Button Content="&#xE768;" Command="{Binding PlayCommand}" Style="{StaticResource IconBtn}" ToolTip="Escuchar esta frase" Margin="0,0,0,4" />
-                                    <Button Content="Aplicar" Command="{Binding ApplyCommand}" Style="{StaticResource TbBtn}" ToolTip="Escribe esta letra en las notas de la frase" />
+                                    <Button Content="&#xE768;" Command="{Binding PlayCommand}" Style="{StaticResource IconBtn}" ToolTip="{l:T 'Escuchar esta frase'}" Margin="0,0,0,4" />
+                                    <Button Content="{l:T 'Aplicar'}" Command="{Binding ApplyCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Escribe esta letra en las notas de la frase'}" />
                                 </StackPanel>
                             </Grid>
                         </Border>

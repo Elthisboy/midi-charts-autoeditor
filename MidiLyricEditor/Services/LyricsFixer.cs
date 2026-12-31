@@ -6,7 +6,7 @@ namespace MidiLyricEditor.Services;
 /// <summary>One change made by <see cref="LyricsFixer"/>: <see cref="Line"/> is the 0-based line of the original text.</summary>
 public sealed record LyricFix(int Line, string From, string To)
 {
-    public string Label => To.Length == 0 ? $"Línea {Line + 1}: quitado «{From}»" : $"Línea {Line + 1}: «{From}» → «{To}»";
+    public string Label => To.Length == 0 ? L.F($"Línea {Line + 1}: quitado «{From}»") : L.F($"Línea {Line + 1}: «{From}» → «{To}»");
 }
 
 public sealed record LyricsFixResult(string Text, IReadOnlyList<LyricFix> Changes)

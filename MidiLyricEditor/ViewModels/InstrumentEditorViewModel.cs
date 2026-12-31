@@ -92,8 +92,8 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
         CopyCommand              = new RelayCommand(CopySelected,      AnySelected);
         PasteCommand             = new RelayCommand(Paste,             () => _clipboard.Count > 0);
         SelectAllCommand         = new RelayCommand(SelectAll);
-        ToggleHopoCommand        = new RelayCommand(() => { int n = ToggleFlag(x => x.IsHopo  = !x.IsHopo);  if (n > 0) SetStatus($"HOPO cambiado en {Count(n)}"); },  AnySelected);
-        ToggleGhostCommand       = new RelayCommand(() => { int n = ToggleFlag(x => x.IsGhost = !x.IsGhost); if (n > 0) SetStatus($"Nota fantasma cambiada en {Count(n)}"); }, AnySelected);
+        ToggleHopoCommand        = new RelayCommand(() => { int n = ToggleFlag(x => x.IsHopo  = !x.IsHopo);  if (n > 0) SetStatus(L.F($"HOPO cambiado en {Count(n)}")); },  AnySelected);
+        ToggleGhostCommand       = new RelayCommand(() => { int n = ToggleFlag(x => x.IsGhost = !x.IsGhost); if (n > 0) SetStatus(L.F($"Nota fantasma cambiada en {Count(n)}")); }, AnySelected);
         SetEasyCommand           = new RelayCommand(() => ActiveDifficulty = Difficulty.Easy);
         SetMediumCommand         = new RelayCommand(() => ActiveDifficulty = Difficulty.Medium);
         SetHardCommand           = new RelayCommand(() => ActiveDifficulty = Difficulty.Hard);
@@ -206,7 +206,7 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
     private void LoadWaveform()
     {
         var path = ActiveTrack is { } t ? InstrumentAudio.WaveformPathFor(t.Instrument, _audioPaths) : _audioPaths.FirstOrDefault();
-        if (path is null) { Waveform = null; WaveformLabel = "sin audio"; _waveformPath = null; return; }
+        if (path is null) { Waveform = null; WaveformLabel = L.T("sin audio"); _waveformPath = null; return; }
         if (path == _waveformPath && _waveform is not null) return;
         _waveformPath = path;
         WaveformLabel = System.IO.Path.GetFileName(path);
@@ -237,7 +237,7 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
         }
         track.Phrases.Add(new InstrumentPhrase { Kind = kind, StartMs = s, EndMs = e });
         RaiseSelectionCommands();
-        SetStatus($"{(kind == PhraseKind.StarPower ? "★ Star Power" : "Solo")} de {At(s)} a {At(e)} · {Count(sel.Count)}");
+        SetStatus(L.F($"{(kind == PhraseKind.StarPower ? "★ Star Power" : "Solo")} de {At(s)} a {At(e)} · {Count(sel.Count)}"));
         Modified?.Invoke();
     }
 
@@ -253,7 +253,7 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
         foreach (var old in track.Phrases.Where(p => p.Kind == PhraseKind.DrumFill && p.Overlaps(down - beat, down)).ToList()) track.Phrases.Remove(old);
         track.Phrases.Add(new InstrumentPhrase { Kind = PhraseKind.DrumFill, StartMs = down - beat, EndMs = down });
         RaiseSelectionCommands();
-        SetStatus($"Relleno de batería justo antes de {At(down)}");
+        SetStatus(L.F($"Relleno de batería justo antes de {At(down)}"));
         Modified?.Invoke();
     }
 
@@ -265,7 +265,7 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
         PushUndo();
         foreach (var p in hit) track.Phrases.Remove(p);
         RaiseSelectionCommands();
-        SetStatus(hit.Count == 1 ? $"Marca quitada en {At(_currentTimeMs)}" : $"{hit.Count} marcas quitadas en {At(_currentTimeMs)}");
+        SetStatus(hit.Count == 1 ? L.F($"Marca quitada en {At(_currentTimeMs)}") : L.F($"{hit.Count} marcas quitadas en {At(_currentTimeMs)}"));
         Modified?.Invoke();
     }
 
@@ -291,9 +291,7 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
             fills = planned.Count;
         }
         RaiseSelectionCommands();
-        SetStatus($"★ Auto en {track.Name}: {sp.Count} frases de Star Power"
-                  + (fills > 0 ? $" y {fills} rellenos" : "")
-                  + (solos.Count > 0 ? $" (respetando {solos.Count} solos marcados)" : ""));
+        SetStatus(L.X("★ Auto en {0}: {1} frases de Star Power{2}{3}", track.Name, sp.Count, fills > 0 ? L.F($" y {fills} rellenos") : "", solos.Count > 0 ? L.F($" (respetando {solos.Count} solos marcados)") : ""));
         Modified?.Invoke();
     }
 
@@ -319,8 +317,7 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
 
     // ── Status line: what the last action did, then back to the hints ──
 
-    private const string Hints = "Clic: añadir · arrastrar: mover/alargar · Ctrl+clic: selección múltiple · " +
-                                 "Shift+arrastrar: caja · clic derecho: borrar · F1: atajos";
+    private static string Hints => L.T("Clic: añadir · arrastrar: mover/alargar · Ctrl+clic: selección múltiple · Shift+arrastrar: caja · clic derecho: borrar · F1: atajos");
 
     /// <summary>What the status bar shows: the last action, or the hints when there is nothing to say.</summary>
     public string StatusText => _status.Length > 0 ? _status : Hints;
@@ -339,7 +336,7 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
     }
 
     private static string At(double ms) => StarPowerPlanner.FormatTime(ms);
-    private static string Count(int n) => n == 1 ? "1 nota" : $"{n} notas";
+    private static string Count(int n) => n == 1 ? L.T("1 nota") : L.F($"{n} notas");
 
     // ── Audio levels (shared mixer: the same state as the mixer window) ──
 
@@ -504,7 +501,7 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
         if (!_highway3D || _editingIn2D) return;
         _editingIn2D = true;
         RaiseHighway3D();
-        SetStatus("Editando en la autopista 2D · ▶ (Espacio), F7 o la casilla «3D» vuelven a la vista 3D");
+        SetStatus(L.T("Editando en la autopista 2D · ▶ (Espacio), F7 o la casilla «3D» vuelven a la vista 3D"));
     }
 
     /// <summary>Back to 3D after editing in 2D (playback starts, or F7 / the checkbox).</summary>
@@ -812,7 +809,7 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
         _redoStack.Push(TakeSnapshot());
         RestoreSnapshot(_undoStack.Pop());
         RaiseUndoRedo();
-        SetStatus("Deshecho");
+        SetStatus(L.T("Deshecho"));
         Modified?.Invoke();
     }
 
@@ -822,7 +819,7 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
         _undoStack.Push(TakeSnapshot());
         RestoreSnapshot(_redoStack.Pop());
         RaiseUndoRedo();
-        SetStatus("Rehecho");
+        SetStatus(L.T("Rehecho"));
         Modified?.Invoke();
     }
 
@@ -890,7 +887,7 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
         if (ActiveTrack is null) return;
         foreach (var n in ActiveTrack.Notes) n.IsSelected = true;
         RaiseSelectionCommands();
-        SetStatus($"{Count(ActiveTrack.Notes.Count)} seleccionadas en {ActiveTrack.Name}");
+        SetStatus(L.F($"{Count(ActiveTrack.Notes.Count)} seleccionadas en {ActiveTrack.Name}"));
     }
 
     public void DeleteSelected()
@@ -904,7 +901,7 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
                 track.Notes.Remove(n);
                 gone++;
             }
-        SetStatus($"{Count(gone)} borradas · Ctrl+Z deshace");
+        SetStatus(L.F($"{Count(gone)} borradas · Ctrl+Z deshace"));
     }
 
     /// <summary>Flips a flag on the selected notes; returns how many changed.</summary>
@@ -984,7 +981,7 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
             c.IsSelected = true;
             ActiveTrack.Notes.Add(c);
         }
-        SetStatus($"{Count(selected.Count)} duplicadas a partir de {At(first + offset)}");
+        SetStatus(L.F($"{Count(selected.Count)} duplicadas a partir de {At(first + offset)}"));
     }
 
     public void CopySelected()
@@ -992,7 +989,7 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
         if (ActiveTrack is null) return;
         _clipboard = ActiveTrack.Notes.Where(n => n.IsSelected).Select(n => n.Clone()).ToList();
         (PasteCommand as RelayCommand)?.RaiseCanExecuteChanged();
-        if (_clipboard.Count > 0) SetStatus($"{Count(_clipboard.Count)} copiadas · Ctrl+V las pega en el cursor");
+        if (_clipboard.Count > 0) SetStatus(L.F($"{Count(_clipboard.Count)} copiadas · Ctrl+V las pega en el cursor"));
     }
 
     /// <summary>Pastes at the playhead (snapped), selecting the pasted notes.</summary>
@@ -1012,7 +1009,7 @@ public partial class InstrumentEditorViewModel : INotifyPropertyChanged
             c.IsSelected = true;
             ActiveTrack.Notes.Add(c);
         }
-        SetStatus($"{Count(_clipboard.Count)} pegadas en {At(SnapTime(_currentTimeMs))}");
+        SetStatus(L.F($"{Count(_clipboard.Count)} pegadas en {At(SnapTime(_currentTimeMs))}"));
     }
 
     // ── Hit animation (highway) ───────────────────────────────────────

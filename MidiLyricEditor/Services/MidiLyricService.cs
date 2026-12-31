@@ -119,13 +119,13 @@ public class MidiLyricService
 
     public long MsToTicks(double ms)
     {
-        if (_midiFile is null) throw new InvalidOperationException("No MIDI file loaded.");
+        if (_midiFile is null) throw new InvalidOperationException(L.T("No MIDI file loaded."));
         return MidiTime.MsToTicks(_midiFile.GetTempoMap(), ms);
     }
 
     public double TicksToMs(long ticks)
     {
-        if (_midiFile is null) throw new InvalidOperationException("No MIDI file loaded.");
+        if (_midiFile is null) throw new InvalidOperationException(L.T("No MIDI file loaded."));
         return TimeConverter.ConvertTo<MetricTimeSpan>(ticks, _midiFile.GetTempoMap()).TotalMicroseconds / 1000.0;
     }
 
@@ -138,7 +138,7 @@ public class MidiLyricService
             || !int.TryParse(parts[1], out var seconds)
             || !int.TryParse(parts[2], out var millis))
         {
-            throw new FormatException($"Invalid time format: '{formatted}'. Expected M:SS.mmm");
+            throw new FormatException(L.F($"Invalid time format: '{formatted}'. Expected M:SS.mmm"));
         }
         return MsToTicks(minutes * 60_000.0 + seconds * 1000.0 + millis);
     }
@@ -252,7 +252,7 @@ public class MidiLyricService
     public void ApplyVocals(IReadOnlyList<VocalNote> notes, IReadOnlyList<VocalPhrase>? phrases = null,
                             IReadOnlySet<VoiceId>? deletedVoices = null, IReadOnlyList<VocalPhrase>? overdrive = null)
     {
-        if (_midiFile is null) throw new InvalidOperationException("No MIDI file loaded.");
+        if (_midiFile is null) throw new InvalidOperationException(L.T("No MIDI file loaded."));
         _overdriveToWrite = overdrive;
 
         var byVoice = notes.GroupBy(n => n.Voice).ToDictionary(g => g.Key, g => g.ToList());
@@ -430,7 +430,7 @@ public class MidiLyricService
     /// <summary>Writes the in-memory file to disk. Creates a .bak of the target first.</summary>
     public void Write(string? outputPath = null)
     {
-        if (_midiFile is null) throw new InvalidOperationException("No MIDI file loaded.");
+        if (_midiFile is null) throw new InvalidOperationException(L.T("No MIDI file loaded."));
         var savePath = outputPath ?? _filePath!;
 
         if (System.IO.File.Exists(savePath))
@@ -447,7 +447,7 @@ public class MidiLyricService
     /// <summary>Writes the file somewhere else (export) without changing which file is "open".</summary>
     public void WriteCopy(string outputPath)
     {
-        if (_midiFile is null) throw new InvalidOperationException("No MIDI file loaded.");
+        if (_midiFile is null) throw new InvalidOperationException(L.T("No MIDI file loaded."));
         PinTrackNames(_midiFile);
         _midiFile.Write(outputPath, overwriteFile: true, settings: WritingSettings);
     }

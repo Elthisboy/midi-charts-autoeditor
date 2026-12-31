@@ -37,17 +37,17 @@ public sealed class PianoRollControl : FrameworkElement
     private const double ClickTolerance  = 4.0;
 
     // ── Frozen resources ──────────────────────────────────────────────
-    private static readonly Brush BgBrush         = FB(Color.FromRgb(18, 20, 28));
-    private static readonly Brush WhiteRowBrush   = FB(Color.FromRgb(28, 30, 42));
-    private static readonly Brush BlackRowBrush   = FB(Color.FromRgb(22, 24, 34));
+    private static readonly Brush BgBrush         = FB(Color.FromRgb(19, 19, 18));
+    private static readonly Brush WhiteRowBrush   = FB(Color.FromRgb(31, 31, 29));
+    private static readonly Brush BlackRowBrush   = FB(Color.FromRgb(25, 25, 23));
     private static readonly Brush RangeRowBrush   = FB(Color.FromArgb(18, 80, 160, 255));
-    private static readonly Brush PianoBgBrush    = FB(Color.FromRgb(32, 32, 42));
+    private static readonly Brush PianoBgBrush    = FB(Color.FromRgb(34, 33, 31));
     private static readonly Brush WhiteKeyBrush   = FB(Color.FromRgb(222, 222, 212));
-    private static readonly Brush BlackKeyBrush   = FB(Color.FromRgb(28, 28, 36));
-    private static readonly Brush PianoLabelBrush = FB(Color.FromRgb(90, 110, 150));
-    private static readonly Brush RulerBgBrush    = FB(Color.FromRgb(24, 26, 36));
-    private static readonly Brush RulerLabelBrush = FB(Color.FromRgb(150, 165, 200));
-    private static readonly Brush PlayheadBrush   = FB(Color.FromRgb(255, 210, 0));
+    private static readonly Brush BlackKeyBrush   = FB(Color.FromRgb(29, 29, 27));
+    private static readonly Brush PianoLabelBrush = FB(Color.FromRgb(111, 109, 103));
+    private static readonly Brush RulerBgBrush    = FB(Color.FromRgb(27, 27, 25));
+    private static readonly Brush RulerLabelBrush = FB(Color.FromRgb(168, 165, 156));
+    private static readonly Brush PlayheadBrush   = FB(Color.FromRgb(255, 90, 60));
     private static readonly Pen   GuidePen        = FP(new Pen(FB(Color.FromArgb(200, 120, 220, 255)), 1.0) { DashStyle = new DashStyle([4, 3], 0) });
     private const double EdgeZonePx = 28.0;     // dragging this close to an edge scrolls the view
     private const double MagnetPx   = 8.0;      // snap to another voice's note within this many pixels
@@ -56,23 +56,23 @@ public sealed class PianoRollControl : FrameworkElement
     private static readonly Brush LoopRulerActiveBrush  = FB(Color.FromArgb(90, 255, 200, 50));
     private static readonly Brush LoopRulerInactiveBrush= FB(Color.FromArgb(45, 200, 200, 100));
     private static readonly Brush RubberBrush     = FB(Color.FromArgb(40, 90, 150, 255));
-    private static readonly Brush GhostFill       = FB(Color.FromArgb(55, 200, 210, 255));
-    private static readonly Pen   GhostPen        = FP(new Pen(new SolidColorBrush(Color.FromArgb(120, 190, 200, 240)), 1));
+    private static readonly Brush GhostFill       = FB(Color.FromArgb(55, 216, 212, 202));
+    private static readonly Pen   GhostPen        = FP(new Pen(new SolidColorBrush(Color.FromArgb(120, 206, 202, 191)), 1));
     private static readonly Pen   PitchLeadPen    = FP(new Pen(new SolidColorBrush(Color.FromArgb(200, 120, 225, 255)), 2));
     private static readonly Pen   PitchBackPen    = FP(new Pen(new SolidColorBrush(Color.FromArgb(180, 255, 185, 90)), 2));
     private static readonly Brush PhraseBandBrush = FB(Color.FromArgb(70, 120, 200, 255));
     private static readonly Pen   PhraseEdgePen   = FP(new Pen(new SolidColorBrush(Color.FromArgb(190, 160, 215, 255)), 1.5));
-    private static readonly Brush PhraseStripBrush= FB(Color.FromRgb(20, 22, 32));
-    private static readonly Brush PhraseOtherBrush= FB(Color.FromArgb(90, 150, 170, 220));
+    private static readonly Brush PhraseStripBrush= FB(Color.FromRgb(23, 23, 21));
+    private static readonly Brush PhraseOtherBrush= FB(Color.FromArgb(90, 173, 170, 161));
 
-    private static readonly Pen SubGridPen  = FP(new Pen(new SolidColorBrush(Color.FromArgb(22, 100, 110, 140)), 1));
-    private static readonly Pen BeatPen     = FP(new Pen(new SolidColorBrush(Color.FromArgb(60, 130, 145, 175)), 1));
-    private static readonly Pen BarPen      = FP(new Pen(new SolidColorBrush(Color.FromArgb(120, 170, 190, 230)), 1));
-    private static readonly Pen RowPen      = FP(new Pen(new SolidColorBrush(Color.FromArgb(30, 100, 110, 130)), 1));
-    private static readonly Pen OctavePen   = FP(new Pen(new SolidColorBrush(Color.FromArgb(90, 150, 165, 200)), 1));
-    private static readonly Pen PianoSepPen = FP(new Pen(new SolidColorBrush(Color.FromArgb(60, 60, 65, 80)), 0.5));
-    private static readonly Pen StripSepPen = FP(new Pen(new SolidColorBrush(Color.FromArgb(120, 80, 90, 110)), 1.5));
-    private static readonly Pen PlayheadPen = FP(new Pen(new SolidColorBrush(Color.FromRgb(255, 210, 0)), 2));
+    private static readonly Pen SubGridPen  = FP(new Pen(new SolidColorBrush(Color.FromArgb(22, 113, 110, 105)), 1));
+    private static readonly Pen BeatPen     = FP(new Pen(new SolidColorBrush(Color.FromArgb(60, 147, 144, 137)), 1));
+    private static readonly Pen BarPen      = FP(new Pen(new SolidColorBrush(Color.FromArgb(120, 192, 189, 179)), 1));
+    private static readonly Pen RowPen      = FP(new Pen(new SolidColorBrush(Color.FromArgb(30, 111, 109, 104)), 1));
+    private static readonly Pen OctavePen   = FP(new Pen(new SolidColorBrush(Color.FromArgb(90, 168, 165, 156)), 1));
+    private static readonly Pen PianoSepPen = FP(new Pen(new SolidColorBrush(Color.FromArgb(60, 67, 65, 62)), 0.5));
+    private static readonly Pen StripSepPen = FP(new Pen(new SolidColorBrush(Color.FromArgb(120, 91, 89, 85)), 1.5));
+    private static readonly Pen PlayheadPen = FP(new Pen(new SolidColorBrush(Color.FromRgb(255, 90, 60)), 2));
     private static readonly Pen NoteBodyPen = FP(new Pen(new SolidColorBrush(Color.FromArgb(45, 255, 255, 255)), 1));
     private static readonly Pen NoteSelPen  = FP(new Pen(Brushes.White, 1.5));
     private static readonly Pen RubberPen   = FP(new Pen(new SolidColorBrush(Color.FromArgb(180, 120, 170, 255)), 1));
@@ -91,7 +91,7 @@ public sealed class PianoRollControl : FrameworkElement
 
     private static readonly bool[] IsBlackKey =
         { false, true, false, true, false, false, true, false, true, false, true, false };
-    private static readonly Typeface LabelType = new("Segoe UI");
+    private static readonly Typeface LabelType = new("Bahnschrift, Segoe UI");
 
     // ── ViewModel DP ──────────────────────────────────────────────────
 
@@ -250,9 +250,10 @@ public sealed class PianoRollControl : FrameworkElement
             DrawPitchCurve(dc, vm.PitchBacking, PitchBackPen, scrMs, pxMs, pxP, topP, w, h);
         }
 
-        // 4. Notes
+        // 4. Notes, the slides joined by the slope the game draws
         if (vm != null)
         {
+            DrawSlopes(dc, vm, scrMs, rightMs, pxMs, pxP, topP, w);
             foreach (var note in vm.Notes)
             {
                 if (!vm.IsNoteVisible(note)) continue;
@@ -406,6 +407,37 @@ public sealed class PianoRollControl : FrameworkElement
         }
         geo.Freeze();
         dc.DrawGeometry(null, pen, geo);
+    }
+
+    /// <summary>The line between a note and the «+» that carries it on, as the game's tube.</summary>
+    private static void DrawSlopes(DrawingContext dc, PianoRollViewModel vm, double scrMs, double rightMs, double pxMs, double pxP, int topP, double w)
+    {
+        const double AroundMs = 4000;
+        var near = vm.Notes.Where(n => n.EndMs > scrMs - AroundMs && n.StartMs < rightMs + AroundMs && vm.IsNoteVisible(n));
+        foreach (var voice in near.GroupBy(n => n.Voice))
+            foreach (var (p, x) in VocalSlides.Pairs(voice, n => n.StartMs, n => n.Lyric))
+            {
+                Rect a = NoteRect(p, topP, pxMs, pxP, scrMs), b = NoteRect(x, topP, pxMs, pxP, scrMs);
+                double x1 = Math.Min(a.Right, b.Left), x2 = Math.Max(a.Right, b.Left);
+                if (x2 < PianoStripWidth || x1 > w || (p.Pitch == x.Pitch && x2 - x1 < 1)) continue;
+                double half = Math.Max(1.5, a.Height / 2 - 1);
+                var geo = new StreamGeometry();
+                using (var g = geo.Open())
+                {
+                    Point from = new(x1, a.Top + a.Height / 2), to = new(x2, b.Top + b.Height / 2);
+                    var along = to - from;
+                    along.Normalize();
+                    var side = new Vector(-along.Y, along.X) * half;
+                    g.BeginFigure(from + side, true, true);
+                    g.LineTo(to + side, true, false);
+                    g.LineTo(to - side, true, false);
+                    g.LineTo(from - side, true, false);
+                }
+                geo.Freeze();
+                dc.PushClip(new RectangleGeometry(new Rect(PianoStripWidth, RulerHeight, Math.Max(0, w - PianoStripWidth), 1e5)));
+                dc.DrawGeometry(NoteFill(p), null, geo);
+                dc.Pop();
+            }
     }
 
     private static Rect NoteRect(PianoRollNote note, int topPitch, double pxMs, double pxPitch, double scrollMs)
@@ -832,11 +864,13 @@ public sealed class PianoRollControl : FrameworkElement
                 }
                 else
                     vm.CommitPhrases(_drag == DragMode.PhraseNew
-                        ? $"Frase nueva {MidiLyricEditor.Services.MidiLyricService.FormatMs(_dragPhrase.StartMs)}–{MidiLyricEditor.Services.MidiLyricService.FormatMs(_dragPhrase.EndMs)}"
-                        : $"Frase {MidiLyricEditor.Services.MidiLyricService.FormatMs(_dragPhrase.StartMs)}–{MidiLyricEditor.Services.MidiLyricService.FormatMs(_dragPhrase.EndMs)}");
+                        ? L.F($"Frase nueva {MidiLyricEditor.Services.MidiLyricService.FormatMs(_dragPhrase.StartMs)}–{MidiLyricEditor.Services.MidiLyricService.FormatMs(_dragPhrase.EndMs)}")
+                        : L.F($"Frase {MidiLyricEditor.Services.MidiLyricService.FormatMs(_dragPhrase.StartMs)}–{MidiLyricEditor.Services.MidiLyricService.FormatMs(_dragPhrase.EndMs)}"));
             }
             _dragPhrase = null;
         }
+        if (_drag == DragMode.MoveNote && vm != null && _moveGroup.Any(g => g.n.Pitch != g.pitch))
+            vm.EaseSlides(_moveGroup.Select(g => g.n).ToList());
         _drag = DragMode.None; _dragNote = null; _moveGroup = [];
         _edgeTimer.Stop(); _guideMs = -1; _guidePitch = -1;
         ReleaseMouseCapture();
@@ -861,7 +895,7 @@ public sealed class PianoRollControl : FrameworkElement
             if (PhraseHit(pt, out _, out _) is { } gone)
             {
                 vm.RemovePhraseObject(gone);
-                vm.CommitPhrases($"Frase borrada ({MidiLyricEditor.Services.MidiLyricService.FormatMs(gone.StartMs)})");
+                vm.CommitPhrases(L.F($"Frase borrada ({MidiLyricEditor.Services.MidiLyricService.FormatMs(gone.StartMs)})"));
                 InvalidateVisual();
             }
             e.Handled = true; return;
@@ -953,23 +987,21 @@ public sealed class PianoRollControl : FrameworkElement
         if (ViewModel is { } hv)
         {
             if (pt.X < PianoStripWidth) hv.HoverInfo = "";
-            else if (pt.Y < RulerTop) hv.HoverInfo = $"Regla · {MidiLyricEditor.Services.MidiLyricService.FormatMs(Math.Max(0, TimeAt(pt.X)))} · clic: ir aquí · Shift+arrastrar: loop";
+            else if (pt.Y < RulerTop) hv.HoverInfo = L.F($"Regla · {MidiLyricEditor.Services.MidiLyricService.FormatMs(Math.Max(0, TimeAt(pt.X)))} · clic: ir aquí · Shift+arrastrar: loop");
             else if (pt.Y < RulerHeight)
             {
                 var ph = PhraseHit(pt, out bool hl, out bool hr);
                 hv.HoverInfo = ph is null
-                    ? $"Frases de {MidiLyricEditor.Models.VoiceConfig.GetShortLabel(hv.PhraseVoice)} · arrastra aquí para crear una"
-                    : $"Frase {MidiLyricEditor.Services.MidiLyricService.FormatMs(ph.StartMs)}–{MidiLyricEditor.Services.MidiLyricService.FormatMs(ph.EndMs)}"
-                      + (hl || hr ? " · arrastrar: cambiar el borde" : " · arrastrar: mover · clic derecho: borrar");
+                    ? L.F($"Frases de {MidiLyricEditor.Models.VoiceConfig.GetShortLabel(hv.PhraseVoice)} · arrastra aquí para crear una")
+                    : L.X("Frase {0}–{1}{2}", MidiLyricEditor.Services.MidiLyricService.FormatMs(ph.StartMs), MidiLyricEditor.Services.MidiLyricService.FormatMs(ph.EndMs), hl || hr ? L.T(" · arrastrar: cambiar el borde") : L.T(" · arrastrar: mover · clic derecho: borrar"));
             }
             else
             {
                 var (hn, hp) = HitTest(pt);
                 hv.HoverInfo = hn is null
                     ? $"{MidiLyricEditor.Services.MidiLyricService.FormatMs(Math.Max(0, hv.SnapTime(TimeAt(pt.X))))} · {PianoRollViewModel.PitchName(Math.Clamp(PitchAt(pt.Y), BotMidiPitch, TopMidiPitch))}"
-                      + hv.Tool switch { RollTool.Draw => " · clic: nueva nota", RollTool.Pan => " · arrastrar: mover la vista", _ => " · arrastrar: seleccionar · rueda: desplazar" }
-                    : $"«{(hn.Lyric.Length > 0 ? hn.Lyric : "sin letra")}» · {PianoRollViewModel.PitchName(hn.Pitch)} · {MidiLyricEditor.Services.MidiLyricService.FormatMs(hn.StartMs)} · {hn.DurationMs:0} ms · {MidiLyricEditor.Models.VoiceConfig.GetShortLabel(hn.Voice)}"
-                      + (hp is HitPart.LeftEdge or HitPart.RightEdge ? " · arrastrar: cambiar duración" : " · arrastrar: mover · doble clic: letra · clic derecho: menú");
+                      + hv.Tool switch { RollTool.Draw => L.T(" · clic: nueva nota"), RollTool.Pan => L.T(" · arrastrar: mover la vista"), _ => L.T(" · arrastrar: seleccionar · rueda: desplazar") }
+                    : L.X("«{0}» · {1} · {2} · {3:0} ms · {4}{5}", hn.Lyric.Length > 0 ? hn.Lyric : L.T("sin letra"), PianoRollViewModel.PitchName(hn.Pitch), MidiLyricEditor.Services.MidiLyricService.FormatMs(hn.StartMs), hn.DurationMs, MidiLyricEditor.Models.VoiceConfig.GetShortLabel(hn.Voice), hp is HitPart.LeftEdge or HitPart.RightEdge ? L.T(" · arrastrar: cambiar duración") : L.T(" · arrastrar: mover · doble clic: letra · clic derecho: menú"));
             }
         }
         if (pt.X < PianoStripWidth) { Cursor = pt.Y >= RulerHeight ? Cursors.Hand : Cursors.Arrow; return; }

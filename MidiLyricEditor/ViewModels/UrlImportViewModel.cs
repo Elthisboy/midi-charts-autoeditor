@@ -44,6 +44,7 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
         StartCommand = new RelayCommand(() => _ = RunAsync(), () => CanStart);
         CancelCommand = new RelayCommand(() => _cts?.Cancel(), () => IsBusy || _isResolving);
         OpenDestCommand = new RelayCommand(OpenDestination, () => Directory.Exists(_destination));
+        OpenSongCommand = new RelayCommand<UrlSong>(s => { if (s?.ResultFolder is { } f) OpenSongRequested?.Invoke(f); });
         FindLyricsCommand = new RelayCommand(() => _ = FindLyricsAsync(), () => CanEditSong && _toolsReady && _current!.Title.Length > 0);
         _ = CheckAsync();
     }
@@ -63,13 +64,16 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
     public ICommand CancelCommand { get; }
     public ICommand OpenDestCommand { get; }
     public ICommand FindLyricsCommand { get; }
+    public ICommand OpenSongCommand { get; }
+    /// <summary>A finished song is wanted in the editor (its folder).</summary>
+    public event Action<string>? OpenSongRequested;
 
     /// <summary>One link per line: YouTube / YouTube Music videos or playlists, Spotify tracks, albums or playlists.</summary>
     public string Links { get => _links; set { _links = value; OnPropertyChanged(); Raise(); } }
     public string Destination { get => _destination; set { _destination = value; OnPropertyChanged(); OnPropertyChanged(nameof(DestinationInfo)); Raise(); } }
     public string DestinationInfo => _destination.Trim().Length == 0
-        ? "Elige dónde se crean las canciones (por ejemplo la carpeta Songs de Clone Hero o YARG)."
-        : "Cada canción queda en su carpeta «Artista - Título» dentro de esta.";
+        ? L.T("Elige dónde se crean las canciones (por ejemplo la carpeta Songs de Clone Hero o YARG).")
+        : L.T("Cada canción queda en su carpeta «Artista - Título» dentro de esta.");
     public string Charter { get => _charter; set { _charter = value; OnPropertyChanged(); } }
     public bool Drums { get => _drums; set { _drums = value; OnPropertyChanged(); } }
     public bool Bass { get => _bass; set { _bass = value; OnPropertyChanged(); } }
@@ -77,14 +81,16 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
     public bool Keys { get => _keys; set { _keys = value; OnPropertyChanged(); } }
     /// <summary>Also the backing vocals as harmonies. Off unless asked: experimental.</summary>
     public bool Harmonies { get => _harmonies; set { _harmonies = value; OnPropertyChanged(); } }
+    /// <summary>In the duets, look in AMLL for who sings each line. Remembered: it is a matter of privacy.</summary>
+    public bool SearchSingers { get => AppSettings.SearchSingers; set { AppSettings.SearchSingers = value; OnPropertyChanged(); } }
     public bool StarPower { get => _starPower; set { _starPower = value; OnPropertyChanged(); } }
     public bool SkipExisting { get => _skipExisting; set { _skipExisting = value; OnPropertyChanged(); } }
     public bool KeepWorkFiles { get => _keepWorkFiles; set { _keepWorkFiles = value; OnPropertyChanged(); } }
 
     public int SelectedCount => Songs.Count(s => s.Selected);
-    public string CountsLabel => Songs.Count == 0 ? "" : $"{Songs.Count} canciones encontradas · {SelectedCount} marcadas";
+    public string CountsLabel => Songs.Count == 0 ? "" : L.F($"{Songs.Count} canciones encontradas · {SelectedCount} marcadas");
     public string TimeHint => SelectedCount == 0 ? ""
-        : $"{SelectedCount} canciones · unos minutos cada una (descargar, la voz y los instrumentos con IA). Puedes parar y seguir: las que ya estén se saltan.";
+        : L.F($"{SelectedCount} canciones · unos minutos cada una (descargar, la voz y los instrumentos con IA). Puedes parar y seguir: las que ya estén se saltan.");
 
     // ── the tools ─────────────────────────────────────────────────────
 
@@ -103,20 +109,25 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
         {
             _checked = true;
             OnPropertyChanged(nameof(CanInstallAll));
-            EnvStatus = "El motor de IA no está instalado: instálalo desde IA → Instalar la IA.";
+            EnvStatus = L.T("El motor de IA no está instalado: instálalo desde IA → Instalar la IA.");
             return;
         }
-        EnvStatus = "Comprobando el motor…";
+        EnvStatus = L.T("Comprobando el motor…");
         _toolsReady = await VocalAiRunner.UrlToolsReadyAsync(CancellationToken.None);
         try { _engineReady = (await ChartAiRunner.CheckAsync(CancellationToken.None)).Ready; }
         catch { _engineReady = false; }
         EnvStatus = !_toolsReady
-            ? "Falta el descargador (yt-dlp y ffmpeg, unos 45 MB): pulsa «Instalar el descargador»."
-            : _engineReady ? "Listo." : "Faltan los modelos de instrumentos: descárgalos desde IA → Instalar la IA.";
+            ? L.T("Falta el descargador (yt-dlp y ffmpeg, unos 45 MB): pulsa «Instalar el descargador».")
+            : _engineReady ? L.T("Listo.") : L.T("Faltan los modelos de instrumentos: descárgalos desde IA → Instalar la IA.");
         _checked = true;
         OnPropertyChanged(nameof(CanInstallAll));
         OnPropertyChanged(nameof(NeedsInstall));
         Raise();
+        if (_resolveWhenReady && _toolsReady)
+        {
+            _resolveWhenReady = false;
+            if (ResolveCommand.CanExecute(null)) ResolveCommand.Execute(null);
+        }
     }
 
     private async Task InstallAsync()
@@ -136,17 +147,28 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
         await CheckAsync();
     }
 
+    private bool _resolveWhenReady;
+
+    /// <summary>Links pasted somewhere else (the start screen): they are read as soon as the tools are ready.</summary>
+    public void AddLinks(string links)
+    {
+        if (links.Trim().Length == 0) return;
+        Links = Links.Trim().Length == 0 ? links : Links.TrimEnd() + "\n" + links;
+        if (_toolsReady) { if (ResolveCommand.CanExecute(null)) ResolveCommand.Execute(null); }
+        else _resolveWhenReady = true;
+    }
+
     // ── finding the songs ─────────────────────────────────────────────
 
     private async Task ResolveAsync()
     {
         var links = _links.Split(['\n', '\r', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries)
                           .Where(l => l.StartsWith("http", StringComparison.OrdinalIgnoreCase)).ToList();
-        if (links.Count == 0) { Stage = "Pega enlaces que empiecen por https://"; return; }
+        if (links.Count == 0) { Stage = L.T("Pega enlaces que empiecen por https://"); return; }
         _isResolving = true;
         _cts = new CancellationTokenSource();
         Raise();
-        Stage = links.Count == 1 ? "Leyendo el enlace…" : $"Leyendo {links.Count} enlaces…";
+        Stage = links.Count == 1 ? L.T("Leyendo el enlace…") : L.F($"Leyendo {links.Count} enlaces…");
         try
         {
             var found = await VocalAiRunner.ResolveUrlsAsync(links, new Progress<string>(AppendLog), _cts.Token);
@@ -159,14 +181,14 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
                 Songs.Add(song);
                 added++;
             }
-            Stage = added == 0 ? "No se encontraron canciones nuevas en esos enlaces." : $"{added} canciones añadidas a la lista.";
+            Stage = added == 0 ? L.T("No se encontraron canciones nuevas en esos enlaces.") : L.F($"{added} canciones añadidas a la lista.");
             Links = "";
             Current ??= Songs.FirstOrDefault();
         }
-        catch (OperationCanceledException) { Stage = "Cancelado."; }
+        catch (OperationCanceledException) { Stage = L.T("Cancelado."); }
         catch (Exception ex)
         {
-            Stage = "No se pudo leer: " + ex.Message;
+            Stage = L.X("No se pudo leer: {0}", ex.Message);
             AppLog.Error("url resolve", ex);
         }
         finally
@@ -207,7 +229,7 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
         if (_current is not { } song) return;
         _findingLyrics = true;
         Raise();
-        song.LyricsNote = "Buscando la letra en LRCLIB…";
+        song.LyricsNote = L.T("Buscando la letra en LRCLIB…");
         try
         {
             var options = new BatchOptions { Destination = _destination };
@@ -215,13 +237,13 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
             if (found.Plain.Trim().Length > 0)
             {
                 song.Lyrics = found.Plain;
-                song.LyricsNote = found.Note.Length > 0 ? "Revisa la letra: " + found.Note + "." : "Letra encontrada en LRCLIB.";
+                song.LyricsNote = found.Note.Length > 0 ? L.X("Revisa la letra: {0}.", found.Note) : L.T("Letra encontrada en LRCLIB.");
             }
-            else song.LyricsNote = (found.Note.Length > 0 ? found.Note : "LRCLIB no la tiene con ese artista y título") + ". Pega la letra abajo o marca «Solo instrumentos».";
+            else song.LyricsNote = L.X("{0}. Pega la letra abajo o marca «Solo instrumentos».", found.Note.Length > 0 ? found.Note : L.T("LRCLIB no la tiene con ese artista y título"));
         }
         catch (Exception ex)
         {
-            song.LyricsNote = "No se pudo buscar: " + ex.Message;
+            song.LyricsNote = L.X("No se pudo buscar: {0}", ex.Message);
             AppLog.Error("url lyrics", ex);
         }
         finally
@@ -251,8 +273,8 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
         if (queue.Count == 0) return;
         IsBusy = true;
         _cts = new CancellationTokenSource();
-        foreach (var s in queue) s.Status = "En cola";
-        AppendLog($"— {queue.Count} canciones · destino: {_destination}");
+        foreach (var s in queue) s.Status = L.T("En cola");
+        AppendLog(L.F($"— {queue.Count} canciones · destino: {_destination}"));
         AppSettings.ExportFolder = _destination;
         if (_charter.Trim().Length > 0) AppSettings.Charter = _charter.Trim();
 
@@ -262,6 +284,7 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
             GenerateInstruments = _drums || _bass || _guitar || _keys,
             Drums = _drums, Bass = _bass, Guitar = _guitar, Keys = _keys,
             GuitarEngine = AppSettings.GuitarEngine, DrumEngine = AppSettings.DrumEngine, BassEngine = AppSettings.BassEngine,
+            SearchSingers = SearchSingers,
             Harmonies = _harmonies, StarPower = _starPower, SkipExisting = _skipExisting, KeepWorkFiles = _keepWorkFiles,
             Charter = _charter,
         };
@@ -275,7 +298,7 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
             double done = s.Index - 1 + Math.Clamp(s.SongPct / 100.0, 0, 1);
             var elapsed = DateTime.Now - started;
             if (done > 0.08 && elapsed.TotalSeconds > 30)
-                Eta = $"Llevas {Span(elapsed)} · quedan unas {Span(TimeSpan.FromSeconds(elapsed.TotalSeconds * Math.Max(0, s.Total - done) / done))} a este ritmo";
+                Eta = L.F($"Llevas {Span(elapsed)} · quedan unas {Span(TimeSpan.FromSeconds(elapsed.TotalSeconds * Math.Max(0, s.Total - done) / done))} a este ritmo");
         });
 
         List<BatchSongReport> reports = [];
@@ -287,7 +310,7 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
         catch (OperationCanceledException)
         {
             cancelled = true;
-            AppendLog("Cancelado: las canciones ya creadas se quedan en el destino.");
+            AppendLog(L.T("Cancelado: las canciones ya creadas se quedan en el destino."));
         }
         catch (Exception ex)
         {
@@ -305,10 +328,10 @@ public sealed class UrlImportViewModel : INotifyPropertyChanged
         var waiting = queue.Where(s => s.NeedsLyrics).ToList();
         int ok = reports.Count(r => r.Ok), skipped = reports.Count(r => r.Skipped), failed = reports.Count(r => !r.Ok && !r.Skipped) - waiting.Count;
         if (waiting.Count > 0) Current = waiting[0];
-        Summary = (cancelled ? "Cancelado. " : "Terminado. ") + (ok == 1 ? "1 canción lista" : $"{ok} canciones listas") +
-                  (skipped > 0 ? $" · {skipped} ya estaban" : "") + (failed > 0 ? $" · {failed} con error" : "") + "." +
-                  (waiting.Count == 0 ? "" : waiting.Count == 1 ? $" ⚠ Falta la letra de «{waiting[0].Title}»: mira debajo de la lista."
-                                                                : $" ⚠ {waiting.Count} canciones esperan su letra: elígelas en la lista.");
+        Summary = (cancelled ? L.T("Cancelado. ") : L.T("Terminado. ")) + (ok == 1 ? L.T("1 canción lista") : L.F($"{ok} canciones listas")) +
+                  (skipped > 0 ? L.F($" · {skipped} ya estaban") : "") + (failed > 0 ? L.F($" · {failed} con error") : "") + "." +
+                  (waiting.Count == 0 ? "" : waiting.Count == 1 ? L.F($" ⚠ Falta la letra de «{waiting[0].Title}»: mira debajo de la lista.")
+                                                                : L.F($" ⚠ {waiting.Count} canciones esperan su letra: elígelas en la lista."));
         if (waiting.Count > 0) LyricsNeeded?.Invoke();
         Stage = Summary;
         if (!cancelled) TotalProgress = 100;

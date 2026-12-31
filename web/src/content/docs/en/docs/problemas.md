@@ -11,20 +11,20 @@ description: "Fixes for common problems when opening, playing or generating."
 
 ## The song makes no sound
 
-- Look at **Audio → Dispositivo de salida** (Output device).
-- Open the **Mezclador de pistas** (track mixer, `Ctrl+Shift+M`) and see whether something is muted.
+- Look at **Audio → Output device**.
+- Open the **Track mixer** (`Ctrl+Shift+M`) and see whether something is muted.
 - If the audio is `.opus`, the program offers to convert it to `.ogg`. That needs the AI engine.
 
 ## Lyrics or notes are out of sync
 
-- If the whole voice is early or late by the same amount, use **Voces → Desplazar voz en el tiempo…** (Shift voice in time, `Ctrl+Shift+D`).
-- If the offset changes during the song, use **Audio → Re-sincronizar el chart con el audio…** (Resync the chart).
+- If the whole voice is early or late by the same amount, use **Vocals → Shift voice in time** (`Ctrl+Shift+D`).
+- If the offset changes during the song, use **Audio → Re-sync the chart with the audio**.
 
 ## The AI doesn't install
 
 - Check your connection and free space: the base alone takes about 8 GB.
-- Open **IA → Instalar la IA** (AI → Install the AI) and click the button again: it only installs what is missing.
-- If Fretformer 3 says Node.js is missing, tick it in **IA → Instalar la IA**: the installer adds it.
+- Open **AI → Install the AI** and click the button again: it only installs what is missing.
+- If Fretformer 3 says Node.js is missing, tick it in **AI → Install the AI**: the installer adds it.
 
 ## The generated vocals are wrong
 
@@ -40,13 +40,13 @@ Without an NVIDIA card it runs on the processor. Do songs one at a time.
 
 - Scan for songs again in the game.
 - Export without the original `notes.chart`.
-- If V2 or V3 are missing, use **Ajustar frases de V1 para que el juego muestre V2 y V3**.
-- If the game complains about loose files, use **Ayuda → Limpiar subcarpetas del editor en una biblioteca…** (Clean editor subfolders).
+- If V2 or V3 are missing, use **Adjust V1 phrases so the game shows V2 and V3**.
+- If the game complains about loose files, use **Help → Clean up editor subfolders in a library**.
 
 ## I want to undo something I already saved
 
-Open **Archivo → Versiones guardadas…**, pick a copy and click **Restaurar la seleccionada** (Restore selected).
+Open **File → Saved versions**, pick a copy and click **Restore the selected one**.
 
 ## Where the log is
 
-In **Ayuda → Abrir carpeta de registros** (Help → Open log folder). Before you share a log, remove any paths and names you don't want to make public.
+In **Help → Open the log folder**. Before you share a log, remove any paths and names you don't want to make public.

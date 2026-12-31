@@ -1,11 +1,11 @@
 <p align="center"><img src="web/src/assets/icono.png" width="88" alt=""></p>
 <h1 align="center">Midi Charts AutoEditor</h1>
 <p align="center">
-  Editor de letras, voces e instrumentos para YARG y Clone Hero. Gratis, para Windows.<br>
+  Editor de letras, voces e instrumentos para YARG y Clone Hero. Gratis, para Windows, en español e inglés.<br>
   <a href="../../releases/latest"><b>Descargar</b></a> · <a href="https://elthisboy.github.io/midi-charts-autoeditor/">Web y documentación</a> · <a href="#english">English</a>
 </p>
 
-![Ventana principal con las sílabas, el audio y las secciones de una canción](web/src/assets/capturas/principal.png)
+![Ventana principal con la letra, las notas de voz, la autopista 3D y un canal por instrumento](web/src/assets/capturas/principal.png)
 
 - **Voz y letra** en un piano roll, con hasta tres armonías.
 - **Guitarra, bajo, batería y teclado**, con autopista en 3D.
@@ -24,7 +24,7 @@ El programa no está firmado, así que Windows puede mostrar «Windows protegió
 
 Desde la 1.20.2, GitHub compila cada versión a partir del código de este repositorio. Con [GitHub CLI](https://cli.github.com/) puedes confirmar que tu archivo salió de aquí:
 
-    gh attestation verify MidiChartsAutoEditor-1.21.2-win64.zip --repo Elthisboy/midi-charts-autoeditor
+    gh attestation verify MidiChartsAutoEditor-1.22.0-win64.zip --repo Elthisboy/midi-charts-autoeditor
 
 También puedes comparar su SHA-256 (`Get-FileHash` en PowerShell) con el archivo `.sha256` de la misma versión.
 
@@ -49,6 +49,6 @@ Proyecto independiente, no afiliado a YARG, Clone Hero ni Autochart.
 
 ## English
 
-A free Windows editor of lyrics, vocals and instruments for YARG and Clone Hero. The interface is in Spanish. [Download the latest version](../../releases/latest), unzip the whole folder and open `MidiChartsAutoEditor.exe`. [Documentation in English](https://elthisboy.github.io/midi-charts-autoeditor/en/docs/introduccion/).
+A free Windows editor of lyrics, vocals and instruments for YARG and Clone Hero. The program is in English and Spanish. [Download the latest version](../../releases/latest), unzip the whole folder and open `MidiChartsAutoEditor.exe`. [Documentation in English](https://elthisboy.github.io/midi-charts-autoeditor/en/docs/introduccion/).
 
 From 1.20.2 on, GitHub builds every release from this source, and you can check it with the `gh attestation verify` command above. Licensed under [AGPL-3.0](LICENSE) with the terms in [NOTICE](NOTICE): modified versions must publish their source, keep the authorship and use another name and icon. The included AI models are [CC BY-NC 4.0](LICENSE-MODELS.md), non-commercial. The repository holds no songs, audio, lyrics or charts.

@@ -82,7 +82,7 @@ public sealed class NewProjectViewModel : INotifyPropertyChanged
     {
         if (_audio is null) return;
         _estimating = true; Raise();
-        TempoInfo = "Escuchando el pulso…";
+        TempoInfo = L.T("Escuchando el pulso…");
         try
         {
             var t = await VocalAiRunner.EstimateTempoAsync(_audio, CancellationToken.None);
@@ -92,19 +92,17 @@ public sealed class NewProjectViewModel : INotifyPropertyChanged
             if (t.BeatTimes.Count >= 8)
             {
                 _beatGrid = (t.BeatTimes.Select(s => s * 1000).ToList(), t.DownbeatTimes.Select(s => s * 1000).ToList(), _bpmText, _audio);
-                TempoInfo = $"Pulso detectado: {t.BeatTimes.Count} tiempos y {t.DownbeatTimes.Count} compases (≈ {t.Bpm:0.#} BPM). " +
-                            "La rejilla seguirá cada tiempo de la canción, también si acelera o frena, y los compases empezarán donde suena el «uno». " +
-                            "Si escribes otro BPM se usa ese, fijo para toda la canción.";
+                TempoInfo = L.X("Pulso detectado: {0} tiempos y {1} compases (≈ {2:0.#} BPM). La rejilla seguirá cada tiempo de la canción, también si acelera o frena, y los compases empezarán donde suena el «uno». Si escribes otro BPM se usa ese, fijo para toda la canción.", t.BeatTimes.Count, t.DownbeatTimes.Count, t.Bpm);
             }
             else
             {
                 _beatGrid = null;
-                TempoInfo = $"Estimado: {t.Bpm:0.#} BPM, primer tiempo a {t.FirstBeatMs / 1000:0.00} s. Si el pulso va a otra velocidad prueba: {alts}. Compruébalo con la rejilla del editor de instrumentos.";
+                TempoInfo = L.F($"Estimado: {t.Bpm:0.#} BPM, primer tiempo a {t.FirstBeatMs / 1000:0.00} s. Si el pulso va a otra velocidad prueba: {alts}. Compruébalo con la rejilla del editor de instrumentos.");
             }
         }
         catch (Exception ex)
         {
-            TempoInfo = "No se pudo estimar: " + ex.Message;
+            TempoInfo = L.X("No se pudo estimar: {0}", ex.Message);
             AppLog.Error("tempo estimate", ex);
         }
         finally { _estimating = false; Raise(); }
@@ -126,25 +124,22 @@ public sealed class NewProjectViewModel : INotifyPropertyChanged
     /// <summary>False when the opened folder is read-only (Program Files): the song goes to Música.</summary>
     public bool CanChooseFolder => string.Equals(_root, _sourceFolder, StringComparison.OrdinalIgnoreCase);
     public string ReadOnlyInfo => CanChooseFolder ? "" :
-        "La carpeta abierta es de solo lectura (está dentro de Archivos de programa): la canción nueva se creará en tu carpeta de Música.";
+        L.T("La carpeta abierta es de solo lectura (está dentro de Archivos de programa): la canción nueva se creará en tu carpeta de Música.");
 
     // ── the karaoke file found next to the audio ──────────────────────
 
     public bool HasKaraoke => _karaoke is not null;
     public bool UseKaraoke { get => _useKaraoke; set { _useKaraoke = value; OnPropertyChanged(); } }
     public string KaraokeLabel => _karaoke is null ? "" :
-        $"Traer la voz del karaoke: {_karaoke.Notes.Count} notas y {_karaoke.Lines.Count} frases de «{Path.GetFileName(_karaoke.Path)}»" +
-        (_karaoke.IsDuet ? $" · dueto de {string.Join(" y ", _karaoke.Players.Select(_karaoke.PlayerName))}" : "");
+        L.X("Traer la voz del karaoke: {0} notas y {1} frases de «{2}»{3}", _karaoke.Notes.Count, _karaoke.Lines.Count, Path.GetFileName(_karaoke.Path), _karaoke.IsDuet ? L.F($" · dueto de {string.Join(" y ", _karaoke.Players.Select(_karaoke.PlayerName))}") : "");
     public string KaraokeInfo => _karaoke is null ? "" :
-        "El .txt de UltraStar trae la letra sílaba a sílaba con su tono: se importa en V0 con sus frases y su Star Power. " +
-        (_karaoke.IsDuet ? "Al ser un dueto ([MULTI]), V0 lleva la letra completa y cada cantante va además a una armonía (V1 y V2). " : "") +
-        "Va sincronizado con el audio de esa misma carpeta; si luego cambias el audio, ajusta con «Voces → Desplazar voz…».";
+        L.X("El .txt de UltraStar trae la letra sílaba a sílaba con su tono: se importa en V0 con sus frases y su Star Power. {0}Va sincronizado con el audio de esa misma carpeta; si luego cambias el audio, ajusta con «Voces → Desplazar voz…».", _karaoke.IsDuet ? L.T("Al ser un dueto ([MULTI]), V0 lleva la letra completa y cada cantante va además a una armonía (V1 y V2). ") : "");
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
 
-    public string SourceInfo => $"Carpeta abierta: {_sourceFolder}";
-    public string AudioInfo => _audio is null ? "Sin audio." :
-        SongProject.HasGameAudioName(_audio) ? $"Audio: {Path.GetFileName(_audio)} (nombre que el juego reconoce)."
-        : $"Audio: {Path.GetFileName(_audio)} — se copiará como song{Path.GetExtension(_audio).ToLowerInvariant()} (el juego solo reproduce song.* y las pistas por nombre).";
+    public string SourceInfo => L.F($"Carpeta abierta: {_sourceFolder}");
+    public string AudioInfo => _audio is null ? L.T("Sin audio.") :
+        SongProject.HasGameAudioName(_audio) ? L.F($"Audio: {Path.GetFileName(_audio)} (nombre que el juego reconoce).")
+        : L.F($"Audio: {Path.GetFileName(_audio)} — se copiará como song{Path.GetExtension(_audio).ToLowerInvariant()} (el juego solo reproduce song.* y las pistas por nombre).");
     public string TargetFolder => _subfolder
         ? Path.Combine(_root, SafeName(SongExporter.SuggestFolderName(_artist.Trim(), _title.Trim())))
         : _sourceFolder;
@@ -152,7 +147,7 @@ public sealed class NewProjectViewModel : INotifyPropertyChanged
     private static string SafeName(string s)
     {
         foreach (var c in Path.GetInvalidFileNameChars()) s = s.Replace(c, '_');
-        return s.Trim().Length > 0 ? s.Trim() : "Cancion nueva";
+        return s.Trim().Length > 0 ? s.Trim() : L.T("Cancion nueva");
     }
 
     private void Create()
@@ -173,7 +168,7 @@ public sealed class NewProjectViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            Status = "No se pudo crear: " + ex.Message;
+            Status = L.X("No se pudo crear: {0}", ex.Message);
             AppLog.Error("new project", ex);
         }
     }

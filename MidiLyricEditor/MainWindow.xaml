@@ -1,14 +1,15 @@
 <Window x:Class="MidiLyricEditor.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:MidiLyricEditor.Services"
         xmlns:vm="clr-namespace:MidiLyricEditor.ViewModels"
         xmlns:ctrl="clr-namespace:MidiLyricEditor.Controls"
         xmlns:conv="clr-namespace:MidiLyricEditor.Converters"
         Title="{Binding WindowTitle}"
         Height="870" Width="1500"
-        MinHeight="500" MinWidth="960"
+        MinHeight="560" MinWidth="960"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource Win.Bg}"
+        Background="{DynamicResource Win.Bg}"
+        Foreground="{DynamicResource Text.Fg}" FontFamily="{StaticResource UiFont}" FontSize="{StaticResource T.Note}" UseLayoutRounding="True"
         AllowDrop="True" Drop="OnWindowDrop" DragOver="OnWindowDragOver">
     <Window.DataContext>
         <vm:MainViewModel />
@@ -41,50 +42,218 @@
     </Window.InputBindings>
 
     <Window.Resources>
-        <SolidColorBrush x:Key="HighlightCurrent"  Color="#3300CC66" />
-        <SolidColorBrush x:Key="HighlightNext"     Color="#1F00AAFF" />
-        <SolidColorBrush x:Key="HighlightPrevious" Color="#14888888" />
         <conv:VoiceForegroundConverter x:Key="VoiceFgConv" />
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <conv:InverseBoolToVisConverter x:Key="InvBoolToVis" />
         <conv:ToastBrushConverter x:Key="ToastBrush" />
-        <conv:PartStateBrushConverter x:Key="PartBrush" />
 
-        <!-- a chip of the song card: «Guitarra», «Bajo: solo Experto», «Sin voces»… -->
-        <DataTemplate x:Key="PartChip">
-            <Border CornerRadius="4" Padding="7,2" Margin="0,0,5,4" ToolTip="{Binding Tip}"
-                    Background="{Binding State, Converter={StaticResource PartBrush}, ConverterParameter=bg}">
-                <TextBlock Text="{Binding Text}" FontSize="11"
-                           Foreground="{Binding State, Converter={StaticResource PartBrush}, ConverterParameter=fg}" />
-            </Border>
-        </DataTemplate>
-        <ItemsPanelTemplate x:Key="ChipPanel">
-            <WrapPanel Orientation="Horizontal" />
-        </ItemsPanelTemplate>
-
-        <!-- a flat clickable row (recent songs, ways to begin) -->
+        <!-- una canción reciente -->
         <Style x:Key="RowBtn" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Foreground" Value="{StaticResource Text.Fg}" />
+            <Setter Property="Foreground" Value="{DynamicResource Screen.Fg}" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="10,8">
+                        <Border x:Name="Bd" Background="Transparent" BorderBrush="{DynamicResource Screen.Line}" BorderThickness="0,0,0,1" Padding="16,12">
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Menu.Hover}" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.45" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Screen.Line}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- botón ancho del inicio: texto a la izquierda y su atajo a la derecha (Tag) -->
+        <Style x:Key="StartBtn" TargetType="Button" BasedOn="{StaticResource TbBtn}">
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" FontSize="{StaticResource T.Note}"
+                                       Foreground="{DynamicResource Text.Dim}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- pestaña de «Así se juega» -->
+        <Style x:Key="PreviewTabBtn" TargetType="Button">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Foreground" Value="{DynamicResource Screen.Dim}" />
+            <Setter Property="FontSize" Value="{StaticResource T.Body}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent" Padding="7,6"><ContentPresenter /></Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Screen.Fg}" /></Trigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Accent}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="PhraseItem" TargetType="ListBoxItem">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Foreground" Value="{DynamicResource Screen.Fg}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" Background="Transparent" Padding="14,6"><ContentPresenter /></Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource Screen.Line}" /></Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Accent}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Accent.Fg}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- la cinta de un canal: pulsarla lo elige -->
+        <Style x:Key="TapeBtn" TargetType="Button">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button"><ContentPresenter /></ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate DataType="{x:Type vm:ChannelViewModel}">
+            <Border x:Name="Strip" Background="{DynamicResource Channel.Bg}" BorderBrush="{DynamicResource Panel.Border}" BorderThickness="0,0,1,0" Padding="9,9,9,8">
+                <DockPanel>
+                    <Button DockPanel.Dock="Top" Command="{Binding SelectCommand}" Style="{StaticResource TapeBtn}" AutomationProperties.Name="{Binding Title}">
+                        <Border x:Name="Tape" Style="{StaticResource Tape}" BorderBrush="{Binding VoiceBrush}">
+                            <DockPanel TextElement.Foreground="{DynamicResource Tape.Fg}">
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource TapeText}" />
+                                <ctrl:PartIcon Part="{Binding Title}" />
+                            </DockPanel>
+                        </Border>
+                    </Button>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,7,0,7" Height="20">
+                        <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Lights}" Focusable="False">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Content="{Binding Letter}" Command="{Binding Show}" Style="{StaticResource LightBtn}" ToolTip="{Binding Tip}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <!-- the word goes to a second line, out of sight, when there is no room for it -->
+                        <WrapPanel ClipToBounds="True">
+                            <TextBlock Text="{Binding CountText}" FontSize="{StaticResource T.Body}" FontWeight="SemiBold" Height="20" Margin="0,-1,5,0" />
+                            <TextBlock Text="{Binding CountUnit}" Foreground="{DynamicResource Text.Dim}" Height="20" Padding="0,1,0,0" />
+                        </WrapPanel>
+                    </DockPanel>
+                    <Slider DockPanel.Dock="Left" Style="{StaticResource Fader}" Margin="0,0,9,0" IsEnabled="{Binding Audio.HasAudio}"
+                            Value="{Binding Audio.Volume, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding Audio.StemLabel}" ToolTipService.ShowOnDisabled="True"
+                            AutomationProperties.Name="{Binding Title, StringFormat={l:T 'Volumen: {0}'}}" />
+                    <StackPanel>
+                        <UniformGrid Rows="1" Margin="0,0,0,4" IsEnabled="{Binding Audio.HasAudio}">
+                            <ToggleButton Content="M" IsChecked="{Binding Audio.IsMuted}" Style="{StaticResource MixBtn}" Width="NaN" Margin="0,0,2,0" Tag="{DynamicResource Mix.Mute}"
+                                          ToolTip="{l:T 'Silenciar'}" AutomationProperties.Name="{Binding Title, StringFormat={l:T 'Silenciar: {0}'}}" />
+                            <ToggleButton Content="S" IsChecked="{Binding Audio.IsSolo}" Style="{StaticResource MixBtn}" Width="NaN" Margin="2,0,0,0" Tag="{DynamicResource Mix.Solo}"
+                                          ToolTip="{l:T 'Oír solo esta pista'}" AutomationProperties.Name="{Binding Title, StringFormat={l:T 'Solo: {0}'}}" />
+                        </UniformGrid>
+                        <Button x:Name="EditBtn" Content="{l:T 'Editar'}" Command="{Binding EditCommand}" Style="{StaticResource ChanBtn}" AutomationProperties.Name="{Binding Title, StringFormat={l:T 'Editar: {0}'}}" />
+                        <Button Content="{l:T 'Generar'}" Command="{Binding GenerateCommand}" Style="{StaticResource ChanBtn}" ToolTip="{l:T 'Generar con IA'}" AutomationProperties.Name="{Binding Title, StringFormat={l:T 'Generar: {0}'}}" />
+                        <Grid Height="27">
+                            <Button Content="{l:T 'Importar'}" Command="{Binding ImportCommand}" Style="{StaticResource ChanBtn}" Margin="0" VerticalAlignment="Top"
+                                    Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="{Binding Title, StringFormat={l:T 'Importar: {0}'}}" />
+                            <TextBlock Text="{Binding Audio.FileLabel}" Foreground="{DynamicResource Text.Dim}" ToolTip="{Binding Audio.StemLabel}" TextTrimming="CharacterEllipsis"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasNotes, Converter={StaticResource BoolToVis}}" />
+                        </Grid>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsVoice}" Value="False">
+                    <Setter TargetName="Tape" Property="BorderBrush" Value="{DynamicResource Tape.Edge}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="Strip" Property="Background" Value="{DynamicResource Channel.Selected}" />
+                    <Setter TargetName="EditBtn" Property="Background" Value="{DynamicResource Primary.Bg}" />
+                    <Setter TargetName="EditBtn" Property="Foreground" Value="{DynamicResource Primary.Fg}" />
+                    <Setter TargetName="EditBtn" Property="BorderBrush" Value="{DynamicResource Primary.Border}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- «General»: el volumen de todo y lo que es de la canción entera -->
+        <DataTemplate DataType="{x:Type vm:GeneralChannel}">
+            <Border Background="{DynamicResource Channel.Bg}" Padding="9,9,9,8" DataContext="{Binding Main}">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Style="{StaticResource Tape}" BorderBrush="{DynamicResource Generate.Bg}">
+                        <TextBlock Text="{l:T 'General'}" Style="{StaticResource TapeText}" />
+                    </Border>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,7,0,7" Height="20">
+                        <TextBlock DockPanel.Dock="Right" x:Name="Warnings" Text="{Binding WarningLabel}" Foreground="{DynamicResource Text.Dim}" VerticalAlignment="Center"
+                                   ToolTip="{l:T 'Lo que encuentran «Revisar las voces» y «Revisar los instrumentos»'}" />
+                        <TextBlock Text="{Binding MasterVolume, StringFormat={}{0:P0}}" FontSize="{StaticResource T.Tape}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Slider DockPanel.Dock="Left" Style="{StaticResource Fader}" Margin="0,0,9,0"
+                            Value="{Binding MasterVolume, UpdateSourceTrigger=PropertyChanged}" ToolTip="{l:T 'Volumen general'}" AutomationProperties.Name="Volumen general" />
+                    <Grid VerticalAlignment="Top">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" /><ColumnDefinition Width="4" /><ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="31" /><RowDefinition Height="31" /><RowDefinition Height="31" /><RowDefinition Height="27" />
+                        </Grid.RowDefinitions>
+                        <ToggleButton IsChecked="{Binding IsMuted}" Content="{l:T 'Silenciar'}" Style="{StaticResource MixBtn}" Width="NaN" Margin="0" Tag="{DynamicResource Mix.Mute}"
+                                      VerticalAlignment="Top" FontWeight="Normal" ToolTip="{l:T 'Silenciar todo'}" />
+                        <Button Grid.Column="2" Content="{l:T 'Mezclador'}" Command="{Binding OpenMixerCommand}" Style="{StaticResource ChanBtn}" ToolTip="{l:T 'Todas las pistas de audio (Ctrl+Shift+M)'}" />
+                        <Button Grid.Row="1" Content="{l:T 'Revisar'}" Click="OnMenuButton" Style="{StaticResource ChanBtn}" ToolTip="{l:T 'Buscar lo que el juego no va a leer bien'}" AutomationProperties.Name="RevisarChart">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="{Binding VocalCheckLabel}" Command="{Binding VocalCheckCommand}" />
+                                    <MenuItem Header="{Binding InstrumentCheckLabel}" Command="{Binding InstrumentCheckCommand}" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Grid.Row="1" Grid.Column="2" Content="{l:T 'Secciones'}" Command="{Binding SectionsCommand}" Style="{StaticResource ChanBtn}" ToolTip="{l:T 'Intro, estrofa, coro… (Ctrl+Shift+P)'}" />
+                        <Button Grid.Row="2" Content="{l:T 'Ajustes'}" Command="{Binding ProjectSettingsCommand}" Style="{StaticResource ChanBtn}" ToolTip="{l:T 'Título, artista, charter, carátula… (Ctrl+I)'}" />
+                        <Button Grid.Row="2" Grid.Column="2" Content="{l:T 'Carpeta'}" Command="{Binding ShowFolderCommand}" Style="{StaticResource ChanBtn}" ToolTip="{l:T 'Mostrar la carpeta de la canción (Ctrl+Shift+F)'}" />
+                        <Button Grid.Row="3" Grid.ColumnSpan="3" Content="{l:T 'Generar…'}" Click="OnMenuButton" Style="{StaticResource GenerateBtn}" FontSize="{StaticResource T.Note}" Height="27" Padding="8,3" Margin="0"
+                                ToolTip="{l:T 'Generar con IA'}" AutomationProperties.Name="CabeceraGenerar">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="{l:T 'Todo: instrumentos y luego la voz…'}" Command="{Binding QuickGenerateCommand}" InputGestureText="Ctrl+Shift+Q" />
+                                    <MenuItem Header="{l:T 'La voz…'}" Command="{Binding GenerateVocalAiCommand}" InputGestureText="Ctrl+Shift+G" AutomationProperties.Name="CabeceraGenerarVoces" />
+                                    <MenuItem Header="{l:T 'Los instrumentos…'}" Command="{Binding GenerateChartAiCommand}" InputGestureText="Ctrl+Shift+B" AutomationProperties.Name="CabeceraGenerarInstrumentos" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                    </Grid>
+                </DockPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Main.HasWarnings}" Value="True">
+                    <Setter TargetName="Warnings" Property="Foreground" Value="{DynamicResource Text.Warn}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
     </Window.Resources>
 
     <DockPanel>
@@ -94,96 +263,96 @@
 
         <!-- ── Menu ──────────────────────────────────────────────────── -->
         <Menu DockPanel.Dock="Top">
-            <MenuItem Header="_Archivo">
-                <MenuItem Header="_Nuevo proyecto desde un audio…" Command="{Binding NewProjectCommand}" InputGestureText="Ctrl+N"
-                          ToolTip="Empieza una canción desde cero con un audio (.ogg, .mp3, .opus, .wav), aunque haya otra abierta: crea notes.mid y song.ini, con el pulso del audio" />
-                <MenuItem Header="Nueva canción desde _YouTube o Spotify…" Command="{Binding FromUrlCommand}"
-                          ToolTip="Pega enlaces de YouTube, YouTube Music o Spotify: descarga el audio, la letra y la carátula y crea la canción con voces e instrumentos" />
+            <MenuItem Header="{l:T '_Archivo'}">
+                <MenuItem Header="{l:T '_Nuevo proyecto desde un audio…'}" Command="{Binding NewProjectCommand}" InputGestureText="Ctrl+N"
+                          ToolTip="{l:T 'Empieza una canción desde cero con un audio (.ogg, .mp3, .opus, .wav), aunque haya otra abierta: crea notes.mid y song.ini, con el pulso del audio'}" />
+                <MenuItem Header="{l:T 'Nueva canción desde _YouTube o Spotify…'}" Command="{Binding FromUrlCommand}"
+                          ToolTip="{l:T 'Pega enlaces de YouTube, YouTube Music o Spotify: descarga el audio, la letra y la carátula y crea la canción con voces e instrumentos'}" />
                 <Separator />
-                <MenuItem Header="Abrir _carpeta de canción…" Command="{Binding OpenFolderCommand}" InputGestureText="Ctrl+O" />
-                <MenuItem Header="Abrir _archivo (MIDI, .chart o un audio para empezar)…" Command="{Binding OpenCommand}" InputGestureText="Ctrl+Shift+O"
-                          ToolTip="Un audio suelto (.ogg, .mp3, .opus, .wav) sin chart crea notes.mid y song.ini para empezar la canción desde cero" />
-                <MenuItem x:Name="RecentMenu" Header="Canciones _recientes" SubmenuOpened="OnRecentOpened">
-                    <MenuItem Header="(vacío)" IsEnabled="False" />
+                <MenuItem Header="{l:T 'Abrir _carpeta de canción…'}" Command="{Binding OpenFolderCommand}" InputGestureText="Ctrl+O" />
+                <MenuItem Header="{l:T 'Abrir _archivo (MIDI, .chart o un audio para empezar)…'}" Command="{Binding OpenCommand}" InputGestureText="Ctrl+Shift+O"
+                          ToolTip="{l:T 'Un audio suelto (.ogg, .mp3, .opus, .wav) sin chart crea notes.mid y song.ini para empezar la canción desde cero'}" />
+                <MenuItem x:Name="RecentMenu" Header="{l:T 'Canciones _recientes'}" SubmenuOpened="OnRecentOpened">
+                    <MenuItem Header="{l:T '(vacío)'}" IsEnabled="False" />
                 </MenuItem>
-                <MenuItem Header="Ce_rrar canción" Command="{Binding CloseSongCommand}" InputGestureText="Ctrl+W"
-                          ToolTip="Vuelve a la pantalla de inicio (pregunta si hay cambios sin guardar)" />
+                <MenuItem Header="{l:T 'Ce_rrar canción'}" Command="{Binding CloseSongCommand}" InputGestureText="Ctrl+W"
+                          ToolTip="{l:T 'Vuelve a la pantalla de inicio (pregunta si hay cambios sin guardar)'}" />
                 <Separator />
-                <MenuItem Header="_Guardar"       Command="{Binding SaveCommand}"   InputGestureText="Ctrl+S" />
-                <MenuItem Header="Guardar _como…" Command="{Binding SaveAsCommand}" InputGestureText="Ctrl+Shift+S" />
-                <MenuItem Header="_Versiones guardadas…" Click="OnVersionsClick"
-                          ToolTip="Cada vez que guardas queda una copia fechada en la carpeta de trabajo: desde aquí se puede volver a una de ellas" />
+                <MenuItem Header="{l:T '_Guardar'}"       Command="{Binding SaveCommand}"   InputGestureText="Ctrl+S" />
+                <MenuItem Header="{l:T 'Guardar _como…'}" Command="{Binding SaveAsCommand}" InputGestureText="Ctrl+Shift+S" />
+                <MenuItem Header="{l:T '_Versiones guardadas…'}" Click="OnVersionsClick"
+                          ToolTip="{l:T 'Cada vez que guardas queda una copia fechada en la carpeta de trabajo: desde aquí se puede volver a una de ellas'}" />
                 <Separator />
-                <MenuItem Header="_Exportar canción a una carpeta nueva…" Command="{Binding ExportSongCommand}" InputGestureText="Ctrl+Shift+E"
-                          ToolTip="notes.mid con todos los cambios + song.ini (créditos editables) + audio y carátula, listos para el juego" />
-                <MenuItem Header="Exportar _la letra">
-                    <MenuItem Header="A _JSON…" Click="OnExportLyricsJsonClick" />
-                    <MenuItem Header="A .l_rc (karaoke)…" Click="OnExportLrcClick"
-                              ToolTip="Una línea por frase con su tiempo, el formato que leen los reproductores de karaoke y muchas apps de música" />
+                <MenuItem Header="{l:T '_Exportar canción a una carpeta nueva…'}" Command="{Binding ExportSongCommand}" InputGestureText="Ctrl+Shift+E"
+                          ToolTip="{l:T 'notes.mid con todos los cambios + song.ini (créditos editables) + audio y carátula, listos para el juego'}" />
+                <MenuItem Header="{l:T 'Exportar _la letra'}">
+                    <MenuItem Header="{l:T 'A _JSON…'}" Click="OnExportLyricsJsonClick" />
+                    <MenuItem Header="{l:T 'A .l_rc (karaoke)…'}" Click="OnExportLrcClick"
+                              ToolTip="{l:T 'Una línea por frase con su tiempo, el formato que leen los reproductores de karaoke y muchas apps de música'}" />
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="Ajustes del _proyecto (song.ini)…" Command="{Binding ProjectSettingsCommand}" InputGestureText="Ctrl+I"
-                          ToolTip="Título, artista, charter, delay, vista previa, duración y dificultades de la canción abierta" />
-                <MenuItem Header="Mostrar la carpeta en el E_xplorador" Command="{Binding ShowFolderCommand}" InputGestureText="Ctrl+Shift+F"
-                          ToolTip="Abre en el Explorador de Windows la carpeta de la canción, con el notes.mid seleccionado" />
-                <MenuItem Header="Abrir los _datos del editor de esta canción" Command="{Binding ShowSongDataCommand}"
-                          ToolTip="Versiones guardadas, audio sustituido o recortado («original») y archivos de la IA. Están fuera de la carpeta de la canción para que YARG no avise por subcarpetas" />
+                <MenuItem Header="{l:T 'Ajustes del _proyecto (song.ini)…'}" Command="{Binding ProjectSettingsCommand}" InputGestureText="Ctrl+I"
+                          ToolTip="{l:T 'Título, artista, charter, delay, vista previa, duración y dificultades de la canción abierta'}" />
+                <MenuItem Header="{l:T 'Mostrar la carpeta en el E_xplorador'}" Command="{Binding ShowFolderCommand}" InputGestureText="Ctrl+Shift+F"
+                          ToolTip="{l:T 'Abre en el Explorador de Windows la carpeta de la canción, con el notes.mid seleccionado'}" />
+                <MenuItem Header="{l:T 'Abrir los _datos del editor de esta canción'}" Command="{Binding ShowSongDataCommand}"
+                          ToolTip="{l:T 'Versiones guardadas, audio sustituido o recortado («original») y archivos de la IA. Están fuera de la carpeta de la canción para que YARG no avise por subcarpetas'}" />
                 <Separator />
-                <MenuItem Header="Ajustes _generales…" Command="{Binding AppSettingsCommand}" ToolTip="Carpeta donde se exportan las canciones, charter por defecto, aprender de tus correcciones" />
+                <MenuItem Header="{l:T 'Ajustes _generales…'}" Command="{Binding AppSettingsCommand}" ToolTip="{l:T 'Carpeta donde se exportan las canciones, charter por defecto, aprender de tus correcciones'}" />
                 <Separator />
-                <MenuItem Header="_Salir" Click="OnExitClick" InputGestureText="Alt+F4" />
+                <MenuItem Header="{l:T '_Salir'}" Click="OnExitClick" InputGestureText="Alt+F4" />
             </MenuItem>
-            <MenuItem Header="_Edición">
-                <MenuItem Header="_Deshacer" Command="{Binding UndoCommand}" InputGestureText="Ctrl+Z" />
-                <MenuItem Header="_Rehacer"  Command="{Binding RedoCommand}" InputGestureText="Ctrl+Y" />
+            <MenuItem Header="{l:T '_Edición'}">
+                <MenuItem Header="{l:T '_Deshacer'}" Command="{Binding UndoCommand}" InputGestureText="Ctrl+Z" />
+                <MenuItem Header="{l:T '_Rehacer'}"  Command="{Binding RedoCommand}" InputGestureText="Ctrl+Y" />
                 <Separator />
-                <MenuItem Header="_Añadir nota"    Command="{Binding AddCommand}" />
-                <MenuItem Header="_Eliminar nota"  Command="{Binding RemoveCommand}" InputGestureText="Supr" />
+                <MenuItem Header="{l:T '_Añadir nota'}"    Command="{Binding AddCommand}" />
+                <MenuItem Header="{l:T '_Eliminar nota'}"  Command="{Binding RemoveCommand}" InputGestureText="Supr" />
                 <Separator />
-                <MenuItem Header="_Secciones de la canción (intro, verso, coro…)…" Command="{Binding SectionsCommand}" InputGestureText="Ctrl+Shift+P"
-                          ToolTip="Las partes de la canción: se detectan solas con el audio, se corrigen a mano y salen como secciones de práctica en el juego" />
-                <MenuItem Header="Star _Power automático (todas las pistas)…" Command="{Binding AutoStarPowerCommand}"
-                          ToolTip="Frases de Star Power cada 20–30 s en voces e instrumentos (respetando los solos marcados) y rellenos de activación en la batería" />
+                <MenuItem Header="{l:T '_Secciones de la canción (intro, verso, coro…)…'}" Command="{Binding SectionsCommand}" InputGestureText="Ctrl+Shift+P"
+                          ToolTip="{l:T 'Las partes de la canción: se detectan solas con el audio, se corrigen a mano y salen como secciones de práctica en el juego'}" />
+                <MenuItem Header="{l:T 'Star _Power automático (todas las pistas)…'}" Command="{Binding AutoStarPowerCommand}"
+                          ToolTip="{l:T 'Frases de Star Power cada 20–30 s en voces e instrumentos (respetando los solos marcados) y rellenos de activación en la batería'}" />
             </MenuItem>
-            <MenuItem Header="_Audio">
+            <MenuItem Header="{l:T '_Audio'}">
                 <MenuItem Header="{Binding PlayPauseLabel}" Command="{Binding PlayPauseCommand}" InputGestureText="Espacio" />
-                <MenuItem Header="_Detener" Command="{Binding StopAudioCommand}" />
-                <MenuItem Header="Seguir la reproducción" IsCheckable="True" IsChecked="{Binding AutoFollow}" />
+                <MenuItem Header="{l:T '_Detener'}" Command="{Binding StopAudioCommand}" />
+                <MenuItem Header="{l:T 'Seguir la reproducción'}" IsCheckable="True" IsChecked="{Binding AutoFollow}" />
                 <Separator />
-                <MenuItem Header="_Mezclador de pistas…" Command="{Binding OpenMixerCommand}" InputGestureText="Ctrl+Shift+M" />
-                <MenuItem x:Name="DeviceMenu" Header="_Dispositivo de salida">
-                    <MenuItem Header="Actualizar lista" Command="{Binding RefreshDevicesCommand}" />
+                <MenuItem Header="{l:T '_Mezclador de pistas…'}" Command="{Binding OpenMixerCommand}" InputGestureText="Ctrl+Shift+M" />
+                <MenuItem x:Name="DeviceMenu" Header="{l:T '_Dispositivo de salida'}">
+                    <MenuItem Header="{l:T 'Actualizar lista'}" Command="{Binding RefreshDevicesCommand}" />
                     <Separator />
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="_Cargar audio…" Command="{Binding LoadAudioCommand}" />
-                <MenuItem Header="_Sustituir el audio por otro de más calidad…" Command="{Binding ReplaceAudioCommand}"
-                          ToolTip="Cambia el audio de la canción por una copia mejor: el desfase se mide solo y el chart se queda sincronizado" />
-                <MenuItem Header="_Recortar la canción (inicio y final)…" Command="{Binding TrimSongCommand}"
-                          ToolTip="Quita una intro larga o el final: se cortan el audio y el chart a la vez, en el mismo compás" />
-                <MenuItem Header="Re-_sincronizar el chart con el audio…" Command="{Binding ResyncCommand}"
-                          ToolTip="Si tras sustituir o recortar el audio las notas ya no caen donde suenan: mide el desfase a lo largo de la canción (con el audio anterior o con las notas) y vuelve a poner el chart en su sitio" />
+                <MenuItem Header="{l:T '_Cargar audio…'}" Command="{Binding LoadAudioCommand}" />
+                <MenuItem Header="{l:T '_Sustituir el audio por otro de más calidad…'}" Command="{Binding ReplaceAudioCommand}"
+                          ToolTip="{l:T 'Cambia el audio de la canción por una copia mejor: el desfase se mide solo y el chart se queda sincronizado'}" />
+                <MenuItem Header="{l:T '_Recortar la canción (inicio y final)…'}" Command="{Binding TrimSongCommand}"
+                          ToolTip="{l:T 'Quita una intro larga o el final: se cortan el audio y el chart a la vez, en el mismo compás'}" />
+                <MenuItem Header="{l:T 'Re-_sincronizar el chart con el audio…'}" Command="{Binding ResyncCommand}"
+                          ToolTip="{l:T 'Si tras sustituir o recortar el audio las notas ya no caen donde suenan: mide el desfase a lo largo de la canción (con el audio anterior o con las notas) y vuelve a poner el chart en su sitio'}" />
             </MenuItem>
-            <MenuItem Header="_Voces">
-                <MenuItem Header="Editor de _voces (piano roll)…" Command="{Binding OpenMidiEditorCommand}" InputGestureText="Ctrl+M" />
-                <MenuItem Header="_Letra por frases (traducir / escribir)…" Command="{Binding OpenPhraseEditorCommand}" InputGestureText="Ctrl+L" />
-                <MenuItem Header="Importar letra _completa…"    Command="{Binding ImportLyricsCommand}" />
-                <MenuItem Header="Re_partir frase en las notas…" Command="{Binding DistributeLyricsCommand}" />
+            <MenuItem Header="{l:T '_Voces'}">
+                <MenuItem Header="{l:T 'Editor de _voces (piano roll)…'}" Command="{Binding OpenMidiEditorCommand}" InputGestureText="Ctrl+M" />
+                <MenuItem Header="{l:T '_Letra por frases (traducir / escribir)…'}" Command="{Binding OpenPhraseEditorCommand}" InputGestureText="Ctrl+L" />
+                <MenuItem Header="{l:T 'Importar letra _completa…'}"    Command="{Binding ImportLyricsCommand}" />
+                <MenuItem Header="{l:T 'Re_partir frase en las notas…'}" Command="{Binding DistributeLyricsCommand}" />
                 <Separator />
-                <MenuItem Header="Voz _activa">
-                    <MenuItem x:Name="MenuVoice0"    Header="V0 — Voz _principal" IsCheckable="True" IsChecked="True" Click="OnVoice0Click" />
-                    <MenuItem x:Name="MenuVoice1"    Header="V1 — Armonía _1"     IsCheckable="True" Click="OnVoice1Click" />
-                    <MenuItem x:Name="MenuVoice2"    Header="V2 — Armonía _2"     IsCheckable="True" Click="OnVoice2Click" />
-                    <MenuItem x:Name="MenuVoice3"    Header="V3 — Armonía _3"     IsCheckable="True" Click="OnVoice3Click" />
-                    <MenuItem x:Name="MenuVoiceDual" Header="Todas las armonías juntas" IsCheckable="True" Click="OnVoiceDualClick" />
+                <MenuItem Header="{l:T 'Voz _activa'}">
+                    <MenuItem x:Name="MenuVoice0"    Header="{l:T 'V0 — Voz _principal'}" IsCheckable="True" IsChecked="True" Click="OnVoice0Click" />
+                    <MenuItem x:Name="MenuVoice1"    Header="{l:T 'V1 — Armonía _1'}"     IsCheckable="True" Click="OnVoice1Click" />
+                    <MenuItem x:Name="MenuVoice2"    Header="{l:T 'V2 — Armonía _2'}"     IsCheckable="True" Click="OnVoice2Click" />
+                    <MenuItem x:Name="MenuVoice3"    Header="{l:T 'V3 — Armonía _3'}"     IsCheckable="True" Click="OnVoice3Click" />
+                    <MenuItem x:Name="MenuVoiceDual" Header="{l:T 'Todas las armonías juntas'}" IsCheckable="True" Click="OnVoiceDualClick" />
                     <Separator />
-                    <MenuItem Header="Cambiar modo (Única → Armonías → V1+V2)" Command="{Binding ToggleVoiceModeCommand}" />
+                    <MenuItem Header="{l:T 'Cambiar modo (única, armonías, V1 + V2)'}" Command="{Binding ToggleVoiceModeCommand}" />
                 </MenuItem>
-                <MenuItem Header="Si_lenciar / solo">
-                    <MenuItem Header="Silenciar V0" IsCheckable="True" IsChecked="{Binding VoiceManager.Voices[0].IsMuted}" />
-                    <MenuItem Header="Silenciar V1" IsCheckable="True" IsChecked="{Binding VoiceManager.Voices[1].IsMuted}" />
-                    <MenuItem Header="Silenciar V2" IsCheckable="True" IsChecked="{Binding VoiceManager.Voices[2].IsMuted}" />
-                    <MenuItem Header="Silenciar V3" IsCheckable="True" IsChecked="{Binding VoiceManager.Voices[3].IsMuted}" />
+                <MenuItem Header="{l:T 'Si_lenciar / solo'}">
+                    <MenuItem Header="{l:T 'Silenciar V0'}" IsCheckable="True" IsChecked="{Binding VoiceManager.Voices[0].IsMuted}" />
+                    <MenuItem Header="{l:T 'Silenciar V1'}" IsCheckable="True" IsChecked="{Binding VoiceManager.Voices[1].IsMuted}" />
+                    <MenuItem Header="{l:T 'Silenciar V2'}" IsCheckable="True" IsChecked="{Binding VoiceManager.Voices[2].IsMuted}" />
+                    <MenuItem Header="{l:T 'Silenciar V3'}" IsCheckable="True" IsChecked="{Binding VoiceManager.Voices[3].IsMuted}" />
                     <Separator />
                     <MenuItem Header="Solo V0" IsCheckable="True" IsChecked="{Binding VoiceManager.Voices[0].IsSolo}" />
                     <MenuItem Header="Solo V1" IsCheckable="True" IsChecked="{Binding VoiceManager.Voices[1].IsSolo}" />
@@ -191,12 +360,12 @@
                     <MenuItem Header="Solo V3" IsCheckable="True" IsChecked="{Binding VoiceManager.Voices[3].IsSolo}" />
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="_Importar una voz">
-                    <MenuItem Header="Desde un _MIDI externo…" Command="{Binding ImportVocalMidiCommand}" InputGestureText="Ctrl+Shift+I" />
-                    <MenuItem Header="Desde _UltraStar / WorldParty (.txt)…" Command="{Binding ImportUltraStarCommand}" InputGestureText="Ctrl+Shift+U"
-                              ToolTip="Los .txt de karaoke traen la letra sílaba a sílaba con su tono y sus líneas: se convierten en notas, frases y Star Power" />
+                <MenuItem Header="{l:T '_Importar una voz'}">
+                    <MenuItem Header="{l:T 'Desde un _MIDI externo…'}" Command="{Binding ImportVocalMidiCommand}" InputGestureText="Ctrl+Shift+I" />
+                    <MenuItem Header="{l:T 'Desde _UltraStar / WorldParty (.txt)…'}" Command="{Binding ImportUltraStarCommand}" InputGestureText="Ctrl+Shift+U"
+                              ToolTip="{l:T 'Los .txt de karaoke traen la letra sílaba a sílaba con su tono y sus líneas: se convierten en notas, frases y Star Power'}" />
                 </MenuItem>
-                <MenuItem Header="C_opiar voz">
+                <MenuItem Header="{l:T 'C_opiar voz'}">
                     <MenuItem Header="V0 → V1" Click="OnCopyVoice" Tag="0,1" />
                     <MenuItem Header="V0 → V2" Click="OnCopyVoice" Tag="0,2" />
                     <MenuItem Header="V0 → V3" Click="OnCopyVoice" Tag="0,3" />
@@ -208,197 +377,163 @@
                     <MenuItem Header="V2 → V3" Click="OnCopyVoice" Tag="2,3" />
                     <MenuItem Header="V3 → V2" Click="OnCopyVoice" Tag="3,2" />
                 </MenuItem>
-                <MenuItem Header="_Duplicar V0 → primera armonía vacía" Command="{Binding DuplicateVoiceCommand}" />
-                <MenuItem Header="_Fusionar todo en V0"   Command="{Binding MergeVoicesCommand}" />
-                <MenuItem Header="_Eliminar voz completa" ToolTip="Borra las notas y frases de la voz; una armonía también desaparece del archivo al guardar">
-                    <MenuItem Header="V0 (solo vaciar)" Click="OnClearVoice" Tag="0" />
-                    <MenuItem Header="V1 — Armonía 1"   Click="OnClearVoice" Tag="1" />
-                    <MenuItem Header="V2 — Armonía 2"   Click="OnClearVoice" Tag="2" />
-                    <MenuItem Header="V3 — Armonía 3"   Click="OnClearVoice" Tag="3" />
+                <MenuItem Header="{l:T '_Duplicar V0 → primera armonía vacía'}" Command="{Binding DuplicateVoiceCommand}" />
+                <MenuItem Header="{l:T '_Fusionar todo en V0'}"   Command="{Binding MergeVoicesCommand}" />
+                <MenuItem Header="{l:T '_Eliminar voz completa'}" ToolTip="{l:T 'Borra las notas y frases de la voz; una armonía también desaparece del archivo al guardar'}">
+                    <MenuItem Header="{l:T 'V0 (solo vaciar)'}" Click="OnClearVoice" Tag="0" />
+                    <MenuItem Header="{l:T 'V1 — Armonía 1'}"   Click="OnClearVoice" Tag="1" />
+                    <MenuItem Header="{l:T 'V2 — Armonía 2'}"   Click="OnClearVoice" Tag="2" />
+                    <MenuItem Header="{l:T 'V3 — Armonía 3'}"   Click="OnClearVoice" Tag="3" />
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="Desplazar voz en el _tiempo…" Command="{Binding ShiftVoiceCommand}" InputGestureText="Ctrl+Shift+D" />
-                <MenuItem Header="Regenerar _frases de la voz activa" Command="{Binding RegeneratePhrasesCommand}" />
-                <MenuItem Header="Ajustar frases de V1 para que el juego muestre V2 y V3" Command="{Binding FixHarmonyPhrasesCommand}"
-                          ToolTip="YARG y Rock Band puntúan HARM2 y HARM3 dentro de las frases de HARM1: una nota de V2/V3 fuera de ellas no aparece" />
-                <MenuItem Header="_Revisar las voces (reglas del juego)…" Command="{Binding VocalCheckCommand}" InputGestureText="Ctrl+Shift+R"
-                          ToolTip="Lista lo que el juego no aceptaría: notas que no puede puntuar, letra que no se ve, armonías fuera de las frases de V1, Star Power descuadrado… y arregla lo que se puede" />
+                <MenuItem Header="{l:T 'Desplazar voz en el _tiempo…'}" Command="{Binding ShiftVoiceCommand}" InputGestureText="Ctrl+Shift+D" />
+                <MenuItem Header="{l:T 'Regenerar _frases de la voz activa'}" Command="{Binding RegeneratePhrasesCommand}" />
+                <MenuItem Header="{l:T 'Ajustar frases de V1 para que el juego muestre V2 y V3'}" Command="{Binding FixHarmonyPhrasesCommand}"
+                          ToolTip="{l:T 'YARG y Rock Band puntúan HARM2 y HARM3 dentro de las frases de HARM1: una nota de V2/V3 fuera de ellas no aparece'}" />
+                <MenuItem Header="{l:T '_Revisar las voces (reglas del juego)…'}" Command="{Binding VocalCheckCommand}" InputGestureText="Ctrl+Shift+R"
+                          ToolTip="{l:T 'Lista lo que el juego no aceptaría: notas que no puede puntuar, letra que no se ve, armonías fuera de las frases de V1, Star Power descuadrado… y arregla lo que se puede'}" />
             </MenuItem>
-            <MenuItem Header="I_nstrumentos">
-                <MenuItem Header="Editor de _instrumentos…"       Command="{Binding OpenInstrumentEditorCommand}" InputGestureText="Ctrl+E" />
-                <MenuItem Header="I_mportar instrumentos de otro chart…" Command="{Binding ImportPartsCommand}"
-                          ToolTip="Trae la guitarra, el bajo, la batería o el teclado de otro chart y sustituye los de esta canción, sincronizados con su audio" />
-                <MenuItem Header="_Revisar los instrumentos (reglas del juego)…" Command="{Binding InstrumentCheckCommand}"
-                          ToolTip="Abre el editor de instrumentos con la revisión: notas repetidas, acordes imposibles, dificultades vacías o que ya no siguen a Expert, Star Power vacío… y arregla lo que se puede (Ctrl+Z lo deshace)" />
+            <MenuItem Header="{l:T 'I_nstrumentos'}">
+                <MenuItem Header="{l:T 'Editor de _instrumentos…'}"       Command="{Binding OpenInstrumentEditorCommand}" InputGestureText="Ctrl+E" />
+                <MenuItem Header="{l:T 'I_mportar instrumentos de otro chart…'}" Command="{Binding ImportPartsCommand}"
+                          ToolTip="{l:T 'Trae la guitarra, el bajo, la batería o el teclado de otro chart y sustituye los de esta canción, sincronizados con su audio'}" />
+                <MenuItem Header="{l:T '_Revisar los instrumentos (reglas del juego)…'}" Command="{Binding InstrumentCheckCommand}"
+                          ToolTip="{l:T 'Abre el editor de instrumentos con la revisión: notas repetidas, acordes imposibles, dificultades vacías o que ya no siguen a Expert, Star Power vacío… y arregla lo que se puede (Ctrl+Z lo deshace)'}" />
             </MenuItem>
-            <MenuItem Header="_IA">
-                <MenuItem Header="Generación _rápida: instrumentos y luego la voz…" Command="{Binding QuickGenerateCommand}" InputGestureText="Ctrl+Shift+Q"
-                          ToolTip="Un solo botón: genera los instrumentos con IA, los importa al chart y abre «Generar voz con IA» para seguir con la letra" />
-                <MenuItem Header="Generar la _voz con IA…" Command="{Binding GenerateVocalAiCommand}" InputGestureText="Ctrl+Shift+G"
-                          ToolTip="Crea las notas de una voz a partir del audio y de la letra (Python + GPU, se instala la primera vez)" />
-                <MenuItem Header="Generar _batería, bajo, guitarra y teclado con IA…" Command="{Binding GenerateChartAiCommand}" InputGestureText="Ctrl+Shift+B"
-                          ToolTip="Crea PART DRUMS (pro drums), PART BASS, PART GUITAR y PART KEYS a partir del audio (descarga los modelos la primera vez)" />
-                <MenuItem Header="Generar _lipsync para YARG (movimiento de labios)"
-                          ToolTip="Escribe generated-lipsync.milo_xbox en la carpeta de la canción a partir de la letra y las notas de voz (yarg-lipsync; inglés con el diccionario CMU, español con reglas de pronunciación). Nunca toca un lipsync propio de la canción">
-                    <MenuItem Header="Idioma _automático (song.ini o la letra)" Command="{Binding GenerateLipsyncCommand}" />
-                    <MenuItem Header="_Español" Command="{Binding GenerateLipsyncEsCommand}" />
-                    <MenuItem Header="_Inglés" Command="{Binding GenerateLipsyncEnCommand}" />
+            <MenuItem Header="{l:T '_IA'}">
+                <MenuItem Header="{l:T 'Generación _rápida: instrumentos y luego la voz…'}" Command="{Binding QuickGenerateCommand}" InputGestureText="Ctrl+Shift+Q" AutomationProperties.Name="GeneracionRapida"
+                          ToolTip="{l:T 'Un solo botón: genera los instrumentos con IA, los importa al chart y abre «Generar voz con IA» para seguir con la letra'}" />
+                <MenuItem Header="{l:T 'Generar la _voz con IA…'}" Command="{Binding GenerateVocalAiCommand}" InputGestureText="Ctrl+Shift+G"
+                          ToolTip="{l:T 'Crea las notas de una voz a partir del audio y de la letra (Python + GPU, se instala la primera vez)'}" />
+                <MenuItem Header="{l:T 'Generar _batería, bajo, guitarra y teclado con IA…'}" Command="{Binding GenerateChartAiCommand}" InputGestureText="Ctrl+Shift+B"
+                          ToolTip="{l:T 'Crea PART DRUMS (pro drums), PART BASS, PART GUITAR y PART KEYS a partir del audio (descarga los modelos la primera vez)'}" />
+                <MenuItem Header="{l:T 'Generar _lipsync para YARG (movimiento de labios)'}"
+                          ToolTip="{l:T 'Escribe generated-lipsync.milo_xbox en la carpeta de la canción a partir de la letra y las notas de voz (yarg-lipsync; inglés con el diccionario CMU, español con reglas de pronunciación). Nunca toca un lipsync propio de la canción'}">
+                    <MenuItem Header="{l:T 'Idioma _automático (song.ini o la letra)'}" Command="{Binding GenerateLipsyncCommand}" />
+                    <MenuItem Header="{l:T '_Español'}" Command="{Binding GenerateLipsyncEsCommand}" />
+                    <MenuItem Header="{l:T '_Inglés'}" Command="{Binding GenerateLipsyncEnCommand}" />
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="Crear canciones desde _YouTube o Spotify…" Command="{Binding FromUrlCommand}"
-                          ToolTip="Pega enlaces de YouTube, YouTube Music o Spotify (canciones o listas): descarga el audio, la carátula y la letra (LRCLIB) y crea la canción con voces e instrumentos" />
-                <MenuItem Header="Convertir karaokes de _UltraStar en lote…" Command="{Binding BatchUltraStarCommand}"
-                          ToolTip="Elige una carpeta con muchas canciones de UltraStar: de cada una hace la voz, genera los instrumentos con IA y la exporta lista para YARG" />
-                <MenuItem Header="Ana_lizar una carpeta de canciones…" Command="{Binding LibraryCommand}"
-                          ToolTip="Lista todas las canciones de una carpeta con lo que falla en cada una (audio, dificultades, carátula, datos) y lo que se puede aligerar, y lo arregla" />
+                <MenuItem Header="{l:T 'Crear canciones desde _YouTube o Spotify…'}" Command="{Binding FromUrlCommand}"
+                          ToolTip="{l:T 'Pega enlaces de YouTube, YouTube Music o Spotify (canciones o listas): descarga el audio, la carátula y la letra (LRCLIB) y crea la canción con voces e instrumentos'}" />
+                <MenuItem Header="{l:T 'Convertir karaokes de _UltraStar en lote…'}" Command="{Binding BatchUltraStarCommand}"
+                          ToolTip="{l:T 'Elige una carpeta con muchas canciones de UltraStar: de cada una hace la voz, genera los instrumentos con IA y la exporta lista para YARG'}" />
+                <MenuItem Header="{l:T 'Ana_lizar una carpeta de canciones…'}" Command="{Binding LibraryCommand}"
+                          ToolTip="{l:T 'Lista todas las canciones de una carpeta con lo que falla en cada una (audio, dificultades, carátula, datos) y lo que se puede aligerar, y lo arregla'}" />
                 <Separator />
-                <MenuItem Header="_Instalar la IA (motor y modelos)…" Click="OnOpenAiInstaller"
-                          ToolTip="Todo de una vez: el motor, los modelos de voz e instrumentos y el descargador de YouTube. Dice qué está puesto y qué falta" />
-                <MenuItem Header="_Aprender de tus correcciones…" Command="{Binding AppSettingsCommand}"
-                          ToolTip="En Ajustes generales: el modelo de voz aprende de las voces generadas que corriges y guardas" />
+                <MenuItem Header="{l:T '_Instalar la IA (motor y modelos)…'}" Click="OnOpenAiInstaller"
+                          ToolTip="{l:T 'Todo de una vez: el motor, los modelos de voz e instrumentos y el descargador de YouTube. Dice qué está puesto y qué falta'}" />
+                <MenuItem Header="{l:T '_Aprender de tus correcciones…'}" Command="{Binding AppSettingsCommand}"
+                          ToolTip="{l:T 'En Ajustes generales: el modelo de voz aprende de las voces generadas que corriges y guardas'}" />
             </MenuItem>
-            <MenuItem Header="_Vista">
-                <MenuItem x:Name="MenuYargMode" Header="Highway: _tono (YARG)" IsCheckable="True" IsChecked="True" Click="OnYargModeClick" />
-                <MenuItem x:Name="MenuRawMode"  Header="Highway: _sílabas" IsCheckable="True" Click="OnRawModeClick" />
+            <MenuItem Header="{l:T '_Vista'}">
+                <MenuItem x:Name="MenuYargMode" Header="{l:T 'Highway: _tono (YARG)'}" IsCheckable="True" IsChecked="True" Click="OnYargModeClick" />
+                <MenuItem x:Name="MenuRawMode"  Header="{l:T 'Highway: _sílabas'}" IsCheckable="True" Click="OnRawModeClick" />
                 <Separator />
-                <MenuItem Header="Highway: _acercar" Click="OnHighwayZoomIn" InputGestureText="Ctrl++" />
-                <MenuItem Header="Highway: a_lejar"  Click="OnHighwayZoomOut" InputGestureText="Ctrl+-" />
-                <MenuItem Header="Highway: zoom _100 %" Click="OnHighwayZoomReset" InputGestureText="Ctrl+0" />
+                <MenuItem Header="{l:T 'Lista por _frases'}" IsCheckable="True" IsChecked="{Binding ShowPhrases}" />
+                <MenuItem Header="{l:T 'Tabla con todas las síla_bas'}" IsCheckable="True" IsChecked="{Binding ShowSyllables}" />
                 <Separator />
-                <MenuItem Header="_Escala de la interfaz">
+                <MenuItem Header="{l:T 'Highway: _acercar'}" Click="OnHighwayZoomIn" InputGestureText="Ctrl++" />
+                <MenuItem Header="{l:T 'Highway: a_lejar'}"  Click="OnHighwayZoomOut" InputGestureText="Ctrl+-" />
+                <MenuItem Header="{l:T 'Highway: zoom _100 %'}" Click="OnHighwayZoomReset" InputGestureText="Ctrl+0" />
+                <Separator />
+                <MenuItem Header="{l:T 'Te_ma'}">
+                    <MenuItem Header="{l:T '_Grafito'}" IsCheckable="True" IsChecked="{Binding IsThemeGrafito, Mode=OneWay}" Command="{Binding SetThemeCommand}" CommandParameter="Grafito" />
+                    <MenuItem Header="{l:T '_Oscuro'}"  IsCheckable="True" IsChecked="{Binding IsThemeOscuro, Mode=OneWay}" Command="{Binding SetThemeCommand}" CommandParameter="Oscuro" />
+                </MenuItem>
+                <MenuItem Header="{l:T '_Escala de la interfaz'}">
                     <MenuItem Header="75 %"  IsCheckable="True" IsChecked="{Binding IsScale75,  Mode=OneWay}" Command="{Binding SetScale75Command}" />
                     <MenuItem Header="100 %" IsCheckable="True" IsChecked="{Binding IsScale100, Mode=OneWay}" Command="{Binding SetScale100Command}" />
                     <MenuItem Header="125 %" IsCheckable="True" IsChecked="{Binding IsScale125, Mode=OneWay}" Command="{Binding SetScale125Command}" />
                     <MenuItem Header="150 %" IsCheckable="True" IsChecked="{Binding IsScale150, Mode=OneWay}" Command="{Binding SetScale150Command}" />
                 </MenuItem>
             </MenuItem>
-            <MenuItem Header="A_yuda">
-                <MenuItem Header="_Guía de uso (web)" Click="OnOpenGuide"
-                          ToolTip="Abre la guía en el navegador: qué hace el programa y cómo se usa cada parte" />
-                <MenuItem Header="_Mini recorrido" Click="OnShowTour" ToolTip="Los pasos básicos, de abrir una canción a exportarla" />
-                <MenuItem Header="_Atajos de teclado" Click="OnShowShortcuts" InputGestureText="F1" />
-                <MenuItem Header="_Abrir carpeta de registros" Click="OnOpenLogFolder" />
+            <MenuItem Header="{l:T 'A_yuda'}">
+                <MenuItem Header="{l:T '_Guía de uso (web)'}" Click="OnOpenGuide"
+                          ToolTip="{l:T 'Abre la guía en el navegador: qué hace el programa y cómo se usa cada parte'}" />
+                <MenuItem Header="{l:T '_Mini recorrido'}" Click="OnShowTour" ToolTip="{l:T 'Los pasos básicos, de abrir una canción a exportarla'}" />
+                <MenuItem Header="{l:T '_Atajos de teclado'}" Click="OnShowShortcuts" InputGestureText="F1" />
+                <MenuItem Header="{l:T '_Abrir carpeta de registros'}" Click="OnOpenLogFolder" />
                 <Separator />
-                <MenuItem Header="_Buscar actualizaciones" Command="{Binding CheckCommand, Source={x:Static vm:UpdateViewModel.Current}}" />
-                <MenuItem Header="Buscar actualizaciones al _iniciar" IsCheckable="True" IsChecked="{Binding AtStart, Source={x:Static vm:UpdateViewModel.Current}}" />
+                <MenuItem Header="{l:T '_Buscar actualizaciones'}" Command="{Binding CheckCommand, Source={x:Static vm:UpdateViewModel.Current}}" />
+                <MenuItem Header="{l:T 'Buscar actualizaciones al _iniciar'}" IsCheckable="True" IsChecked="{Binding AtStart, Source={x:Static vm:UpdateViewModel.Current}}" />
                 <Separator />
-                <MenuItem Header="_Limpiar subcarpetas del editor en una biblioteca…" Command="{Binding CleanLibraryCommand}"
-                          ToolTip="Saca las carpetas .mle, original y opus_original que dejaron versiones anteriores dentro de las canciones (YARG: «Loose chart files halted all traversal…»)" />
+                <MenuItem Header="{l:T '_Limpiar subcarpetas del editor en una biblioteca…'}" Command="{Binding CleanLibraryCommand}"
+                          ToolTip="{l:T 'Saca las carpetas .mle, original y opus_original que dejaron versiones anteriores dentro de las canciones (YARG: «Loose chart files halted all traversal…»)'}" />
             </MenuItem>
         </Menu>
 
-        <!-- a new version of the program -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource Accent.Soft}" Padding="12,5"
+        <!-- hay una versión nueva del programa -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Accent.Soft}" Padding="12,5"
                 DataContext="{x:Static vm:UpdateViewModel.Current}" Visibility="{Binding IsVisible, Converter={StaticResource BoolToVis}}">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="✕" Command="{Binding HideCommand}" Style="{StaticResource TbBtn}" ToolTip="Ocultar este aviso" />
+                <Button DockPanel.Dock="Right" Content="&#xE711;" Command="{Binding HideCommand}" Style="{StaticResource IconBtn}" ToolTip="{l:T 'Ocultar este aviso'}" />
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding Text}" Foreground="White" VerticalAlignment="Center" Margin="0,0,12,0" />
-                    <Button Content="Reiniciar y actualizar" Command="{Binding RestartCommand}" Style="{StaticResource TbBtn}"
-                            Visibility="{Binding IsReady, Converter={StaticResource BoolToVis}}" ToolTip="Cierra el programa (pregunta antes si hay cambios sin guardar), lo actualiza y lo vuelve a abrir" />
-                    <Button Content="Ver novedades" Command="{Binding NewsCommand}" Style="{StaticResource TbBtn}" Margin="6,0,0,0"
-                            Visibility="{Binding HasPage, Converter={StaticResource BoolToVis}}" ToolTip="Abre la página de la versión en el navegador" />
+                    <TextBlock Text="{Binding Text}" FontSize="{StaticResource T.Body}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <Button Content="{l:T 'Reiniciar y actualizar'}" Command="{Binding RestartCommand}" Style="{StaticResource TbBtn}"
+                            Visibility="{Binding IsReady, Converter={StaticResource BoolToVis}}" ToolTip="{l:T 'Cierra el programa (pregunta antes si hay cambios sin guardar), lo actualiza y lo vuelve a abrir'}" />
+                    <Button Content="{l:T 'Ver novedades'}" Command="{Binding NewsCommand}" Style="{StaticResource TbBtn}" Margin="6,0,0,0"
+                            Visibility="{Binding HasPage, Converter={StaticResource BoolToVis}}" ToolTip="{l:T 'Abre la página de la versión en el navegador'}" />
                 </StackPanel>
             </DockPanel>
         </Border>
 
-        <!-- ── Toolbars: 1) file and playback, always there; 2) editing the open song ── -->
-        <ToolBarTray DockPanel.Dock="Top" Background="{StaticResource Toolbar.Bg}" IsLocked="True">
-        <ToolBar Band="0" BandIndex="0" Style="{StaticResource EditorToolbar}">
-            <Button Content="&#xE838;" Command="{Binding OpenFolderCommand}" Style="{StaticResource IconBtn}" ToolTip="Abrir carpeta de canción (Ctrl+O)" />
-            <Button Content="&#xE74E;" Command="{Binding SaveCommand}"       Style="{StaticResource IconBtn}" ToolTip="Guardar (Ctrl+S)" />
-            <Button Content="&#xE7A7;" Command="{Binding UndoCommand}" Style="{StaticResource IconBtn}" ToolTip="Deshacer (Ctrl+Z)" />
-            <Button Content="&#xE7A6;" Command="{Binding RedoCommand}" Style="{StaticResource IconBtn}" ToolTip="Rehacer (Ctrl+Y)" />
-            <Separator Style="{StaticResource TbSep}" />
-            <Button Command="{Binding PlayPauseCommand}" AutomationProperties.Name="PlayPause" Style="{StaticResource TbBtn}" MinWidth="96" ToolTip="Reproducir / pausar (Espacio)">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding PlayIcon}" Style="{StaticResource IconText}" />
-                    <TextBlock Text="{Binding PlayPauseLabel}" />
+        <!-- ── La barra ──────────────────────────────────────────────── -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Toolbar.Bg}" BorderBrush="{DynamicResource Chassis.Shine}" BorderThickness="0,1,0,0" Padding="10,8"
+                Visibility="{Binding HasContent, Converter={StaticResource BoolToVis}}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <Button Content="&#xE892;" Click="OnGoToStart" Style="{StaticResource IconBtn}" Height="42" MinWidth="42" ToolTip="{l:T 'Ir al principio'}" AutomationProperties.Name="IrAlPrincipio" />
+                    <Button Content="{Binding PlayIcon}" Command="{Binding PlayPauseCommand}" AutomationProperties.Name="PlayPause" Style="{StaticResource PrimaryBtn}"
+                            FontFamily="{StaticResource IconFont}" FontSize="17" Height="42" MinWidth="72" ToolTip="{l:T 'Reproducir o pausar (Espacio)'}" />
+                    <Button Content="&#xE71A;" Command="{Binding StopAudioCommand}" Style="{StaticResource IconBtn}" Height="42" MinWidth="42" ToolTip="{l:T 'Detener'}" AutomationProperties.Name="Detener" />
+                    <ToggleButton Content="&#xE8EE;" IsChecked="{Binding LoopEnabled, Mode=OneWay}" Command="{Binding ToggleLoopCommand}" Style="{StaticResource IconToggle}" Height="42" MinWidth="42"
+                                  ToolTipService.ShowOnDisabled="True" ToolTip="{l:T 'Repetir un trozo: A marca el inicio, B el final y L lo activa'}" AutomationProperties.Name="Bucle" />
                 </StackPanel>
-            </Button>
-            <Button Content="&#xE71A;" Command="{Binding StopAudioCommand}" Style="{StaticResource IconBtn}" ToolTip="Detener" />
-            <TextBlock Text="{Binding AudioTimeDisplay}" Style="{StaticResource TbLabel}" FontFamily="Consolas" FontSize="13" Foreground="{StaticResource Text.Fg}" Margin="6,0" />
-            <ToggleButton IsChecked="{Binding AutoFollow}" Style="{StaticResource TbToggle}" ToolTip="La lista sigue la reproducción">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE8D4;" Style="{StaticResource IconText}" />
-                    <TextBlock Text="Seguir" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Command="{Binding SaveCommand}" Style="{StaticResource TbBtn}" Height="34" ToolTip="{l:T 'Guardar (Ctrl+S)'}" AutomationProperties.Name="Guardar">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74E;" Style="{StaticResource IconText}" />
+                            <TextBlock Text="{l:T 'Guardar'}" />
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Accent}" Margin="7,0,0,0" VerticalAlignment="Center" ToolTip="{l:T 'Hay cambios sin guardar'}"
+                                     Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Content="{l:T 'Exportar'}" Command="{Binding ExportSongCommand}" Style="{StaticResource PrimaryBtn}" Height="34" Margin="4,0,0,0"
+                            ToolTip="{l:T 'Crear la carpeta para el juego (Ctrl+Shift+E)'}" AutomationProperties.Name="CabeceraExportar" />
                 </StackPanel>
-            </ToggleButton>
-            <TextBlock Text="{Binding LoopDisplay}" Style="{StaticResource TbLabel}" FontFamily="Consolas" FontSize="11"
-                       ToolTip="Loop A/B — pulsa A para el inicio, B para el final, L para activar" />
-            <Separator Style="{StaticResource TbSep}" />
-            <Button Content="{Binding MuteIcon}" Command="{Binding MuteToggleCommand}" Style="{StaticResource IconBtn}" ToolTip="Silenciar / activar sonido" />
-            <Slider Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1"
-                    Value="{Binding MasterVolume, UpdateSourceTrigger=PropertyChanged}"
-                    Width="90" VerticalAlignment="Center" Margin="2,0" ToolTip="Volumen" />
-            <TextBlock Text="{Binding MasterVolume, StringFormat={}{0:P0}}" Style="{StaticResource TbLabel}" Width="34" TextAlignment="Right" Margin="0,0,4,0" />
-            <Button Command="{Binding OpenMixerCommand}" Style="{StaticResource TbBtn}" ToolTip="Mezclador: silenciar, solo y volumen por pista (Ctrl+Shift+M)">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE9E9;" Style="{StaticResource IconText}" />
-                    <TextBlock Text="{Binding MixerLabel}" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0">
+                    <Button Content="&#xE7A7;" Command="{Binding UndoCommand}" Style="{StaticResource IconBtn}" Height="34" ToolTip="{l:T 'Deshacer (Ctrl+Z)'}" AutomationProperties.Name="Deshacer" />
+                    <Button Content="&#xE7A6;" Command="{Binding RedoCommand}" Style="{StaticResource IconBtn}" Height="34" ToolTip="{l:T 'Rehacer (Ctrl+Y)'}" AutomationProperties.Name="Rehacer" />
+                    <ToggleButton Content="{l:T 'Seguir'}" IsChecked="{Binding AutoFollow}" Style="{StaticResource TbToggle}" Height="34" Margin="10,0,2,0" ToolTip="{l:T 'La lista sigue la reproducción'}" />
                 </StackPanel>
-            </Button>
-        </ToolBar>
-        <ToolBar Band="1" BandIndex="0" Style="{StaticResource EditorToolbar}"
-                 Visibility="{Binding HasContent, Converter={StaticResource BoolToVis}}">
-            <TextBlock Text="Voz" Style="{StaticResource TbLabel}" Foreground="{StaticResource Text.Dim}" Margin="2,0,6,0" />
-            <Button x:Name="VoiceModeBtn" Content="{Binding VoiceManager.ModeLabel}" Command="{Binding ToggleVoiceModeCommand}"
-                    Style="{StaticResource TbBtn}" MinWidth="70" FontSize="11"
-                    ToolTip="Modo de voces: Única → Armonías → V1+V2" />
-            <ToggleButton x:Name="VoiceV0Btn"   Content="V0"    Click="OnVoice0Click"    Style="{StaticResource TbToggle}" Foreground="#00B4FF" ToolTip="Voz principal (V0)" />
-            <ToggleButton x:Name="VoiceV1Btn"   Content="V1"    Click="OnVoice1Click"    Style="{StaticResource TbToggle}" Foreground="#FF5050" ToolTip="Armonía 1 (V1)" />
-            <ToggleButton x:Name="VoiceV2Btn"   Content="V2"    Click="OnVoice2Click"    Style="{StaticResource TbToggle}" Foreground="#FFC832" ToolTip="Armonía 2 (V2 · HARM2)" />
-            <ToggleButton x:Name="VoiceV3Btn"   Content="V3"    Click="OnVoice3Click"    Style="{StaticResource TbToggle}" Foreground="#5ADC82" ToolTip="Armonía 3 (V3 · HARM3)" />
-            <ToggleButton x:Name="VoiceDualBtn" Content="Todas" Click="OnVoiceDualClick" Style="{StaticResource TbToggle}" Foreground="#CC88FF" ToolTip="Todas las armonías a la vez — clic en una fila para elegir cuál editar" />
-            <Separator Style="{StaticResource TbSep}" />
-            <Button Content="&#xE710;" Command="{Binding AddCommand}"    Style="{StaticResource IconBtn}" ToolTip="Añadir nota después de la seleccionada" />
-            <Button Content="&#xE74D;" Command="{Binding RemoveCommand}" Style="{StaticResource IconBtn}" ToolTip="Eliminar la nota seleccionada (Supr)" />
-            <Button Command="{Binding OpenPhraseEditorCommand}" Style="{StaticResource TbBtn}" ToolTip="Letra por frases: traducir o escribir la letra frase a frase (Ctrl+L)">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE8D2;" Style="{StaticResource IconText}" />
-                    <TextBlock Text="Letra por frases" />
-                </StackPanel>
-            </Button>
-            <Separator Style="{StaticResource TbSep}" />
-            <TextBlock Text="Editores" Style="{StaticResource TbLabel}" Foreground="{StaticResource Text.Dim}" Margin="2,0,6,0" />
-            <Button Command="{Binding OpenMidiEditorCommand}" Style="{StaticResource TbBtn}" ToolTip="Editor de voces: piano roll con tono y letra (Ctrl+M)">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE8D6;" Style="{StaticResource IconText}" />
-                    <TextBlock Text="Voces" />
-                </StackPanel>
-            </Button>
-            <Button Command="{Binding OpenInstrumentEditorCommand}" Style="{StaticResource TbBtn}" ToolTip="Editor de instrumentos: guitarra, bajo, batería, teclado (Ctrl+E)">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xEC4F;" Style="{StaticResource IconText}" />
-                    <TextBlock Text="Instrumentos" />
-                </StackPanel>
-            </Button>
-            <Button Command="{Binding SectionsCommand}" Style="{StaticResource TbBtn}" ToolTip="Secciones de la canción: intro, estrofa, coro… (Ctrl+Shift+P)">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE8FD;" Style="{StaticResource IconText}" />
-                    <TextBlock Text="Secciones" />
-                </StackPanel>
-            </Button>
-            <Separator Style="{StaticResource TbSep}" />
-            <Button Command="{Binding QuickGenerateCommand}" Style="{StaticResource TbBtn}" AutomationProperties.Name="GeneracionRapida"
-                    ToolTip="Generación rápida: genera los instrumentos con IA, los importa al chart y abre «Generar voz con IA» (Ctrl+Shift+Q)">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE945;" Style="{StaticResource IconText}" />
-                    <TextBlock Text="Generación rápida" />
-                </StackPanel>
-            </Button>
-        </ToolBar>
-        </ToolBarTray>
+                <!-- la pantalla del tiempo -->
+                <Border Background="{DynamicResource Screen.Bg}" BorderBrush="{DynamicResource Panel.Border}" BorderThickness="1" CornerRadius="3" Height="42" Margin="10,0,0,0" Padding="14,0"
+                        MaxWidth="760" HorizontalAlignment="Left" MinWidth="380" TextElement.Foreground="{DynamicResource Screen.Fg}">
+                    <DockPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Clock}" FontSize="28" FontWeight="SemiBold" MinWidth="120" VerticalAlignment="Center" ToolTip="{Binding AudioTimeDisplay}" />
+                        <StackPanel Margin="14,0,0,0" MinWidth="48">
+                            <TextBlock Text="{l:T 'Compás'}" FontSize="{StaticResource T.Note}" Foreground="{DynamicResource Screen.Dim}" />
+                            <TextBlock Text="{Binding BarLabel}" />
+                        </StackPanel>
+                        <StackPanel Margin="12,0,0,0" MinWidth="44">
+                            <TextBlock Text="{l:T 'Tempo'}" FontSize="{StaticResource T.Note}" Foreground="{DynamicResource Screen.Dim}" />
+                            <TextBlock Text="{Binding TempoLabel}" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding LoopDisplay}" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="{l:T 'A marca el inicio, B el final y L activa el bucle'}" />
+                        <StackPanel Margin="12,0,0,0" ToolTip="{Binding SongSubtitle}">
+                            <TextBlock Text="{Binding SongArtist}" FontSize="{StaticResource T.Note}" Foreground="{DynamicResource Screen.Dim}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding SongTitle}" TextTrimming="CharacterEllipsis" AutomationProperties.Name="CabeceraTitulo" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </DockPanel>
+        </Border>
 
-        <!-- ── Status bar ──────────────────────────────────────────── -->
+        <!-- ── Estado ────────────────────────────────────────────────── -->
         <StatusBar DockPanel.Dock="Bottom" Style="{StaticResource EditorStatusBar}">
             <StatusBarItem>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xEA3A;" FontFamily="{StaticResource IconFont}" FontSize="9" Foreground="#FFB84D"
-                               VerticalAlignment="Center" Margin="4,0,6,0" ToolTip="Hay cambios sin guardar (Ctrl+S)"
-                               Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}" />
-                    <TextBlock Text="{Binding StatusText}" Style="{StaticResource StatusValue}" FontFamily="Segoe UI" />
-                </StackPanel>
+                <TextBlock Text="{Binding StatusText}" Style="{StaticResource StatusValue}" Margin="6,0,4,0" />
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
                 <StackPanel Orientation="Horizontal" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
@@ -408,395 +543,366 @@
             </StatusBarItem>
         </StatusBar>
 
-        <!-- ── Content ─────────────────────────────────────────────── -->
         <Grid>
-
-            <!-- Start screen: recent songs + ways to begin -->
+            <!-- ── Inicio ────────────────────────────────────────────── -->
             <Grid Visibility="{Binding HasNoContent, Converter={StaticResource BoolToVis}}">
-                <Grid MaxWidth="1060" Margin="36,28" VerticalAlignment="Center">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="3*" />
-                        <ColumnDefinition Width="36" />
-                        <ColumnDefinition Width="2*" />
-                    </Grid.ColumnDefinitions>
-
-                    <DockPanel Grid.Column="0" VerticalAlignment="Top">
-                        <TextBlock DockPanel.Dock="Top" Text="Canciones recientes" FontSize="13" FontWeight="SemiBold"
-                                   Foreground="{StaticResource Text.Dim}" Margin="10,0,0,8" />
-                        <TextBlock DockPanel.Dock="Top" Text="Las canciones que abras aparecerán aquí, con lo que tiene cada una."
-                                   Foreground="{StaticResource Text.Faint}" Margin="10,4,0,0" TextWrapping="Wrap"
-                                   Visibility="{Binding HasRecentSongs, Converter={StaticResource InvBoolToVis}}" />
-                        <Border Background="{StaticResource Panel.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="1"
-                                CornerRadius="8" Padding="4" MaxHeight="560"
-                                Visibility="{Binding HasRecentSongs, Converter={StaticResource BoolToVis}}">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <ItemsControl ItemsSource="{Binding RecentSongs}" AutomationProperties.Name="CancionesRecientes">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Button Command="{Binding OpenCommand}" Style="{StaticResource RowBtn}" ToolTip="{Binding Path}">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="46" />
-                                                        <ColumnDefinition Width="*" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <Grid Width="46" Height="46" VerticalAlignment="Top">
-                                                        <Border CornerRadius="5" Background="{StaticResource Accent.Soft}">
-                                                            <TextBlock Text="{Binding Initial}" FontSize="20" FontWeight="SemiBold" Foreground="#9DB7F5"
-                                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                        </Border>
-                                                        <Border CornerRadius="5">
-                                                            <Border.Background>
-                                                                <ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill" />
-                                                            </Border.Background>
-                                                        </Border>
-                                                    </Grid>
-                                                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                                                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{StaticResource Text.Dim}"
-                                                                   TextTrimming="CharacterEllipsis" Margin="0,1,0,5" />
-                                                        <ItemsControl ItemsSource="{Binding Parts}" ItemTemplate="{StaticResource PartChip}"
-                                                                      ItemsPanel="{StaticResource ChipPanel}" Focusable="False" />
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                        </Border>
-                    </DockPanel>
-
-                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" VerticalAlignment="Top" Focusable="False">
-                    <StackPanel>
-                        <TextBlock Text="Empezar" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text.Dim}" Margin="10,0,0,8" />
-                        <Border Background="{StaticResource Panel.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="1"
-                                CornerRadius="8" Padding="4">
-                            <StackPanel>
-                                <Button Command="{Binding OpenFolderCommand}" Style="{StaticResource RowBtn}" AutomationProperties.Name="InicioAbrirCarpeta">
-                                    <DockPanel>
-                                        <TextBlock Text="&#xE838;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="#9DB7F5" Margin="0,2,12,0" VerticalAlignment="Top" />
-                                        <StackPanel>
-                                            <TextBlock Text="Abrir carpeta de canción" FontSize="14" FontWeight="SemiBold" />
-                                            <TextBlock Text="Clone Hero / YARG: notes.mid y el audio · Ctrl+O" FontSize="11" Foreground="{StaticResource Text.Dim}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </DockPanel>
-                                </Button>
-                                <Button Command="{Binding FromUrlCommand}" Style="{StaticResource RowBtn}" AutomationProperties.Name="InicioDesdeUrl">
-                                    <DockPanel>
-                                        <TextBlock Text="&#xE774;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="#9DB7F5" Margin="0,2,12,0" VerticalAlignment="Top" />
-                                        <StackPanel>
-                                            <TextBlock Text="Crear desde YouTube o Spotify" FontSize="14" FontWeight="SemiBold" />
-                                            <TextBlock Text="Un enlace o una lista: audio, letra y carátula, con voces e instrumentos" FontSize="11" Foreground="{StaticResource Text.Dim}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </DockPanel>
-                                </Button>
-                                <Button Command="{Binding NewProjectCommand}" Style="{StaticResource RowBtn}" AutomationProperties.Name="InicioAbrirArchivo">
-                                    <DockPanel>
-                                        <TextBlock Text="&#xE8D6;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="#9DB7F5" Margin="0,2,12,0" VerticalAlignment="Top" />
-                                        <StackPanel>
-                                            <TextBlock Text="Nueva canción desde un audio" FontSize="14" FontWeight="SemiBold" />
-                                            <TextBlock Text="Un .ogg, .mp3, .opus o .wav: notes.mid y song.ini con el pulso del audio · Ctrl+N" FontSize="11" Foreground="{StaticResource Text.Dim}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </DockPanel>
-                                </Button>
-                                <Button Command="{Binding LibraryCommand}" Style="{StaticResource RowBtn}" AutomationProperties.Name="InicioAnalizar">
-                                    <DockPanel>
-                                        <TextBlock Text="&#xE9D9;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="#9DB7F5" Margin="0,2,12,0" VerticalAlignment="Top" />
-                                        <StackPanel>
-                                            <TextBlock Text="Analizar una carpeta de canciones" FontSize="14" FontWeight="SemiBold" />
-                                            <TextBlock Text="Calidad de audio, dificultades, carátulas y tamaño de toda la biblioteca" FontSize="11" Foreground="{StaticResource Text.Dim}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </DockPanel>
-                                </Button>
-                                <Button Command="{Binding BatchUltraStarCommand}" Style="{StaticResource RowBtn}" AutomationProperties.Name="InicioLoteUltraStar">
-                                    <DockPanel>
-                                        <TextBlock Text="&#xE8F1;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="#9DB7F5" Margin="0,2,12,0" VerticalAlignment="Top" />
-                                        <StackPanel>
-                                            <TextBlock Text="Convertir karaokes de UltraStar" FontSize="14" FontWeight="SemiBold" />
-                                            <TextBlock Text="Muchas canciones a la vez: voz, instrumentos con IA y exportación" FontSize="11" Foreground="{StaticResource Text.Dim}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </DockPanel>
-                                </Button>
-                            </StackPanel>
-                        </Border>
-                        <Border Background="{StaticResource Panel.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="1"
-                                CornerRadius="8" Padding="4" Margin="0,10,0,0">
-                            <StackPanel>
-                            <Button Click="OnOpenAiInstaller" Style="{StaticResource RowBtn}" AutomationProperties.Name="InicioInstalarIA">
-                                <DockPanel>
-                                    <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="#9DB7F5" Margin="0,2,12,0" VerticalAlignment="Top" />
-                                    <StackPanel>
-                                        <TextBlock Text="Instalar la IA" FontSize="14" FontWeight="SemiBold" />
-                                        <TextBlock Text="Motor, modelos y descargador de YouTube, todo de una vez" FontSize="11" Foreground="{StaticResource Text.Dim}" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Button>
-                            <Button Click="OnOpenGuide" Style="{StaticResource RowBtn}" AutomationProperties.Name="InicioGuia">
-                                <DockPanel>
-                                    <TextBlock Text="&#xE897;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="#9DB7F5" Margin="0,2,12,0" VerticalAlignment="Top" />
-                                    <StackPanel>
-                                        <TextBlock Text="Guía de uso" FontSize="14" FontWeight="SemiBold" />
-                                        <TextBlock Text="Cómo se usa cada parte · se abre en el navegador" FontSize="11" Foreground="{StaticResource Text.Dim}" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Button>
-                            </StackPanel>
-                        </Border>
-                        <Border BorderBrush="{StaticResource Panel.Border}" BorderThickness="1" CornerRadius="8" Margin="0,14,0,0" Padding="14,16" Background="#0E101A">
-                            <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="22" Foreground="{StaticResource Text.Faint}" HorizontalAlignment="Center" />
-                                <TextBlock Text="o arrastra aquí la carpeta de una canción" Foreground="{StaticResource Text.Dim}" HorizontalAlignment="Center" Margin="0,6,0,0" />
-                            </StackPanel>
-                        </Border>
-                        <TextBlock Text="F1 · atajos de teclado" FontSize="11" Foreground="{StaticResource Text.Faint}" Margin="10,12,0,0" />
-                    </StackPanel>
-                    </ScrollViewer>
-                </Grid>
-            </Grid>
-
-            <!-- Loaded content -->
-            <Grid Visibility="{Binding HasContent, Converter={StaticResource BoolToVis}}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="110" />
-                    <RowDefinition Height="4" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-
-                <!-- Song header: cover, credits, what each part has, quick actions -->
-                <Border Grid.Row="0" Background="{StaticResource Panel.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,0,0,1" Padding="12,8">
-                    <DockPanel>
-                        <Grid DockPanel.Dock="Left" Width="58" Height="58" Margin="0,0,12,0" VerticalAlignment="Top">
-                            <Border CornerRadius="6" Background="{StaticResource Accent.Soft}">
-                                <TextBlock Text="{Binding SongInitial}" FontSize="24" FontWeight="SemiBold" Foreground="#9DB7F5"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                            <Border CornerRadius="6">
-                                <Border.Background>
-                                    <ImageBrush ImageSource="{Binding SongCover}" Stretch="UniformToFill" />
-                                </Border.Background>
-                            </Border>
-                        </Grid>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,0,0,0">
-                            <Button Command="{Binding GenerateVocalAiCommand}" Style="{StaticResource TbBtn}" Margin="0,0,6,0"
-                                    ToolTip="Generar la voz con IA a partir de la letra (Ctrl+Shift+G)" AutomationProperties.Name="CabeceraGenerarVoces">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE720;" Style="{StaticResource IconText}" />
-                                    <TextBlock Text="Generar voces" />
-                                </StackPanel>
-                            </Button>
-                            <Button Command="{Binding GenerateChartAiCommand}" Style="{StaticResource TbBtn}" Margin="0,0,6,0"
-                                    ToolTip="Generar guitarra, bajo, batería o teclado con IA (Ctrl+Shift+B)" AutomationProperties.Name="CabeceraGenerarInstrumentos">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xEC4F;" Style="{StaticResource IconText}" />
-                                    <TextBlock Text="Generar instrumentos" />
-                                </StackPanel>
-                            </Button>
-                            <Button Content="&#xE713;" Command="{Binding ProjectSettingsCommand}" Style="{StaticResource IconBtn}" Margin="0,0,6,0"
-                                    ToolTip="Título, artista, charter, carátula… (song.ini · Ctrl+I)" />
-                            <Button Command="{Binding ExportSongCommand}" Style="{StaticResource TbBtn}"
-                                    ToolTip="Exportar la canción a una carpeta nueva, lista para el juego (Ctrl+Shift+E)" AutomationProperties.Name="CabeceraExportar">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xEDE1;" Style="{StaticResource IconText}" />
-                                    <TextBlock Text="Exportar" />
-                                </StackPanel>
-                            </Button>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="410" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border BorderBrush="{DynamicResource Panel.Border}" BorderThickness="0,1,1,0">
+                    <DockPanel Margin="28,28,28,18">
+                        <StackPanel DockPanel.Dock="Bottom">
+                            <Border Height="1" Background="{DynamicResource Panel.Border}" Margin="0,10,0,10" />
+                            <DockPanel Margin="0,0,0,6" Visibility="{Binding AiMissing, Converter={StaticResource BoolToVis}}">
+                                <Button DockPanel.Dock="Right" Content="{l:T 'Instalar la IA…'}" Click="OnOpenAiInstaller" Style="{StaticResource TbBtn}" Margin="8,0,0,0" AutomationProperties.Name="InicioInstalarIA"
+                                        ToolTip="{l:T 'El motor, los modelos y el descargador de YouTube, todo de una vez'}" />
+                                <TextBlock Text="{l:T 'La IA no está instalada'}" FontSize="{StaticResource T.Body}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="F1" Click="OnShowShortcuts" Style="{StaticResource TbBtn}" Margin="4,0,0,0" ToolTip="{l:T 'Atajos de teclado'}" />
+                                <Button DockPanel.Dock="Right" Content="{l:T 'Guía'}" Click="OnOpenGuide" Style="{StaticResource TbBtn}" Margin="8,0,0,0" ToolTip="{l:T 'Se abre en el navegador'}" AutomationProperties.Name="InicioGuia" />
+                                <TextBlock Text="{l:T 'Guía de uso y atajos'}" FontSize="{StaticResource T.Body}" VerticalAlignment="Center" />
+                            </DockPanel>
                         </StackPanel>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding SongTitle}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Text.Fg}"
-                                       TextTrimming="CharacterEllipsis" AutomationProperties.Name="CabeceraTitulo" />
-                            <TextBlock Text="{Binding SongSubtitle}" FontSize="12" Foreground="{StaticResource Text.Dim}" TextTrimming="CharacterEllipsis"
-                                       Margin="0,1,0,5" />
-                            <ItemsControl ItemsSource="{Binding SongParts}" ItemTemplate="{StaticResource PartChip}"
-                                          ItemsPanel="{StaticResource ChipPanel}" Focusable="False" />
-                        </StackPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,-14,0">
+                            <StackPanel Margin="0,0,14,0">
+                                <Border Style="{StaticResource Tape}" BorderBrush="{DynamicResource Accent}"><TextBlock Text="{l:T 'Empezar'}" Style="{StaticResource TapeText}" /></Border>
+                                <TextBlock Text="{l:T 'Pega un enlace de YouTube o Spotify'}" FontSize="{StaticResource T.Body}" Margin="0,18,0,6" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="{l:T 'Crear'}" Command="{Binding CreateFromLinkCommand}" Style="{StaticResource PrimaryBtn}" Margin="6,0,0,0" Height="34" AutomationProperties.Name="InicioDesdeUrl" />
+                                    <Grid>
+                                        <TextBox x:Name="LinkBox" Text="{Binding StartLink, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TbTextBox}" Height="34" KeyDown="OnLinkKeyDown" AutomationProperties.Name="InicioEnlace" />
+                                        <TextBlock Text="https://…" Foreground="{DynamicResource Text.Faint}" FontSize="{StaticResource T.Body}" Margin="9,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Text, ElementName=LinkBox}" Value=""><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+                                </DockPanel>
+                                <TextBlock Text="{l:T 'Trae el audio, la letra y la carátula, y genera las partes.'}" Foreground="{DynamicResource Text.Dim}" TextWrapping="Wrap" Margin="0,7,0,24" />
+                                <Button Content="{l:T 'Abrir carpeta de canción'}" Tag="Ctrl+O" Command="{Binding OpenFolderCommand}" Style="{StaticResource StartBtn}" AutomationProperties.Name="InicioAbrirCarpeta" />
+                                <Button Content="{l:T 'Nueva canción desde un audio'}" Tag="Ctrl+N" Command="{Binding NewProjectCommand}" Style="{StaticResource StartBtn}" AutomationProperties.Name="InicioAbrirArchivo" />
+                                <Button Content="{l:T 'Convertir karaokes de UltraStar'}" Command="{Binding BatchUltraStarCommand}" Style="{StaticResource StartBtn}" AutomationProperties.Name="InicioLoteUltraStar" />
+                                <Button Content="{l:T 'Analizar una carpeta de canciones'}" Command="{Binding LibraryCommand}" Style="{StaticResource StartBtn}" AutomationProperties.Name="InicioAnalizar" />
+                                <TextBlock Text="{l:T 'También puedes soltar una carpeta en cualquier sitio de la ventana.'}" Foreground="{DynamicResource Text.Dim}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                            </StackPanel>
+                        </ScrollViewer>
                     </DockPanel>
                 </Border>
-
-                <ctrl:WaveformControl x:Name="WaveformBar" Grid.Row="1"
-                                      Sections="{Binding WaveSections}"
-                                      Waveform="{Binding WaveformData}"
-                                      Progress="{Binding PlaybackProgress}"
-                                      LyricMarkers="{Binding LyricMarkers}"
-                                      IsPlaying="{Binding IsPlaying}"
-                                      Cursor="Hand" />
-
-                <GridSplitter Grid.Row="2" Height="4" HorizontalAlignment="Stretch" ResizeDirection="Rows" />
-
-                <Grid Grid.Row="3">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="3*" />
-                        <ColumnDefinition Width="4" />
-                        <ColumnDefinition Width="2*" />
-                    </Grid.ColumnDefinitions>
-
-                    <DataGrid x:Name="LyricGrid" Grid.Column="0"
-                              ItemsSource="{Binding FilteredEvents}"
-                              SelectedItem="{Binding SelectedEvent}"
-                              AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                              CanUserReorderColumns="False" SelectionMode="Extended" SelectionUnit="FullRow"
-                              GridLinesVisibility="Horizontal" HeadersVisibility="Column"
-                              VerticalScrollBarVisibility="Auto"
-                              PreviewMouseRightButtonDown="OnGridRightClick">
-                        <DataGrid.Resources>
-                            <!-- Right click on a syllable (Ctrl / Shift + click select several) -->
-                            <ContextMenu x:Key="RowMenu" Opened="OnRowMenuOpened">
-                                <MenuItem x:Name="RowMenuHeader" IsEnabled="False" FontWeight="SemiBold" />
-                                <Separator />
-                                <MenuItem Header="Mover a la voz">
-                                    <MenuItem Header="V0 — Voz principal" Tag="0" Click="OnRowMoveToVoice" />
-                                    <MenuItem Header="V1 — Armonía 1"     Tag="1" Click="OnRowMoveToVoice" />
-                                    <MenuItem Header="V2 — Armonía 2"     Tag="2" Click="OnRowMoveToVoice" />
-                                    <MenuItem Header="V3 — Armonía 3"     Tag="3" Click="OnRowMoveToVoice" />
-                                </MenuItem>
-                                <MenuItem Header="Copiar a la voz">
-                                    <MenuItem Header="V0 — Voz principal" Tag="0" Click="OnRowCopyToVoice" />
-                                    <MenuItem Header="V1 — Armonía 1"     Tag="1" Click="OnRowCopyToVoice" />
-                                    <MenuItem Header="V2 — Armonía 2"     Tag="2" Click="OnRowCopyToVoice" />
-                                    <MenuItem Header="V3 — Armonía 3"     Tag="3" Click="OnRowCopyToVoice" />
-                                </MenuItem>
-                                <Separator />
-                                <MenuItem Header="Reproducir desde aquí" Click="OnRowPlay" />
-                                <MenuItem Header="Editar en el piano roll (Ctrl+M)" Command="{Binding OpenMidiEditorCommand}" />
-                                <Separator />
-                                <MenuItem Header="Eliminar" Click="OnRowDelete" InputGestureText="Supr" />
-                            </ContextMenu>
-                        </DataGrid.Resources>
-                        <DataGrid.RowStyle>
-                            <Style TargetType="DataGridRow">
-                                <Setter Property="Background" Value="Transparent" />
-                                <Setter Property="ContextMenu" Value="{StaticResource RowMenu}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Highlight}" Value="Current">
-                                        <Setter Property="Background" Value="{StaticResource HighlightCurrent}" />
-                                        <Setter Property="FontWeight" Value="Bold" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding Highlight}" Value="Next">
-                                        <Setter Property="Background" Value="{StaticResource HighlightNext}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding Highlight}" Value="Previous">
-                                        <Setter Property="Background" Value="{StaticResource HighlightPrevious}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </DataGrid.RowStyle>
-                        <DataGrid.Columns>
-                            <DataGridTemplateColumn Header="Voz" Width="38" IsReadOnly="True">
-                                <DataGridTemplateColumn.CellTemplate>
+                <DockPanel Grid.Column="1" Margin="32,28,32,18">
+                    <Border DockPanel.Dock="Top" Style="{StaticResource Tape}"><TextBlock Text="{l:T 'Canciones recientes'}" Style="{StaticResource TapeText}" /></Border>
+                    <TextBlock DockPanel.Dock="Top" Text="{l:T 'Aquí saldrán las canciones que abras, con las partes que tiene cada una.'}" FontSize="{StaticResource T.Body}"
+                               Foreground="{DynamicResource Text.Dim}" Margin="0,16,0,0" TextWrapping="Wrap" Visibility="{Binding HasRecentSongs, Converter={StaticResource InvBoolToVis}}" />
+                    <Border Background="{DynamicResource Screen.Bg}" BorderBrush="{DynamicResource Panel.Border}" BorderThickness="1" CornerRadius="3" Margin="0,14,0,0" VerticalAlignment="Top"
+                            Visibility="{Binding HasRecentSongs, Converter={StaticResource BoolToVis}}">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <ItemsControl x:Name="RecentList" ItemsSource="{Binding RecentSongs}" SizeChanged="OnRecentListSize" AutomationProperties.Name="CancionesRecientes">
+                                <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding VoiceLabel}" Foreground="{Binding Voice, Converter={StaticResource VoiceFgConv}}"
-                                                   FontWeight="SemiBold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Button Command="{Binding OpenCommand}" Style="{StaticResource RowBtn}" ToolTip="{Binding Path}" AutomationProperties.Name="{Binding AccessibleName}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                                <Grid Width="56" Height="56" Grid.RowSpan="2" VerticalAlignment="Top">
+                                                    <Border CornerRadius="2" Background="{DynamicResource Screen.Line}">
+                                                        <TextBlock Text="{Binding Initial}" FontSize="{StaticResource T.Title}" Foreground="{DynamicResource Screen.Dim}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <Border CornerRadius="2"><Border.Background><ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill" /></Border.Background></Border>
+                                                </Grid>
+                                                <StackPanel x:Name="Names" Grid.Column="1" Grid.RowSpan="2" Margin="16,0,16,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Title}" FontSize="{StaticResource T.Tape}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Artist}" Foreground="{DynamicResource Screen.Dim}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                                </StackPanel>
+                                                <ItemsControl x:Name="Lights" Grid.Column="2" Grid.RowSpan="2" ItemsSource="{Binding Lights}" Focusable="False" VerticalAlignment="Center">
+                                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <StackPanel Orientation="Horizontal" Margin="0,0,16,0" Background="Transparent" ToolTip="{Binding Tip}">
+                                                                <ctrl:PartIcon x:Name="Lamp" Part="{Binding Name}" Foreground="{DynamicResource Light.OffFg}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                                <TextBlock x:Name="Part" Text="{Binding Name}" Foreground="{DynamicResource Light.OffFg}" VerticalAlignment="Center" />
+                                                            </StackPanel>
+                                                            <DataTemplate.Triggers>
+                                                                <DataTrigger Binding="{Binding IsOn}" Value="True">
+                                                                    <Setter TargetName="Lamp" Property="Foreground" Value="{DynamicResource Light.On}" />
+                                                                    <Setter TargetName="Part" Property="Foreground" Value="{DynamicResource Screen.Fg}" />
+                                                                </DataTrigger>
+                                                            </DataTemplate.Triggers>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <TextBlock x:Name="When" Grid.Column="3" Grid.RowSpan="2" Text="{Binding When}" Foreground="{DynamicResource Screen.Dim}" MinWidth="84" TextAlignment="Right" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Button>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="estrecho">
+                                                <Setter TargetName="Names" Property="Grid.RowSpan" Value="1" />
+                                                <Setter TargetName="When" Property="Grid.RowSpan" Value="1" />
+                                                <Setter TargetName="Lights" Property="Grid.RowSpan" Value="1" />
+                                                <Setter TargetName="Lights" Property="Grid.Column" Value="1" />
+                                                <Setter TargetName="Lights" Property="Grid.ColumnSpan" Value="3" />
+                                                <Setter TargetName="Lights" Property="Grid.Row" Value="1" />
+                                                <Setter TargetName="Lights" Property="Margin" Value="16,7,0,0" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
                                     </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Tiempo (M:SS.mmm)" Binding="{Binding FormattedTime, UpdateSourceTrigger=LostFocus}" Width="130">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="FontFamily" Value="Consolas" />
-                                        <Setter Property="VerticalAlignment" Value="Center" />
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-                            <DataGridTextColumn Header="Letra / sílaba" Binding="{Binding Text, UpdateSourceTrigger=LostFocus}" Width="*" />
-                            <DataGridTextColumn Header="Tono" Binding="{Binding Pitch, UpdateSourceTrigger=LostFocus}" Width="52">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="ToolTip" Value="{Binding PitchLabel}" />
-                                        <Setter Property="TextAlignment" Value="Center" />
-                                        <Setter Property="VerticalAlignment" Value="Center" />
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-                            <DataGridTemplateColumn Header="Nota" Width="50" IsReadOnly="True">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding PitchLabel}" Foreground="{StaticResource Text.Dim}" FontSize="11"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="ms" Width="52" IsReadOnly="True">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding DurationLabel}" Foreground="{StaticResource Text.Dim}" FontSize="11"
-                                                   HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip="Duración de la nota" />
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                        </DataGrid.Columns>
-                    </DataGrid>
-
-                    <Border Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24,40,24,0" Padding="22,18"
-                            Background="{StaticResource Panel.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="1" CornerRadius="8"
-                            Visibility="{Binding HasNoVocals, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="AvisoSinVoces">
-                        <StackPanel HorizontalAlignment="Center">
-                            <TextBlock Text="&#xE720;" FontFamily="{StaticResource IconFont}" FontSize="26" Foreground="{StaticResource Text.Faint}" HorizontalAlignment="Center" />
-                            <TextBlock Text="Esta canción no tiene voces" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Text.Fg}"
-                                       HorizontalAlignment="Center" Margin="0,8,0,4" />
-                            <TextBlock Text="Genéralas con IA desde la letra, o importa la melodía de un MIDI o de un karaoke de UltraStar."
-                                       Foreground="{StaticResource Text.Dim}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="360" Margin="0,0,0,14" />
-                            <WrapPanel HorizontalAlignment="Center">
-                                <Button Command="{Binding GenerateVocalAiCommand}" Style="{StaticResource TbBtn}" Margin="3">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE945;" Style="{StaticResource IconText}" />
-                                        <TextBlock Text="Generar con IA" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Content="Importar MIDI" Command="{Binding ImportVocalMidiCommand}" Style="{StaticResource TbBtn}" Margin="3" />
-                                <Button Content="Importar UltraStar" Command="{Binding ImportUltraStarCommand}" Style="{StaticResource TbBtn}" Margin="3" />
-                            </WrapPanel>
-                        </StackPanel>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
                     </Border>
-
-                    <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch" ResizeDirection="Columns" />
-
-                    <Grid Grid.Column="2">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <ctrl:VocalHighwayControl x:Name="HighwayControl" Grid.Row="0"
-                                                  CurrentTimeMs="{Binding CurrentTimeMs}"
-                                                  Events="{Binding VisibleEvents}"
-                                                  VocalNotes="{Binding FilteredVocalNotes}"
-                                                  Overdrive="{Binding Overdrive}"
-                                                  IsPlaying="{Binding IsPlaying}"
-                                                  HighwayMode="{Binding HighwayMode}"
-                                                  PixelsPerSecond="{Binding HighwayPixelsPerSecond, Mode=TwoWay}"
-                                                  Cursor="Hand" />
-
-                        <!-- Highway controls: view mode + zoom, right under the highway -->
-                        <Border Grid.Row="1" Background="{StaticResource Toolbar.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="0,1,0,0" Padding="6,3">
-                            <DockPanel>
-                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
-                                    <TextBlock Text="Vista" Style="{StaticResource TbLabel}" />
-                                    <ToggleButton x:Name="ModeYargBtn" Content="Tono" IsChecked="True" Click="OnYargModeClick" Style="{StaticResource TbToggle}"
-                                                  ToolTip="Notas por altura, como en YARG" />
-                                    <ToggleButton x:Name="ModeRawBtn" Content="Sílabas" Click="OnRawModeClick" Style="{StaticResource TbToggle}"
-                                                  ToolTip="Barras por sílaba" />
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
-                                    <TextBlock Text="Zoom" Style="{StaticResource TbLabel}" />
-                                    <Button Content="&#xE71F;" Click="OnHighwayZoomOut" Style="{StaticResource IconBtn}" ToolTip="Alejar (Ctrl+− · rueda del ratón)" />
-                                    <Button Content="{Binding HighwayZoomLabel}" Click="OnHighwayZoomReset" Style="{StaticResource TbBtn}" MinWidth="52" FontSize="11"
-                                            ToolTip="Volver al zoom 100 % (Ctrl+0)" />
-                                    <Button Content="&#xE8A3;" Click="OnHighwayZoomIn" Style="{StaticResource IconBtn}" ToolTip="Acercar (Ctrl++ · rueda del ratón)" />
-                                </StackPanel>
-                                <TextBlock Text="Clic: ir · arrastrar: desplazar el tiempo · Alt+arrastrar: mirar sin mover"
-                                           Style="{StaticResource TbLabel}" Foreground="{StaticResource Text.Faint}" FontSize="10" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            </DockPanel>
-                        </Border>
-                    </Grid>
-                </Grid>
+                </DockPanel>
             </Grid>
 
-            <!-- Toast overlay (top-right) -->
-            <Border Style="{StaticResource Toast}"
-                    Background="{Binding ToastKind, Converter={StaticResource ToastBrush}}"
-                    Visibility="{Binding IsToastVisible, Converter={StaticResource BoolToVis}}"
-                    IsHitTestVisible="False" MaxWidth="520">
-                <TextBlock Text="{Binding ToastText}" Foreground="White" FontSize="13" TextWrapping="Wrap" />
+            <!-- ── Una canción abierta ───────────────────────────────── -->
+            <DockPanel Visibility="{Binding HasContent, Converter={StaticResource BoolToVis}}">
+
+                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Panel.Border}" BorderThickness="0,1,0,0">
+                    <ItemsControl ItemsSource="{Binding Strips}" Height="216" Focusable="False" AutomationProperties.Name="Canales">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ctrl:ChannelStripPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </Border>
+
+                <Grid Margin="10,0,10,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="11*" MinWidth="360" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="5*" MinWidth="240" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Background="{DynamicResource Screen.Bg}" BorderBrush="{DynamicResource Panel.Border}" BorderThickness="1" CornerRadius="3">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition x:Name="WaveRow" Height="74" MinHeight="40" />
+                                <RowDefinition Height="3*" MinHeight="60" />
+                                <RowDefinition Height="4" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="2*" MinHeight="60" />
+                            </Grid.RowDefinitions>
+
+                            <ctrl:WaveformControl x:Name="WaveformBar" Sections="{Binding WaveSections}" Waveform="{Binding WaveformData}" Progress="{Binding PlaybackProgress}"
+                                                  LyricMarkers="{Binding LyricMarkers}" IsPlaying="{Binding IsPlaying}" Cursor="Hand" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasNoAudio, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{l:T 'La canción no tiene audio'}" Foreground="{DynamicResource Screen.Dim}" FontSize="{StaticResource T.Body}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <Button Content="{l:T 'Cargar audio…'}" Command="{Binding LoadAudioCommand}" Style="{StaticResource TbBtn}" />
+                            </StackPanel>
+
+                            <ctrl:VocalPreviewControl x:Name="VoiceRoll" Grid.Row="1" IsBoard="True" Notes="{Binding BoardNotes}" Bars="{Binding BoardGrid}" ActiveVoice="{Binding BoardVoice, Mode=OneWay}"
+                                                      PlayheadMs="{Binding CurrentTimeMs, Mode=OneWay}" Cursor="Hand"
+                                                      ToolTip="{l:T 'Clic: ir ahí · arrastrar: moverse · rueda: zoom · doble clic: editar'}" ToolTipService.InitialShowDelay="1500" />
+
+                            <GridSplitter Grid.Row="2" Height="4" HorizontalAlignment="Stretch" ResizeDirection="Rows" />
+
+                            <Border Grid.Row="3" Background="{DynamicResource Toolbar.Bg}" Padding="6,5" BorderBrush="{DynamicResource Panel.Border}" BorderThickness="0,1">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button Content="&#xE710;" Command="{Binding AddCommand}"    Style="{StaticResource IconBtn}" ToolTip="{l:T 'Añadir una nota después de la elegida'}" AutomationProperties.Name="AnadirNota" />
+                                        <Button Content="&#xE74D;" Command="{Binding RemoveCommand}" Style="{StaticResource IconBtn}" ToolTip="{l:T 'Eliminar la nota elegida (Supr)'}" AutomationProperties.Name="EliminarNota" />
+                                        <Button Content="{l:T 'Escribir la letra'}" Command="{Binding OpenPhraseEditorCommand}" Style="{StaticResource TbBtn}" ToolTip="{l:T 'Escribir o traducir la letra frase a frase (Ctrl+L)'}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <ToggleButton Content="{l:T 'Frases'}" IsChecked="{Binding ShowPhrases}" Style="{StaticResource TbToggle}" ToolTip="{l:T 'La letra, frase a frase'}" />
+                                        <ToggleButton Content="{l:T 'Sílabas'}" IsChecked="{Binding ShowSyllables}" Style="{StaticResource TbToggle}" ToolTip="{l:T 'La tabla con cada nota: tiempo, sílaba y tono'}" />
+                                        <Separator Style="{StaticResource TbSep}" />
+                                        <ToggleButton x:Name="VoiceV0Btn"   Content="V0"    Click="OnVoice0Click"    Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V0}" ToolTip="{l:T 'Voz principal'}" />
+                                        <ToggleButton x:Name="VoiceV1Btn"   Content="V1"    Click="OnVoice1Click"    Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V1}" ToolTip="{l:T 'Armonía 1 (HARM1)'}" />
+                                        <ToggleButton x:Name="VoiceV2Btn"   Content="V2"    Click="OnVoice2Click"    Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V2}" ToolTip="{l:T 'Armonía 2 (HARM2)'}" />
+                                        <ToggleButton x:Name="VoiceV3Btn"   Content="V3"    Click="OnVoice3Click"    Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.V3}" ToolTip="{l:T 'Armonía 3 (HARM3)'}" />
+                                        <ToggleButton x:Name="VoiceDualBtn" Content="{l:T 'Todas'}" Click="OnVoiceDualClick" Style="{StaticResource ColorToggle}" BorderBrush="{DynamicResource Voice.All}" ToolTip="{l:T 'Todas las armonías a la vez'}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <ListBox x:Name="PhraseList" Grid.Row="4" ItemsSource="{Binding PhraseLines}" SelectedItem="{Binding CurrentPhrase, Mode=TwoWay}" SelectionChanged="OnPhraseSelected"
+                                     ItemContainerStyle="{StaticResource PhraseItem}" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     VirtualizingPanel.VirtualizationMode="Recycling" MouseDoubleClick="OnPhraseDoubleClick" PreviewMouseLeftButtonUp="OnPhraseClick"
+                                     Visibility="{Binding ShowPhrases, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Frases">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <TextBlock x:Name="At" Text="{Binding Time}" Width="92" Foreground="{DynamicResource Screen.Dim}" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="Note" DockPanel.Dock="Right" Text="{Binding Info}" Foreground="{DynamicResource Screen.Dim}" Margin="12,0,0,0" VerticalAlignment="Center" ToolTip="{Binding Tip}" />
+                                            <TextBlock Text="{Binding Text}" FontSize="{StaticResource T.Body}" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding HasWarning}" Value="True">
+                                                <Setter TargetName="Note" Property="Foreground" Value="{DynamicResource Accent}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                <Setter TargetName="At" Property="Foreground" Value="{DynamicResource Accent.Fg}" />
+                                                <Setter TargetName="Note" Property="Foreground" Value="{DynamicResource Accent.Fg}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <Grid Grid.Row="4">
+                <DataGrid x:Name="LyricGrid" Visibility="{Binding ShowSyllables, Converter={StaticResource BoolToVis}}"
+                          ItemsSource="{Binding FilteredEvents}"
+                          SelectedItem="{Binding SelectedEvent}"
+                          AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                          CanUserReorderColumns="False" SelectionMode="Extended" SelectionUnit="FullRow"
+                          GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+                          VerticalScrollBarVisibility="Auto"
+                          PreviewMouseRightButtonDown="OnGridRightClick">
+                    <DataGrid.Resources>
+                        <!-- Right click on a syllable (Ctrl / Shift + click select several) -->
+                        <ContextMenu x:Key="RowMenu" Opened="OnRowMenuOpened">
+                            <MenuItem x:Name="RowMenuHeader" IsEnabled="False" FontWeight="SemiBold" />
+                            <Separator />
+                            <MenuItem Header="{l:T 'Mover a la voz'}">
+                                <MenuItem Header="{l:T 'V0 — Voz principal'}" Tag="0" Click="OnRowMoveToVoice" />
+                                <MenuItem Header="{l:T 'V1 — Armonía 1'}"     Tag="1" Click="OnRowMoveToVoice" />
+                                <MenuItem Header="{l:T 'V2 — Armonía 2'}"     Tag="2" Click="OnRowMoveToVoice" />
+                                <MenuItem Header="{l:T 'V3 — Armonía 3'}"     Tag="3" Click="OnRowMoveToVoice" />
+                            </MenuItem>
+                            <MenuItem Header="{l:T 'Copiar a la voz'}">
+                                <MenuItem Header="{l:T 'V0 — Voz principal'}" Tag="0" Click="OnRowCopyToVoice" />
+                                <MenuItem Header="{l:T 'V1 — Armonía 1'}"     Tag="1" Click="OnRowCopyToVoice" />
+                                <MenuItem Header="{l:T 'V2 — Armonía 2'}"     Tag="2" Click="OnRowCopyToVoice" />
+                                <MenuItem Header="{l:T 'V3 — Armonía 3'}"     Tag="3" Click="OnRowCopyToVoice" />
+                            </MenuItem>
+                            <Separator />
+                            <MenuItem Header="{l:T 'Reproducir desde aquí'}" Click="OnRowPlay" />
+                            <MenuItem Header="{l:T 'Editar en el piano roll (Ctrl+M)'}" Command="{Binding OpenMidiEditorCommand}" />
+                            <Separator />
+                            <MenuItem Header="{l:T 'Eliminar'}" Click="OnRowDelete" InputGestureText="Supr" />
+                        </ContextMenu>
+                    </DataGrid.Resources>
+                    <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="ContextMenu" Value="{StaticResource RowMenu}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Highlight}" Value="Current">
+                                    <Setter Property="Background" Value="{DynamicResource Grid.Selected}" />
+                                    <Setter Property="FontWeight" Value="Bold" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Highlight}" Value="Next">
+                                    <Setter Property="Background" Value="{DynamicResource Screen.Row}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Highlight}" Value="Previous">
+                                    <Setter Property="Background" Value="{DynamicResource Screen.Row}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGrid.RowStyle>
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="{l:T 'Voz'}" Width="38" IsReadOnly="True">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding VoiceLabel}" Foreground="{Binding Voice, Converter={StaticResource VoiceFgConv}}"
+                                               FontWeight="SemiBold" FontSize="{StaticResource T.Note}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="{l:T 'Tiempo (M:SS.mmm)'}" Binding="{Binding FormattedTime, UpdateSourceTrigger=LostFocus}" Width="130">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+                                    <Setter Property="VerticalAlignment" Value="Center" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="{l:T 'Letra / sílaba'}" Binding="{Binding Text, UpdateSourceTrigger=LostFocus}" Width="*" />
+                        <DataGridTextColumn Header="{l:T 'Tono'}" Binding="{Binding Pitch, UpdateSourceTrigger=LostFocus}" Width="52">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="ToolTip" Value="{Binding PitchLabel}" />
+                                    <Setter Property="TextAlignment" Value="Center" />
+                                    <Setter Property="VerticalAlignment" Value="Center" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTemplateColumn Header="{l:T 'Nota'}" Width="50" IsReadOnly="True">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding PitchLabel}" Foreground="{DynamicResource Text.Dim}" FontSize="{StaticResource T.Note}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="{l:T 'ms'}" Width="52" IsReadOnly="True">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding DurationLabel}" Foreground="{DynamicResource Text.Dim}" FontSize="{StaticResource T.Note}"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip="{l:T 'Duración de la nota'}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                            </Grid>
+
+                            <Border Grid.Row="1" Grid.RowSpan="4" Background="{DynamicResource Screen.Bg}" Visibility="{Binding HasNoVocals, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="AvisoSinVoces">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20" TextElement.Foreground="{DynamicResource Screen.Fg}">
+                                    <TextBlock Text="{l:T 'Esta canción no tiene voces'}" FontSize="{StaticResource T.Title}" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{l:T 'Genéralas desde la letra o trae la melodía de otro archivo.'}" FontSize="{StaticResource T.Body}" Foreground="{DynamicResource Screen.Dim}"
+                                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,16" />
+                                    <WrapPanel HorizontalAlignment="Center">
+                                        <Button Content="{l:T 'Generar con IA'}" Command="{Binding GenerateVocalAiCommand}" Style="{StaticResource GenerateBtn}" Margin="3" />
+                                        <Button Content="{l:T 'Importar MIDI'}" Command="{Binding ImportVocalMidiCommand}" Style="{StaticResource TbBtn}" Margin="3" />
+                                        <Button Content="{l:T 'Importar UltraStar'}" Command="{Binding ImportUltraStarCommand}" Style="{StaticResource TbBtn}" Margin="3" />
+                                        <Button Content="{l:T 'Escribirlas a mano'}" Command="{Binding OpenMidiEditorCommand}" Style="{StaticResource TbBtn}" Margin="3" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" ResizeDirection="Columns" Background="Transparent" />
+
+                    <!-- así se juega -->
+                    <Border Grid.Column="2" Background="{DynamicResource Screen.Bg}" BorderBrush="{DynamicResource Panel.Border}" BorderThickness="1" CornerRadius="3">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="12,2,6,2">
+                                <TextBlock Text="{l:T 'Así se juega'}" FontSize="{StaticResource T.Body}" FontWeight="SemiBold" Foreground="{DynamicResource Screen.Fg}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                                <ItemsControl ItemsSource="{Binding PreviewTabs}" HorizontalAlignment="Right" Focusable="False">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Right" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate><Button Content="{Binding Name}" Command="{Binding Select}" Style="{StaticResource PreviewTabBtn}" /></DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DockPanel>
+                            <Border DockPanel.Dock="Bottom" Background="{DynamicResource Toolbar.Bg}" BorderBrush="{DynamicResource Panel.Border}" BorderThickness="0,1,0,0" Padding="4"
+                                    Visibility="{Binding IsPreviewVocals, Converter={StaticResource BoolToVis}}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button Content="&#xE71F;" Click="OnHighwayZoomOut" Style="{StaticResource IconBtn}" ToolTip="{l:T 'Alejar (Ctrl+−)'}" />
+                                        <Button Content="{Binding HighwayZoomLabel}" Click="OnHighwayZoomReset" Style="{StaticResource TbBtn}" MinWidth="58" FontSize="{StaticResource T.Note}" ToolTip="{l:T 'Volver al 100 % (Ctrl+0)'}" />
+                                        <Button Content="&#xE8A3;" Click="OnHighwayZoomIn" Style="{StaticResource IconBtn}" ToolTip="{l:T 'Acercar (Ctrl++)'}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <ToggleButton x:Name="ModeYargBtn" Content="{l:T 'Tono'}" IsChecked="True" Click="OnYargModeClick" Style="{StaticResource TbToggle}" ToolTip="{l:T 'Notas por altura, como en YARG'}" />
+                                        <ToggleButton x:Name="ModeRawBtn" Content="{l:T 'Sílabas'}" Click="OnRawModeClick" Style="{StaticResource TbToggle}" ToolTip="{l:T 'Barras por sílaba'}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Grid>
+                                <ctrl:VocalHighwayControl x:Name="HighwayControl" Visibility="{Binding IsPreviewVocals, Converter={StaticResource BoolToVis}}"
+                                                          CurrentTimeMs="{Binding CurrentTimeMs}" Events="{Binding VisibleEvents}" VocalNotes="{Binding FilteredVocalNotes}"
+                                                          Overdrive="{Binding Overdrive}" IsPlaying="{Binding IsPlaying}" HighwayMode="{Binding HighwayMode}"
+                                                          PixelsPerSecond="{Binding HighwayPixelsPerSecond, Mode=TwoWay}" Cursor="Hand" />
+                                <ctrl:Highway3DControl x:Name="PlayPreview" IsPreview="True" ViewModel="{Binding Preview}" IsPlaying="{Binding PreviewIsPlaying, Mode=OneWay}" Focusable="False"
+                                                       Visibility="{Binding IsPreviewInstrument, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Text="{Binding PreviewDifficulty}" Foreground="{DynamicResource Screen.Dim}" Margin="12,6" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"
+                                           Visibility="{Binding IsPreviewInstrument, Converter={StaticResource BoolToVis}}" />
+                            </Grid>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </DockPanel>
+
+            <!-- avisos -->
+            <Border Style="{StaticResource Toast}" Background="{Binding ToastKind, Converter={StaticResource ToastBrush}}"
+                    Visibility="{Binding IsToastVisible, Converter={StaticResource BoolToVis}}" IsHitTestVisible="False" MaxWidth="520">
+                <TextBlock Text="{Binding ToastText}" Foreground="{DynamicResource Generate.Fg}" FontSize="{StaticResource T.Body}" TextWrapping="Wrap" />
             </Border>
         </Grid>
     </DockPanel>

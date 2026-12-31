@@ -69,16 +69,16 @@ public sealed partial class LibraryFix(string root)
     private static string FixChart(LibrarySong song, string kind)
     {
         if (song.ChartPath is not { } path || ChartFile.IsChartFile(path))
-            return "⚠ solo tiene notes.chart: ábrela en el editor para arreglar el chart";
+            return L.T("⚠ solo tiene notes.chart: ábrela en el editor para arreglar el chart");
         var (file, tracks, grid) = LibraryCheck.LoadChart(path);
         int Filled() => tracks.Sum(t => t.NotesByDifficulty.Values.Count(n => n.Count > 0));
         int before = Filled();
         InstrumentCheck.Fix(tracks, grid, 0, [kind]);
         int made = Filled() - before;
-        if (kind == InstrumentCheck.Empty && made == 0) return "no se pudo crear ninguna dificultad";
+        if (kind == InstrumentCheck.Empty && made == 0) return L.T("no se pudo crear ninguna dificultad");
         InstrumentMidiParser.ApplyTracks(file, tracks.Where(t => t.NotesByDifficulty.Values.Any(n => n.Count > 0)));
         MidiLyricService.PinTrackNames(file);
-        if (SongVersions.Snapshot(path) is null) throw new IOException("no se pudo guardar una copia del chart: no se toca");
+        if (SongVersions.Snapshot(path) is null) throw new IOException(L.T("no se pudo guardar una copia del chart: no se toca"));
         var temp = path + ".tmp";
         try
         {
@@ -87,7 +87,7 @@ public sealed partial class LibraryFix(string root)
         }
         finally { File.Delete(temp); }
         SongVersions.Snapshot(path);
-        return kind == InstrumentCheck.Empty ? made == 1 ? "1 dificultad creada desde Experto" : $"{made} dificultades creadas desde Experto" : "Star Power añadido";
+        return kind == InstrumentCheck.Empty ? made == 1 ? L.T("1 dificultad creada desde Experto") : L.F($"{made} dificultades creadas desde Experto") : L.T("Star Power añadido");
     }
 
     // ── files that leave ──────────────────────────────────────────────
@@ -97,7 +97,7 @@ public sealed partial class LibraryFix(string root)
         var files = song.Issues.Where(i => i.Kind == kind).SelectMany(i => i.Files ?? []).Where(File.Exists).ToList();
         long bytes = files.Sum(f => new FileInfo(f).Length);
         foreach (var f in files) Remove(f);
-        return $"{(files.Count == 1 ? "1 archivo apartado" : $"{files.Count} archivos apartados")} ({LibraryCheck.Mb(bytes)})";
+        return $"{(files.Count == 1 ? L.T("1 archivo apartado") : L.F($"{files.Count} archivos apartados"))} ({LibraryCheck.Mb(bytes)})";
     }
 
     /// <summary>Moves a file of the library to <see cref="RemovedFolder"/>; returns where it is now.</summary>
@@ -152,8 +152,8 @@ public sealed partial class LibraryFix(string root)
             }
             finally { File.Delete(made); }
         }
-        return count == 0 ? "el audio se queda igual: no se ganaba tamaño"
-            : $"audio comprimido: {LibraryCheck.Mb(before)} → {LibraryCheck.Mb(after)}" + (kept > 0 ? $" ({kept} sin cambios)" : "");
+        return count == 0 ? L.T("el audio se queda igual: no se ganaba tamaño")
+            : L.X("audio comprimido: {0} → {1}{2}", LibraryCheck.Mb(before), LibraryCheck.Mb(after), kept > 0 ? L.F($" ({kept} sin cambios)") : "");
     }
 
     /// <summary>The new file has to last the same and sound at the same moment, or the chart would lose the sync.</summary>
@@ -162,10 +162,10 @@ public sealed partial class LibraryFix(string root)
         double a = AudioEdit.TryDurationMs(source) ?? 0, b = AudioEdit.TryDurationMs(made) ?? 0;
         // Media Foundation gives whole seconds for .flac
         double slack = Path.GetExtension(source).Equals(".flac", StringComparison.OrdinalIgnoreCase) ? 1100 : 60;
-        if (b <= 0 || Math.Abs(a - b) > slack) throw new InvalidOperationException($"el audio comprimido no dura lo mismo ({a:0} y {b:0} ms): no se cambia");
+        if (b <= 0 || Math.Abs(a - b) > slack) throw new InvalidOperationException(L.F($"el audio comprimido no dura lo mismo ({a:0} y {b:0} ms): no se cambia"));
         var m = RecordingMatch.Compare(AudioAlign.Envelope([source]), AudioAlign.Envelope([made]), ct);
         if (m.Kind is RecordingKind.Same && (Math.Abs(m.OffsetMs) > 5 || Math.Abs(m.Speed - 1) > 1e-4) || m.Kind == RecordingKind.Edited)
-            throw new InvalidOperationException("el audio comprimido no quedaba sincronizado: no se cambia");
+            throw new InvalidOperationException(L.T("el audio comprimido no quedaba sincronizado: no se cambia"));
     }
 
     // ── cover ─────────────────────────────────────────────────────────
@@ -173,23 +173,23 @@ public sealed partial class LibraryFix(string root)
     private async Task<string> NewCoverAsync(LibrarySong song, CancellationToken ct)
     {
         var bytes = await FindCover(song, ct);
-        if (bytes is null) return "no se encontró una carátula segura para esta canción";
+        if (bytes is null) return L.T("no se encontró una carátula segura para esta canción");
         var made = Path.Combine(Path.GetTempPath(), $"mle-{Guid.NewGuid():N}.jpg");
         try
         {
             await File.WriteAllBytesAsync(made, bytes, ct);
-            if (LibraryCheck.CoverSize(made) is not { } now) return "la carátula descargada no se puede leer";
+            if (LibraryCheck.CoverSize(made) is not { } now) return L.T("la carátula descargada no se puede leer");
             var was = song.CoverPath is { } p ? LibraryCheck.CoverSize(p) : null;
-            if (was is { } w && Math.Min(now.W, now.H) <= Math.Min(w.W, w.H)) return "la carátula encontrada no es mejor que la que tiene";
+            if (was is { } w && Math.Min(now.W, now.H) <= Math.Min(w.W, w.H)) return L.T("la carátula encontrada no es mejor que la que tiene");
             Swap(Covers(song.Folder), made, Path.Combine(song.Folder, "album.jpg"));
-            return $"carátula nueva ({now.W}×{now.H})";
+            return L.F($"carátula nueva ({now.W}×{now.H})");
         }
         finally { File.Delete(made); }
     }
 
     private string ShrinkCover(LibrarySong song)
     {
-        if (song.CoverPath is not { } path || !File.Exists(path) || new FileInfo(path).Length <= LibraryCheck.HeavyCoverBytes) return "la carátula ya no pesa";
+        if (song.CoverPath is not { } path || !File.Exists(path) || new FileInfo(path).Length <= LibraryCheck.HeavyCoverBytes) return L.T("la carátula ya no pesa");
         var made = Path.Combine(Path.GetTempPath(), $"mle-{Guid.NewGuid():N}.jpg");
         try
         {
@@ -202,9 +202,9 @@ public sealed partial class LibraryFix(string root)
             enc.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(image, PixelFormats.Bgr24, null, 0)));
             using (var s = File.Create(made)) enc.Save(s);
             long was = new FileInfo(path).Length, now = new FileInfo(made).Length;
-            if (now > was * 0.9) return "la carátula se queda igual: no se ganaba tamaño";
+            if (now > was * 0.9) return L.T("la carátula se queda igual: no se ganaba tamaño");
             Swap(Covers(song.Folder), made, Path.Combine(song.Folder, "album.jpg"));
-            return $"carátula: {LibraryCheck.Mb(was)} → {LibraryCheck.Mb(now)}";
+            return L.F($"carátula: {LibraryCheck.Mb(was)} → {LibraryCheck.Mb(now)}");
         }
         finally { File.Delete(made); }
     }
@@ -227,10 +227,10 @@ public sealed partial class LibraryFix(string root)
             ini.Set(key, value);
             set.Add(name);
         }
-        Fill("name", "título", song.Title);
-        Fill("artist", "artista", song.Artist);
-        if (ini.GetInt("song_length", 0) <= 0 && SongExporter.SongLengthMs(song.Folder) is { } ms) Fill("song_length", "duración", ms.ToString());
-        if (set.Count == 0) return "song.ini: falta un dato que solo puedes escribir tú (Datos de la canción)";
+        Fill("name", L.T("título"), song.Title);
+        Fill("artist", L.T("artista"), song.Artist);
+        if (ini.GetInt("song_length", 0) <= 0 && SongExporter.SongLengthMs(song.Folder) is { } ms) Fill("song_length", L.T("duración"), ms.ToString());
+        if (set.Count == 0) return L.T("song.ini: falta un dato que solo puedes escribir tú (Datos de la canción)");
         ini.Save(path);
         return "song.ini: " + string.Join(", ", set);
     }
@@ -269,7 +269,7 @@ public static partial class CoverSearch
             var wait = _last.AddMilliseconds(150) - DateTime.UtcNow;
             if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
             try { return await Http.GetByteArrayAsync(url, ct); }
-            catch (HttpRequestException ex) { throw new InvalidOperationException("no se pudo buscar la carátula (¿hay conexión?): " + ex.Message, ex); }
+            catch (HttpRequestException ex) { throw new InvalidOperationException(L.X("no se pudo buscar la carátula (¿hay conexión?): {0}", ex.Message), ex); }
             finally { _last = DateTime.UtcNow; }
         }
         finally { Gate.Release(); }

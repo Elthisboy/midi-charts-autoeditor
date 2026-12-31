@@ -52,8 +52,8 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Hay cambios sin guardar y no se han podido guardar: " + ex.Message,
-                            "Guardar antes de editar el audio", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(L.X("Hay cambios sin guardar y no se han podido guardar: {0}", ex.Message),
+                            L.T("Guardar antes de editar el audio"), MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
         }
     }

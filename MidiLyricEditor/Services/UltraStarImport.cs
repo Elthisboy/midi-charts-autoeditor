@@ -160,6 +160,9 @@ public static class UltraStarImport
             }
         }
 
+        // ── a held syllable that changes pitch slides, it does not jump ──
+        VocalSlides.Ease(result.Notes);
+
         // ── one phrase per lyric line ─────────────────────────────────
         if (o.UseLines)
         {

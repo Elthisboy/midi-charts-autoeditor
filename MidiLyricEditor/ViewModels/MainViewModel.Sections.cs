@@ -25,9 +25,8 @@ public partial class MainViewModel
     private RelayCommand? _sectionsCommand;
 
     public string SectionsSummary => Sections.Count == 0
-        ? "La canción no tiene secciones marcadas."
-        : $"{Sections.Count} secciones: {string.Join(", ", Sections.Take(6).Select(s => s.Name))}" +
-          (Sections.Count > 6 ? "…" : "");
+        ? L.T("La canción no tiene secciones marcadas.")
+        : L.X("{0} secciones: {1}{2}", Sections.Count, string.Join(", ", Sections.Take(6).Select(s => s.Name)), Sections.Count > 6 ? "…" : "");
 
     /// <summary>Reads the markers of the file that has just been opened.</summary>
     public void LoadSections()
@@ -52,7 +51,7 @@ public partial class MainViewModel
         LoadSections();
         MarkDirty();
         if (what is { Length: > 0 })
-            Notify(written == 0 ? $"{what}: sin secciones." : $"{what}: {written} secciones.", ToastKind.Success);
+            Notify(written == 0 ? L.F($"{what}: sin secciones.") : L.F($"{what}: {written} secciones."), ToastKind.Success);
         AppLog.Write($"sections: {written} escritas ({what ?? "sin etiqueta"})");
         return written;
     }

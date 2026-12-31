@@ -2252,6 +2252,26 @@ def _singer_embeddings(y, sr: int, segs: list, device: str):
     return np.array([enc.embed_utterance(np.ascontiguousarray(seg, dtype=np.float32)) for seg in segs]), "resemblyzer"
 
 
+def voice_prints(vocals: Path, phrases: list, device: str) -> dict:
+    """
+    {line: voice-print} for the editor, where the user says who sings a few lines and the rest are named by how alike
+    they sound (SingerSamples.cs). Only ECAPA's: the limits there were measured with it.
+    """
+    y, _ = load_audio(vocals, SR_MODEL, mono=True)
+    short = int(0.4 * SR_MODEL)
+    segs, lines = [], []
+    for p in phrases:
+        a = int(p["start"] * SR_MODEL)
+        seg = y[a:max(int(p["end"] * SR_MODEL), a + short)]
+        if len(seg) >= short:
+            segs.append(seg)
+            lines.append(p["line"])
+    if not segs:
+        return {}
+    E, model = _singer_embeddings(y, SR_MODEL, segs, device)
+    return {str(l): [round(float(x), 4) for x in e] for l, e in zip(lines, E)} if model == "ecapa" else {}
+
+
 def detect_singers(lead_path: Path, phrases: list, device: str, f0: dict | None = None, hints: dict | None = None, force: bool = False):
     """
     Are two different people singing the lead lines (a duet)?
@@ -2611,16 +2631,19 @@ def charter_refine(data: dict, vocals: Path, work: Path, device: str, hints: dic
     sig = (f"{file_sig(vocals)}|{vocal_charter.model_sig()}|"
            f"{hashlib.sha1(json.dumps(sylls).encode()).hexdigest()[:16]}|{hn.sig(hints)}")
     probs: list = []
+    each: list = []
     if cache.exists() and cache_p.exists() and read_json(cache).get("sig") == sig:
-        heard = read_json(cache)["notes"]
         with np.load(cache_p) as z:
-            probs = [z["P"].astype(np.float32), z["O"].astype(np.float32)]
+            if "E" in z.files:                                 # older caches do not say what each model heard
+                probs = [z["P"].astype(np.float32), z["O"].astype(np.float32)]
+    if probs:
+        heard = read_json(cache)["notes"]
         progress("notes", 96, "Notas del modelo propio (caché)")
     else:
         progress("notes", 92, "Escuchando la melodía nota a nota (modelo propio)…")
-        heard = vocal_charter.transcribe(vocals, device, sylls, hints if hn.any_hint(hints) else None, probs)
+        heard = vocal_charter.transcribe(vocals, device, sylls, hints if hn.any_hint(hints) else None, probs, each)
         cache.unlink(missing_ok=True)
-        np.savez_compressed(cache_p, P=probs[0].astype(np.float16), O=probs[1].astype(np.float16))
+        np.savez_compressed(cache_p, P=probs[0].astype(np.float16), O=probs[1].astype(np.float16), E=np.stack(each).astype(np.float16))
         write_json(cache, {"sig": sig, "notes": heard})
     before = len(data["notes"])
     data["notes"] = vocal_some.refine_with_some(data["notes"], [n for n in heard if not n.get("talky")], split=True)
@@ -2975,6 +2998,17 @@ def cmd_run(args):
         moved = hn.fold_into_range(data["notes"], hints["range"])
         data["stats"]["range_folded"] = moved
         write_json(out, data)
+    import octaves
+
+    def octave_check():
+        try:
+            n = octaves.review(data, work, f0_melody, melody, hints.get("range"))
+            write_json(out, data)
+            if n:
+                progress("notes", 100, f"Octava corregida en {n} {'nota' if n == 1 else 'notas'}")
+        except Exception as e:  # noqa: BLE001
+            emit(stage="warn", pct=0, msg=f"No se pudo comprobar la octava de las notas ({e})")
+    octave_check()          # before the harmonies and the singers of a duet, which start from the melody
     if hn.any_hint(hints):
         data["hints"] = hn.describe(hints)
         write_json(out, data)
@@ -3000,6 +3034,20 @@ def cmd_run(args):
             write_json(out, data)
         except Exception as e:  # noqa: BLE001
             emit(stage="warn", pct=0, msg=f"No se pudo comprobar si cantan dos personas: {e}")
+    if (data.get("singers") or {}).get("two_singers"):
+        try:
+            data["singers"]["prints"] = voice_prints(full_vocals, data["phrases"], device)
+            write_json(out, data)
+        except Exception as e:  # noqa: BLE001
+            emit(stage="warn", pct=0, msg=f"No se pudieron guardar las voces de cada línea ({e})")
+    octave_check()          # and what the rest wrote, whatever engine it was
+    try:
+        # last of all, on the final notes: the slides go up or down in a line instead of jumping
+        import slides
+        if slides.apply(data, work):
+            write_json(out, data)
+    except Exception as e:  # noqa: BLE001
+        emit(stage="warn", pct=0, msg=f"Los slides se quedan sin pendiente ({e})")
     emit(done=True, out=str(out), notes=data["stats"]["notes"], phrases=data["stats"]["phrases"],
          review=data["stats"]["review"], seconds=round(time.time() - t0, 1), device=device,
          harmonies=[h["stats"] for h in data.get("harmonies", [])])

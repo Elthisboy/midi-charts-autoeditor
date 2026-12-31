@@ -18,16 +18,20 @@ public sealed partial class UrlSong : INotifyPropertyChanged
     public required UrlSongInfo Info { get; init; }
     /// <summary>Two singers: each one gets a voice of their own (V1, V2). Starts as detected; the user has the last word.</summary>
     public bool Duet { get => _duet ?? Info.Duet; set { _duet = value; OnPropertyChanged(); } }
-    public string DuetHint => (Info.Singers.Length > 0 ? $"Artistas: {Info.Singers}.\n" : "") +
-        (Info.Duet ? "Detectada como dueto. Desmárcala si en realidad canta una sola persona."
-                   : "No parece un dueto. Márcala si cantan dos personas por turnos.");
+    public string DuetHint => (Info.Singers.Length > 0 ? L.F($"Artistas: {Info.Singers}.\n") : "") +
+        (Info.Duet ? L.T("Detectada como dueto. Desmárcala si en realidad canta una sola persona.")
+                   : L.T("No parece un dueto. Márcala si cantan dos personas por turnos."));
     public bool Selected { get => _selected; set { _selected = value; OnPropertyChanged(); } }
+    /// <summary>Where the finished song is (null while it is not): «Abrir en el editor».</summary>
+    public string? ResultFolder { get => _resultFolder; set { _resultFolder = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanOpen)); } }
+    private string? _resultFolder;
+    public bool CanOpen => _resultFolder is not null;
     public string Status { get => _status; set { _status = value; OnPropertyChanged(); } }
 
     public string Display => Info.Artist.Length > 0 ? $"{Info.Artist} — {Info.Title}" : Info.Title;
     public string DurationLabel => Info.Duration <= 0 ? "" : $"{(int)(Info.Duration / 60)}:{(int)Info.Duration % 60:D2}";
     public string SourceLabel => Info.Source == "spotify" ? "Spotify → YouTube" : "YouTube";
-    public string FolderName => SongExporter.SuggestFolderName(Info.Artist, Info.Title.Length > 0 ? Info.Title : "Canción");
+    public string FolderName => SongExporter.SuggestFolderName(Info.Artist, Info.Title.Length > 0 ? Info.Title : L.T("Canción"));
 
     public event PropertyChangedEventHandler? PropertyChanged;
     private void OnPropertyChanged([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
@@ -44,6 +48,26 @@ public sealed class UrlSongRunner(MainViewModel editor)
     /// <summary>Downloads a song with its lyrics and cover (the tests put their own).</summary>
     public Func<UrlSongInfo, string, IProgress<VocalAiProgress>?, IProgress<string>?, CancellationToken, Task<UrlSongInfo>> Fetch { get; init; }
         = VocalAiRunner.FetchUrlSongAsync;
+
+    /// <summary>Looks for lyrics that say who sings each line of a duet (the tests put their own).</summary>
+    public Func<string, IEnumerable<string>, double, CancellationToken, Task<List<List<ClueWord>>>> FindClues { get; init; }
+        = AmllLyrics.Default.FindAsync;
+    /// <summary>The search goes on while the voice is made; past this it is given up.</summary>
+    private static readonly TimeSpan CluesTimeout = TimeSpan.FromSeconds(20);
+
+    /// <summary>The search of <see cref="FindClues"/>: whatever goes wrong, the song is made as without it.</summary>
+    internal async Task<(List<List<ClueWord>> Found, string Problem)> SearchCluesAsync(string title, IEnumerable<string> artists, double seconds, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(CluesTimeout);
+        try { return (await FindClues(title, artists, seconds, limit.Token).WaitAsync(limit.Token), ""); }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            AppLog.Write("amll: " + ex.Message);
+            return ([], ex is OperationCanceledException ? L.T("tardó demasiado") : L.T("no hay conexión con ella"));
+        }
+        catch (OperationCanceledException) { return ([], ""); }       // the caller stops by itself
+    }
 
     public async Task<List<BatchSongReport>> RunAsync(IReadOnlyList<UrlSong> songs, BatchOptions o, IProgress<BatchStep> step,
                                                       IProgress<string> log, CancellationToken ct)
@@ -65,33 +89,32 @@ public sealed class UrlSongRunner(MainViewModel editor)
                 if (o.SkipExisting && File.Exists(Path.Combine(dest, "notes.mid")))
                 {
                     report.Skipped = true;
-                    report.Message = "ya estaba en la carpeta de destino";
+                    report.Message = L.T("ya estaba en la carpeta de destino");
                     report.Folder = dest;
                     song.Status = BatchSong.AlreadyDone;
-                    log.Report($"— {song.Display}: ya estaba en el destino, se salta.");
+                    song.ResultFolder = dest;
+                    log.Report(L.F($"— {song.Display}: ya estaba en el destino, se salta."));
                     continue;
                 }
-                song.Status = "Convirtiendo…";
+                song.Status = L.T("Convirtiendo…");
                 bool made = await ConvertAsync(song, o, dest, work, report, (text, pct) => step.Report(new BatchStep(index, songs.Count, song.Display, text, pct)), log, ct);
                 if (!made) continue;          // no lyrics: it waits for the user, the others go on
                 report.Ok = true;
-                song.Status = report.Message.Length > 0 ? "Lista ⚠" : "Lista";
-                log.Report($"OK {song.Display}: {report.VocalNotes} notas de voz" +
-                           (report.InstrumentNotes > 0 ? $", {report.InstrumentNotes} de instrumentos" : "") +
-                           $" → {Path.GetFileName(report.Folder)} ({watch.Elapsed.TotalMinutes:0.0} min)" +
-                           (report.Message.Length > 0 ? " · " + report.Message : ""));
+                song.ResultFolder = report.Folder;
+                song.Status = report.Message.Length > 0 ? L.T("Lista ⚠") : L.T("Lista");
+                log.Report(L.X("OK {0}: {1} notas de voz{2} → {3} ({4:0.0} min){5}", song.Display, report.VocalNotes, report.InstrumentNotes > 0 ? L.F($", {report.InstrumentNotes} de instrumentos") : "", Path.GetFileName(report.Folder), watch.Elapsed.TotalMinutes, report.Message.Length > 0 ? " · " + report.Message : ""));
                 if (report.Folder is not null) AppSettings.AddRecent(Path.Combine(report.Folder, "notes.mid"));
             }
             catch (OperationCanceledException)
             {
-                song.Status = "Cancelada";
+                song.Status = L.T("Cancelada");
                 throw;
             }
             catch (Exception ex)
             {
                 report.Ok = false;
                 report.Message = ex.Message;
-                song.Status = "Error";
+                song.Status = L.T("Error");
                 log.Report($"ERROR {song.Display}: {ex.Message}");
                 AppLog.Error("url song " + song.Display, ex);
             }
@@ -121,11 +144,11 @@ public sealed class UrlSongRunner(MainViewModel editor)
         var dl = DownloadDir(o, song);
 
         // ── 1. audio, cover and lyrics ────────────────────────────────
-        stage("Descargando…", 1);
+        stage(L.T("Descargando…"), 1);
         var fetchProgress = new Progress<VocalAiProgress>(p => stage(p.Message, 1 + 0.11 * Math.Clamp(p.Pct, 0, 100)));
         var info = await Fetch(song.Request(), dl, fetchProgress, log, ct);
         var audio = Path.Combine(dl, "song.ogg");
-        if (!File.Exists(audio)) throw new InvalidOperationException("no se pudo descargar el audio");
+        if (!File.Exists(audio)) throw new InvalidOperationException(L.T("no se pudo descargar el audio"));
         var title = info.Title.Length > 0 ? info.Title : song.Info.Title;
         var artist = info.Artist.Length > 0 ? info.Artist : song.Info.Artist;
 
@@ -139,15 +162,15 @@ public sealed class UrlSongRunner(MainViewModel editor)
             lang = LyricsCheck.DetectLanguage(raw) ?? "en";
             // «[Intro]», «(Estrofa)», «[Coro x2]» go; «(oh oh)» stays: backing vocals
             lyrics = LyricsFixer.Fix(raw, lang, stripHeaders: true).Text;
-            var from = given ? "revisada en la lista" : info.LyricsSource switch
+            var from = given ? L.T("revisada en la lista") : info.LyricsSource switch
             {
-                "youtube-subs" => "de los subtítulos del vídeo",
-                "youtube-auto" => "de los subtítulos automáticos del vídeo",
+                "youtube-subs" => L.T("de los subtítulos del vídeo"),
+                "youtube-auto" => L.T("de los subtítulos automáticos del vídeo"),
                 _ => "de LRCLIB",
             };
-            log.Report($"   Letra {from}: {lyrics.Split('\n').Count(l => l.Trim().Length > 0)} líneas ({(lang == "es" ? "español" : "inglés")})");
+            log.Report(L.F($"   Letra {from}: {lyrics.Split('\n').Count(l => l.Trim().Length > 0)} líneas ({(lang == "es" ? L.T("español") : L.T("inglés"))})"));
             if (!given && info.LyricsSource == "youtube-auto")
-                report.Message = "letra de los subtítulos automáticos de YouTube: conviene revisarla";
+                report.Message = L.T("letra de los subtítulos automáticos de YouTube: conviene revisarla");
             else if (!given && info.LyricsNote.Length > 0)
                 report.Message = info.LyricsNote;
         }
@@ -157,16 +180,15 @@ public sealed class UrlSongRunner(MainViewModel editor)
             {
                 // minutes of work for a song without karaoke is not what was asked for: the user decides first
                 song.AskForLyrics(info.LyricsNote);
-                report.Message = "falta la letra";
-                log.Report($"⚠ {song.Display}: ni LRCLIB ni los subtítulos del vídeo tienen la letra" +
-                           (info.LyricsNote.Length > 0 ? $" ({info.LyricsNote})" : "") + ". No se ha creado: queda en la lista esperando la letra.");
+                report.Message = L.T("falta la letra");
+                log.Report(L.X("⚠ {0}: ni LRCLIB ni los subtítulos del vídeo tienen la letra{1}. No se ha creado: queda en la lista esperando la letra.", song.Display, info.LyricsNote.Length > 0 ? $" ({info.LyricsNote})" : ""));
                 return false;
             }
-            log.Report("   Solo instrumentos, sin voces.");
+            log.Report(L.T("   Solo instrumentos, sin voces."));
         }
 
         // ── 2. the project, on the beat of the audio ──────────────────
-        stage("Escuchando el pulso de la canción…", 13);
+        stage(L.T("Escuchando el pulso de la canción…"), 13);
         double bpm = 120, firstBeat = 0;
         List<double>? beats = null, downbeats = null;
         if (o.BeatGrid)
@@ -183,7 +205,7 @@ public sealed class UrlSongRunner(MainViewModel editor)
                 }
             }
             catch (OperationCanceledException) { throw; }
-            catch (Exception ex) { log.Report("   No se pudo leer el pulso (" + ex.Message + "): se usa un BPM fijo"); }
+            catch (Exception ex) { log.Report(L.X("   No se pudo leer el pulso ({0}): se usa un BPM fijo", ex.Message)); }
         }
         var project = SongProject.Create(new SongProject.Options
         {
@@ -213,10 +235,10 @@ public sealed class UrlSongRunner(MainViewModel editor)
         // ── 3. the voice, from the lyrics ─────────────────────────────
         if (lyrics.Length > 0)
         {
-            stage("Voces: preparando…", 16);
+            stage(L.T("Voces: preparando…"), 16);
             var vm = new MainViewModel();
             editor.ReRegisterPlayback();          // the off-screen copy must not take over the editor's playback
-            if (!vm.LoadMidiFile(project.MidiPath, remember: false)) throw new InvalidOperationException("no se pudo abrir el proyecto");
+            if (!vm.LoadMidiFile(project.MidiPath, remember: false)) throw new InvalidOperationException(L.T("no se pudo abrir el proyecto"));
             var ai = new VocalAiViewModel(vm, VoiceId.Main, checkEnvironment: false, workDir: Path.Combine(work, ".mle"),
                                           audio: (songAudio, false))
             {
@@ -228,13 +250,25 @@ public sealed class UrlSongRunner(MainViewModel editor)
             ai.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName is nameof(VocalAiViewModel.Progress) or nameof(VocalAiViewModel.StageText))
-                    stage("Voces: " + ai.StageText, 16 + 0.3 * Math.Clamp(ai.Progress, 0, 100));
+                    stage(L.X("Voces: {0}", ai.StageText), 16 + 0.3 * Math.Clamp(ai.Progress, 0, 100));
             };
+            // the marks the user wrote are the answer: nothing to look for
+            bool marked = LyricsVoices.Parse(lyrics).Any(l => l.Singer is not null || l.BothLine);
+            var clues = duet && o.SearchSingers && !marked
+                ? SearchCluesAsync(title, [artist, song.Info.Artist, info.Singers, song.Info.Singers, .. info.AltArtists, .. song.Info.AltArtists], totalMs / 1000, ct)
+                : null;
             await ai.GenerateAndWaitAsync(ct);
             ct.ThrowIfCancellationRequested();
-            if (!ai.HasResult) throw new InvalidOperationException("las voces: " + ai.StageText);
+            if (!ai.HasResult) throw new InvalidOperationException(L.X("las voces: {0}", ai.StageText));
+            if (clues is not null)
+            {
+                var (found, problem) = await clues;
+                ct.ThrowIfCancellationRequested();
+                log.Report(L.X("   Quién canta (AMLL): {0}", problem.Length > 0 ? L.X("{0}, se deja el reparto detectado", problem)
+                    : found.Count == 0 ? L.T("no tiene esta canción con dos cantantes, se deja el reparto detectado") : ai.UseFoundClues(found)));
+            }
             ai.ImportResult();
-            if (duet) log.Report($"   Dueto: V1 {vm.NotesOf(VoiceId.Harmony1).Count} notas, V2 {vm.NotesOf(VoiceId.Harmony2).Count} notas");
+            if (duet) log.Report(L.F($"   Dueto: V1 {vm.NotesOf(VoiceId.Harmony1).Count} notas, V2 {vm.NotesOf(VoiceId.Harmony2).Count} notas"));
             ai.Closed();
             vm.ExportMidiTo(project.MidiPath);
         }
@@ -259,10 +293,10 @@ public sealed class UrlSongRunner(MainViewModel editor)
             : [];
         service.Write(project.MidiPath);
 
-        stage("Exportando la canción…", 94);
+        stage(L.T("Exportando la canción…"), 94);
         report.Folder = UltraStarBatchRunner.ExportSong(service, work, dest, o, tracks, notes, totalMs);
         if (!o.KeepWorkFiles) UltraStarBatchRunner.TryDelete(dl);
-        stage("Lista", 100);
+        stage(L.T("Lista"), 100);
         return true;
     }
 

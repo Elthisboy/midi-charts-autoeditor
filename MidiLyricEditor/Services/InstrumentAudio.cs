@@ -23,15 +23,15 @@ public sealed class StemSetAudio : INotifyPropertyChanged
     }
 
     /// <summary>The vocal stems (vocals.ogg, vocals_1.ogg, vocals_2.ogg).</summary>
-    public static StemSetAudio Vocals { get; } = new("Voz", n => n.StartsWith("vocals", StringComparison.OrdinalIgnoreCase));
+    public static StemSetAudio Vocals { get; } = new(L.T("Voz"), n => n.StartsWith("vocals", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Everything that is not a vocal stem nor an AI-separated voice: the band.</summary>
-    public static StemSetAudio Backing { get; } = new("Música", n => !n.StartsWith("vocals", StringComparison.OrdinalIgnoreCase) && !AudioMixer.IsAiStem(n));
+    public static StemSetAudio Backing { get; } = new(L.T("Música"), n => !n.StartsWith("vocals", StringComparison.OrdinalIgnoreCase) && !AudioMixer.IsAiStem(n));
 
     /// <summary>The voice the AI separated as the lead singer (lead.wav of the vocal generator).</summary>
-    public static StemSetAudio AiLead { get; } = new("Principal (IA)", n => n.Equals("lead", StringComparison.OrdinalIgnoreCase));
+    public static StemSetAudio AiLead { get; } = new(L.T("Principal (IA)"), n => n.Equals("lead", StringComparison.OrdinalIgnoreCase));
     /// <summary>The backing vocals / second singer the AI separated (backing.wav).</summary>
-    public static StemSetAudio AiBacking { get; } = new("Coros (IA)", n => n.Equals("backing", StringComparison.OrdinalIgnoreCase));
+    public static StemSetAudio AiBacking { get; } = new(L.T("Coros (IA)"), n => n.Equals("backing", StringComparison.OrdinalIgnoreCase));
 
     public string Title { get; }
 
@@ -41,8 +41,16 @@ public sealed class StemSetAudio : INotifyPropertyChanged
 
     /// <summary>Tooltip text: which stems are controlled.</summary>
     public string StemLabel => HasAudio
-        ? $"{Title} — pistas: " + string.Join(", ", Channels.Select(c => c.Name + (AudioMixer.IsAiStem(c.Name) ? ".wav" : ".ogg")))
-        : $"{Title} — esta canción no tiene esa pista de audio";
+        ? L.X("{0} — pistas: {1}", Title, string.Join(", ", Channels.Select(c => c.Name + (AudioMixer.IsAiStem(c.Name) ? ".wav" : ".ogg"))))
+        : L.F($"{Title} — esta canción no tiene esa pista de audio");
+
+    /// <summary>The files, for the foot of a channel («guitar.ogg», «4 pistas»).</summary>
+    public string FileLabel => Channels.ToList() switch
+    {
+        [] => L.T("sin pista propia"),
+        [var one] => one.Name + (AudioMixer.IsAiStem(one.Name) ? ".wav" : ".ogg"),
+        var many => L.F($"{many.Count} pistas"),
+    };
 
     public bool IsMuted
     {
@@ -75,6 +83,7 @@ public sealed class StemSetAudio : INotifyPropertyChanged
     {
         OnPropertyChanged(nameof(HasAudio));
         OnPropertyChanged(nameof(StemLabel));
+        OnPropertyChanged(nameof(FileLabel));
         OnPropertyChanged(nameof(IsMuted));
         OnPropertyChanged(nameof(IsOn));
         OnPropertyChanged(nameof(IsSolo));

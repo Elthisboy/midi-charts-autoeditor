@@ -27,20 +27,20 @@ public static class AiInstaller
 
     public static readonly IReadOnlyList<AiComponent> Components =
     [
-        new(Engine, "Base", "Motor de IA", "Python, PyTorch y los programas que usan los modelos. Hace falta para todo lo demás.", 3000, 16000),
-        new(UrlTools, "Base", "Descargador de YouTube y Spotify", "yt-dlp y ffmpeg: crear canciones desde un enlace.", 45, 150),
-        new("demucs", "Base", "Separador de instrumentos", "Demucs: saca la voz, la batería, el bajo, la guitarra y el teclado de la mezcla.", 392, 392),
-        new("beat", "Base", "Pulso de la canción", "Beat This!: tempo y compases de una canción nueva.", 81, 81),
-        new("align-es", "Voz", "Letra en español", "wav2vec2: coloca cada sílaba en su momento.", 1262, 1262),
-        new("align-en", "Voz", "Letra en inglés", "wav2vec2: lo mismo para las canciones en inglés.", 1262, 1262),
-        new("rmvpe", "Voz", "Tono de la voz", "RMVPE: la melodía que se canta.", 340, 720),
-        new("some", "Voz", "Notas de la voz", "SOME: dónde empieza y acaba cada nota.", 430, 910),
-        new("karaoke", "Voz", "Voz principal y coros", "RoFormer: separa al cantante de los coros, para las armonías.", 913, 913),
-        new("singers", "Voz", "Reconocer cantantes", "ECAPA: distingue quién canta en un dueto.", 89, 89),
-        new("duet", "Voz", "Dúos de hombre y mujer", "RoFormer: separa las dos voces cuando cantan un hombre y una mujer.", 527, 527),
-        new(Strum, "Instrumentos", "STRUM", "Ataques de batería, bajo, guitarra y teclado: el generador de instrumentos no arranca sin él.", 1560, 1600),
-        new("mert", "Instrumentos", "MERT", "Lo que escucha el modelo propio, que hace el bajo y la batería junto con Fretformer 3.", 378, 378),
-        new("fretformer3", "Instrumentos", "Fretformer 3", "Guitarra, bajo y batería (incluye Node.js si no lo tienes). Uso no comercial. Built with Autochart.", 1500, 1900),
+        new(Engine, L.T("Base"), L.T("Motor de IA"), L.T("Python, PyTorch y los programas que usan los modelos. Hace falta para todo lo demás."), 3000, 16000),
+        new(UrlTools, L.T("Base"), L.T("Descargador de YouTube y Spotify"), L.T("yt-dlp y ffmpeg: crear canciones desde un enlace."), 45, 150),
+        new("demucs", L.T("Base"), L.T("Separador de instrumentos"), L.T("Demucs: saca la voz, la batería, el bajo, la guitarra y el teclado de la mezcla."), 392, 392),
+        new("beat", L.T("Base"), L.T("Pulso de la canción"), L.T("Beat This!: tempo y compases de una canción nueva."), 81, 81),
+        new("align-es", L.T("Voz"), L.T("Letra en español"), L.T("wav2vec2: coloca cada sílaba en su momento."), 1262, 1262),
+        new("align-en", L.T("Voz"), L.T("Letra en inglés"), L.T("wav2vec2: lo mismo para las canciones en inglés."), 1262, 1262),
+        new("rmvpe", L.T("Voz"), L.T("Tono de la voz"), L.T("RMVPE: la melodía que se canta."), 340, 720),
+        new("some", L.T("Voz"), L.T("Notas de la voz"), L.T("SOME: dónde empieza y acaba cada nota."), 430, 910),
+        new("karaoke", L.T("Voz"), L.T("Voz principal y coros"), L.T("RoFormer: separa al cantante de los coros, para las armonías."), 913, 913),
+        new("singers", L.T("Voz"), L.T("Reconocer cantantes"), L.T("ECAPA: distingue quién canta en un dueto."), 89, 89),
+        new("duet", L.T("Voz"), L.T("Dúos de hombre y mujer"), L.T("RoFormer: separa las dos voces cuando cantan un hombre y una mujer."), 527, 527),
+        new(Strum, L.T("Instrumentos"), "STRUM", L.T("Ataques de batería, bajo, guitarra y teclado: el generador de instrumentos no arranca sin él."), 1560, 1600),
+        new("mert", L.T("Instrumentos"), "MERT", L.T("Lo que escucha el modelo propio, que hace el bajo y la batería junto con Fretformer 3."), 378, 378),
+        new("fretformer3", L.T("Instrumentos"), "Fretformer 3", L.T("Guitarra, bajo y batería (incluye Node.js si no lo tienes). Uso no comercial. Built with Autochart."), 1500, 1900),
     ];
 
     /// <summary>Something was installed: the open windows of the generators look at the engine again.</summary>
@@ -80,7 +80,7 @@ public static class AiInstaller
         {
             case Engine: await VocalAiEnvironment.InstallAsync(log, ct, progress); break;
             case UrlTools:
-                progress.Report(new VocalAiProgress(id, 10, "Instalando yt-dlp y ffmpeg…"));
+                progress.Report(new VocalAiProgress(id, 10, L.T("Instalando yt-dlp y ffmpeg…")));
                 await VocalAiEnvironment.InstallUrlToolsAsync(log, ct);
                 break;
             case Strum: await ChartAiRunner.InstallAsync(progress, log, ct); break;
@@ -102,11 +102,11 @@ public static class AiInstaller
                 catch (JsonException) { return; }
                 if (root.ValueKind != JsonValueKind.Object) return;
                 if (root.TryGetProperty("done", out _)) result = root;
-                else if (root.TryGetProperty("error", out var e)) error = e.GetString();
+                else if (root.TryGetProperty("error", out var e)) error = L.Engine(e.GetString());
                 else if (root.TryGetProperty("stage", out var st))
                     progress?.Report(new VocalAiProgress(st.GetString() ?? "", root.GetProperty("pct").GetDouble(), root.GetProperty("msg").GetString() ?? ""));
             });
-        return result ?? throw new InvalidOperationException(error ?? $"El proceso terminó con código {code}. Mira el registro.");
+        return result ?? throw new InvalidOperationException(error ?? L.F($"El proceso terminó con código {code}. Mira el registro."));
     }
 
     /// <summary>The name of the NVIDIA card, null when there is none.</summary>

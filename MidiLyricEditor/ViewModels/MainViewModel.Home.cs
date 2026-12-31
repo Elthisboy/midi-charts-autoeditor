@@ -9,6 +9,9 @@ using MidiLyricEditor.Services;
 
 namespace MidiLyricEditor.ViewModels;
 
+/// <summary>A part of a recent song: lit when it has notes.</summary>
+public sealed record PartLight(string Name, bool IsOn, string Tip);
+
 /// <summary>One card of the start screen's recent songs.</summary>
 public sealed class RecentSongItem
 {
@@ -20,6 +23,16 @@ public sealed class RecentSongItem
     public string Initial => Summary.Title.Length > 0 ? Summary.Title[..1].ToUpperInvariant() : "♪";
     public IReadOnlyList<PartChip> Parts => Summary.Parts;
     public string Path => Summary.MidiPath;
+    public string Artist => Summary.Artist;
+    public string When => SongSummary.Ago(Summary.LastWrite);
+    public string AccessibleName => $"{Title}, {Artist}. " + string.Join(", ", Lights.Where(l => l.IsOn).Select(l => l.Name));
+
+    /// <summary>The five parts, always the same ones in the same place: lit when the song has it.</summary>
+    public IReadOnlyList<PartLight> Lights => new[] { L.T("Guitarra"), L.T("Bajo"), L.T("Batería"), L.T("Teclado"), L.T("Voz") }.Select(name =>
+    {
+        var chip = Parts.FirstOrDefault(p => p.State != PartState.Missing && p.Text.StartsWith(name == L.T("Voz") ? L.T("Voces") : name, StringComparison.Ordinal));
+        return new PartLight(name, chip is not null, chip is null ? L.T("No tiene") : chip.Tip is { } t ? $"{chip.Text}\n{t}" : chip.Text);
+    }).ToList();
 }
 
 /// <summary>
@@ -71,6 +84,8 @@ public partial class MainViewModel
     private IReadOnlyList<PartChip> _songParts = [];
 
     public string SongTitle { get => _songTitle; private set { _songTitle = value; OnPropertyChanged(); } }
+    public string SongArtist { get => _songArtist; private set { _songArtist = value; OnPropertyChanged(); } }
+    private string _songArtist = "";
     public string SongSubtitle { get => _songSubtitle; private set { _songSubtitle = value; OnPropertyChanged(); } }
     public string SongInitial { get => _songInitial; private set { _songInitial = value; OnPropertyChanged(); } }
     public ImageSource? SongCover { get => _songCover; private set { _songCover = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasSongCover)); } }
@@ -88,12 +103,15 @@ public partial class MainViewModel
             SongTitle = SongSubtitle = "";
             SongCover = null;
             SongParts = [];
+            SongArtist = "";
+            ScheduleBoard();
             return;
         }
         var folder = Path.GetDirectoryName(midi) ?? "";
         var ini = SongIni.TryLoad(folder);
         var (title, artist) = SongSummary.Names(ini, folder);
         SongTitle = title;
+        SongArtist = artist;
         SongInitial = title.Length > 0 ? title[..1].ToUpperInvariant() : "♪";
         var length = SongSummary.FormatLength(AudioDurationMs > 0 ? AudioDurationMs : ini?.GetInt("song_length", 0) ?? 0);
         var charter = SongSummary.CharterOf(ini);
@@ -118,11 +136,12 @@ public partial class MainViewModel
             Notes.Count(n => n.Voice == VoiceId.Harmony3));
         var audio = LoadedAudioPaths;
         if (audio.Length > 0)
-            chips.Add(new PartChip(audio.Length == 1 ? "Audio: " + Path.GetFileName(audio[0]) : $"Audio: {audio.Length} pistas",
+            chips.Add(new PartChip(audio.Length == 1 ? L.X("Audio: {0}", Path.GetFileName(audio[0])) : L.F($"Audio: {audio.Length} pistas"),
                                    PartState.Info, string.Join("\n", audio.Select(Path.GetFileName))));
         else
-            chips.Add(new PartChip("Sin audio", PartState.Missing, "Audio → Cargar audio…"));
+            chips.Add(new PartChip(L.T("Sin audio"), PartState.Missing, L.T("Audio → Cargar audio…")));
         SongParts = chips;
+        ScheduleBoard();
         OnPropertyChanged(nameof(HasNoVocals));
     }
 

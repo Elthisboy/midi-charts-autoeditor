@@ -117,7 +117,7 @@ public static class SongProject
         Directory.CreateDirectory(o.Folder);
         var midi = Path.Combine(o.Folder, "notes.mid");
         var ini = Path.Combine(o.Folder, "song.ini");
-        if (File.Exists(midi)) throw new InvalidOperationException("Ya existe notes.mid en " + o.Folder);
+        if (File.Exists(midi)) throw new InvalidOperationException(L.X("Ya existe notes.mid en {0}", o.Folder));
 
         string? copied = null;
         if (o.AudioPath is { } audio && File.Exists(audio))
@@ -144,7 +144,7 @@ public static class SongProject
         {
             var s = new SongIni();
             s.Set("name", o.Title.Trim().Length > 0 ? o.Title.Trim() : Path.GetFileName(o.Folder.TrimEnd('\\', '/')));
-            s.Set("artist", o.Artist.Trim().Length > 0 ? o.Artist.Trim() : "Desconocido");
+            s.Set("artist", o.Artist.Trim().Length > 0 ? o.Artist.Trim() : L.T("Desconocido"));
             s.Set("album", "");
             s.Set("genre", o.Genre.Trim());
             s.Set("year", o.Year.Trim());

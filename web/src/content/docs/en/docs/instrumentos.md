@@ -3,9 +3,9 @@ title: "Instrument editor"
 description: "Edit guitar, bass, drums and keys, with examples."
 ---
 
-Open it with **Instrumentos → Editor de instrumentos…** or `Ctrl+E`.
+Open it with **Instruments → Instrument editor** or `Ctrl+E`.
 
-![Instrument editor with drums on the 3D highway](../../../../assets/capturas/instrumentos.png)
+![Instrument editor with drums on the 3D highway](../../../../assets/capturas/instrumentos-en.png)
 
 ## Views
 
@@ -35,7 +35,7 @@ Select notes and press `P` for Star Power or `O` for a solo. `F` adds a drum fil
 
 ## A way of working
 
-1. Listen to the instrument's track. If the AI separated it, raise it in **Volúmenes** (Volumes; it starts muted).
+1. Listen to the instrument's track. If the AI separated it, raise it in **Volumes**.
 2. Set a loop with `Shift` + drag on the ruler.
 3. Fix the **rhythm** first, then the colours.
 4. Treat repeating riffs the same way.
@@ -47,12 +47,12 @@ Once Expert is right, **⇣ H/M/E desde X** creates Hard, Medium and Easy. It **
 
 ## Bring tracks from another chart
 
-1. **Instrumentos → Importar instrumentos de otro chart…** (Import from another chart).
+1. **Instruments → Import instruments from another chart**.
 2. Choose the source folder or `.mid` / `.chart`.
 3. Tick instruments and difficulties.
 4. Check the offset; if it is another recording, it is compared automatically.
-5. Click **Importar**. Unticked instruments aren't touched.
+5. Click **Import**. Unticked instruments aren't touched.
 
 ## Check
 
-**✔ Revisar** (Check) looks for things the game won't accept. See [Check the chart](../revisar/).
+**Check** looks for things the game won't accept. See [Check the chart](../revisar/).

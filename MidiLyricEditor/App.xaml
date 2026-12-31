@@ -6,6 +6,8 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
+                <!-- la paleta va la primera: Services/Theme.cs la cambia por Themes/Oscuro.xaml -->
+                <ResourceDictionary Source="Themes/Grafito.xaml" />
                 <ResourceDictionary Source="Themes/EditorStyles.xaml" />
                 <ResourceDictionary Source="Themes/DarkTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>

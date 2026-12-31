@@ -73,18 +73,14 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
 
     public int SelectedCount => Songs.Count(s => s.Selected && s.CanConvert);
     public string CountsLabel => Songs.Count == 0
-        ? "Añade la carpeta de canciones de UltraStar (por ejemplo la carpeta «songs»): se buscan todas las que tengan un .txt de karaoke."
-        : $"{Songs.Count} canciones encontradas · {SelectedCount} marcadas" +
-          (Songs.Count(s => !s.CanConvert) is var bad && bad > 0 ? $" · {bad} sin audio (no se pueden convertir)" : "") +
-          (Songs.Count(s => s.Singers > 1) is var duets && duets > 0 ? duets == 1 ? " · 1 dueto" : $" · {duets} duetos" : "") +
-          (BadAudioCount is var poor && poor > 0 ? $" · ⚠ {poor} con audio de mala calidad" : "") +
-          (Songs.Count(s => s.Audio is not null && s.Quality is null) is var pending && pending > 0 ? $" · analizando el audio ({pending})…" : "");
+        ? L.T("Añade la carpeta de canciones de UltraStar (por ejemplo la carpeta «songs»): se buscan todas las que tengan un .txt de karaoke.")
+        : L.X("{0} canciones encontradas · {1} marcadas{2}{3}{4}{5}", Songs.Count, SelectedCount, Songs.Count(s => !s.CanConvert) is var bad && bad > 0 ? L.F($" · {bad} sin audio (no se pueden convertir)") : "", Songs.Count(s => s.Singers > 1) is var duets && duets > 0 ? duets == 1 ? L.T(" · 1 dueto") : L.F($" · {duets} duetos") : "", BadAudioCount is var poor && poor > 0 ? L.F($" · ⚠ {poor} con audio de mala calidad") : "", Songs.Count(s => s.Audio is not null && s.Quality is null) is var pending && pending > 0 ? L.F($" · analizando el audio ({pending})…") : "");
 
     /// <summary>Adds every karaoke of a folder tree (the songs already in the list are not repeated).</summary>
     public async Task AddFolderAsync(string folder)
     {
         _isScanning = true;
-        Stage = $"Buscando karaokes en {Path.GetFileName(folder.TrimEnd('\\', '/'))}…";
+        Stage = L.F($"Buscando karaokes en {Path.GetFileName(folder.TrimEnd('\\', '/'))}…");
         Raise();
         try
         {
@@ -98,13 +94,13 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
                 Songs.Add(song);
                 added++;
             }
-            Stage = added == 0 ? "No se encontró ningún karaoke con notas en esa carpeta." : $"{added} canciones añadidas.";
+            Stage = added == 0 ? L.T("No se encontró ningún karaoke con notas en esa carpeta.") : L.F($"{added} canciones añadidas.");
             AppendLog(Stage);
             _ = AnalyzeAudioAsync();
         }
         catch (Exception ex)
         {
-            Stage = "No se pudo leer la carpeta: " + ex.Message;
+            Stage = L.X("No se pudo leer la carpeta: {0}", ex.Message);
             AppLog.Error("batch scan", ex);
         }
         finally
@@ -122,7 +118,7 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
         song.OtherAudio = !string.Equals(song.Audio, path, StringComparison.OrdinalIgnoreCase) || song.OtherAudio;
         song.Audio = path;
         if (!had && song.CanConvert) song.Selected = true;
-        AppendLog($"{song.Display}: audio cambiado por {Path.GetFileName(path)}. Al convertir se coloca la voz sobre él.");
+        AppendLog(L.F($"{song.Display}: audio cambiado por {Path.GetFileName(path)}. Al convertir se coloca la voz sobre él."));
         _ = AnalyzeAudioAsync();
         RaiseCounts();
     }
@@ -175,9 +171,9 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
         set { _destination = value ?? ""; OnPropertyChanged(); OnPropertyChanged(nameof(DestinationInfo)); Raise(); }
     }
     public string DestinationInfo => _destination.Trim().Length == 0
-        ? "Elige la carpeta donde se guardarán las canciones listas para el juego."
-        : Directory.Exists(_destination) ? $"Cada canción irá a «{_destination}\\Artista - Título»."
-        : "Esa carpeta no existe todavía: se creará.";
+        ? L.T("Elige la carpeta donde se guardarán las canciones listas para el juego.")
+        : Directory.Exists(_destination) ? L.F($"Cada canción irá a «{_destination}\\Artista - Título».")
+        : L.T("Esa carpeta no existe todavía: se creará.");
 
     public string Charter { get => _charter; set { _charter = value ?? ""; OnPropertyChanged(); } }
 
@@ -217,10 +213,9 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
         {
             int n = SelectedCount;
             if (n == 0) return "";
-            if (!_generateInstruments) return $"{n} canciones · " + (_syncVoice && VocalAiEnvironment.IsInstalled
-                ? "uno o varios minutos cada una (solo la voz, comprobando que cuadre)." : "unos segundos cada una (solo la voz).");
-            return $"{n} canciones · varios minutos cada una: separar las pistas es lo que más tarda y depende de tu equipo " +
-                   "(con 150 canciones cuenta con dejarlo toda la noche). Puedes parar y seguir después: las que ya estén hechas se saltan.";
+            if (!_generateInstruments) return L.X("{0} canciones · {1}", n, _syncVoice && VocalAiEnvironment.IsInstalled
+                ? L.T("uno o varios minutos cada una (solo la voz, comprobando que cuadre).") : L.T("unos segundos cada una (solo la voz)."));
+            return L.X("{0} canciones · varios minutos cada una: separar las pistas es lo que más tarda y depende de tu equipo (con 150 canciones cuenta con dejarlo toda la noche). Puedes parar y seguir después: las que ya estén hechas se saltan.", n);
         }
     }
 
@@ -234,24 +229,23 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
 
     private async Task CheckEnvironmentAsync()
     {
-        EnvStatus = "Comprobando el motor de IA…";
+        EnvStatus = L.T("Comprobando el motor de IA…");
         try
         {
             if (!VocalAiEnvironment.IsInstalled)
             {
                 EnvReady = false;
-                EnvStatus = "El motor de IA no está instalado: instálalo desde IA → Instalar la IA y vuelve aquí. " +
-                            "Sin él se pueden convertir las voces, pero no generar instrumentos.";
+                EnvStatus = L.T("El motor de IA no está instalado: instálalo desde IA → Instalar la IA y vuelve aquí. Sin él se pueden convertir las voces, pero no generar instrumentos.");
                 return;
             }
             var models = await ChartAiRunner.CheckAsync(CancellationToken.None);
             EnvReady = models.Ready;
-            EnvStatus = models.Ready ? "Motor de IA listo." : models.Summary + " Descárgalos desde IA → Instalar la IA.";
+            EnvStatus = models.Ready ? L.T("Motor de IA listo.") : L.X("{0} Descárgalos desde IA → Instalar la IA.", models.Summary);
         }
         catch (Exception ex)
         {
             EnvReady = false;
-            EnvStatus = "No se pudo comprobar el motor: " + ex.Message;
+            EnvStatus = L.X("No se pudo comprobar el motor: {0}", ex.Message);
         }
         finally { Raise(); }
     }
@@ -279,8 +273,8 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
         IsBusy = true;
         Summary = "";
         _cts = new CancellationTokenSource();
-        foreach (var s in queue) s.Status = "En cola";
-        AppendLog($"— {queue.Count} canciones · destino: {_destination}");
+        foreach (var s in queue) s.Status = L.T("En cola");
+        AppendLog(L.F($"— {queue.Count} canciones · destino: {_destination}"));
         AppSettings.ExportFolder = _destination;
         if (_charter.Trim().Length > 0) AppSettings.Charter = _charter.Trim();
 
@@ -310,8 +304,8 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
             var elapsed = DateTime.Now - started;
             if (done > 0.08 && elapsed.TotalSeconds > 30)
                 Eta = left < 0.01
-                    ? $"Llevas {Span(elapsed)}"
-                    : $"Llevas {Span(elapsed)} · quedan unas {Span(TimeSpan.FromSeconds(elapsed.TotalSeconds * left / done))} a este ritmo";
+                    ? L.F($"Llevas {Span(elapsed)}")
+                    : L.F($"Llevas {Span(elapsed)} · quedan unas {Span(TimeSpan.FromSeconds(elapsed.TotalSeconds * left / done))} a este ritmo");
         });
         var log = new Progress<string>(AppendLog);
 
@@ -325,7 +319,7 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
         catch (OperationCanceledException)
         {
             cancelled = true;
-            AppendLog("Cancelado: las canciones ya convertidas se quedan en el destino.");
+            AppendLog(L.T("Cancelado: las canciones ya convertidas se quedan en el destino."));
         }
         catch (Exception ex)
         {
@@ -342,14 +336,14 @@ public sealed class BatchImportViewModel : INotifyPropertyChanged
         }
 
         int ok = reports.Count(r => r.Ok), skipped = reports.Count(r => r.Skipped), failed = reports.Count(r => !r.Ok && !r.Skipped);
-        Summary = (cancelled ? "Cancelado. " : "Terminado. ") +
-                  (ok == 1 ? "1 canción lista" : $"{ok} canciones listas") +
-                  (skipped > 0 ? skipped == 1 ? " · 1 ya estaba" : $" · {skipped} ya estaban" : "") +
-                  (failed > 0 ? failed == 1 ? " · 1 con error" : $" · {failed} con error" : "") + ".";
+        Summary = (cancelled ? L.T("Cancelado. ") : L.T("Terminado. ")) +
+                  (ok == 1 ? L.T("1 canción lista") : L.F($"{ok} canciones listas")) +
+                  (skipped > 0 ? skipped == 1 ? L.T(" · 1 ya estaba") : L.F($" · {skipped} ya estaban") : "") +
+                  (failed > 0 ? failed == 1 ? L.T(" · 1 con error") : L.F($" · {failed} con error") : "") + ".";
         Stage = Summary;
         if (reports.Count > 0)
         {
-            try { AppendLog("Informe: " + UltraStarBatchRunner.WriteReport(options.Destination, reports)); }
+            try { AppendLog(L.X("Informe: {0}", UltraStarBatchRunner.WriteReport(options.Destination, reports))); }
             catch (Exception ex) { AppLog.Write("batch report: " + ex.Message); }
         }
         RaiseCounts();

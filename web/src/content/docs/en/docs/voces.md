@@ -3,9 +3,9 @@ title: "Vocal editor"
 description: "Move, create and tune syllables in the piano roll, step by step."
 ---
 
-Open it with **Voces → Editor de voces (piano roll)…** or `Ctrl+M`. Each block is a syllable: its position is the time, its height the pitch and its length the duration.
+Open it with **Vocals → Vocal editor (piano roll)** or `Ctrl+M`. Each block is a syllable: its position is the time, its height the pitch and its length the duration.
 
-![Vocal editor with two harmonies in the piano roll](../../../../assets/capturas/voces.png)
+![Vocal editor with two harmonies in the piano roll](../../../../assets/capturas/voces-en.png)
 
 ## See and choose the voice
 
@@ -44,18 +44,18 @@ Work phrase by phrase: set a loop with `[` and `]`, or select the notes and pres
 
 ## Help for tuning by ear
 
-- **Velocidad** (Speed): listen at 75 % or 50 % without changing pitch. Good for fast lyrics.
-- **Oír notas** (Hear notes): notes play as a synth over the song. If they clash, the pitch is wrong.
-- **Voz real** (Real voice): draws the sung pitch behind the notes. Click **Detectar** (Detect; needs the [AI](../ia-instalar/)).
-- **Afinar** (Tune) sets selected notes to the detected pitch. **Al canto** (To the singing) adjusts their start and end.
-- **Onda** (Waveform) and **Metrónomo** (Metronome): see where the voice attacks and check the tempo.
-- **Referencia** (Reference): load another `notes.mid` behind to compare.
+- **Speed**: listen at 75 % or 50 % without changing pitch. Good for fast lyrics.
+- **Hear notes**: notes play as a synth over the song. If they clash, the pitch is wrong.
+- **Real voice**: draws the sung pitch behind the notes. Click **Detect**.
+- **Tune** sets selected notes to the detected pitch. **To the singing** adjusts their start and end.
+- **Wave** and **Metronome**: see where the voice attacks and check the tempo.
+- **Reference**: load another `notes.mid` behind to compare.
 
 The detected voice can be wrong too, especially with backing vocals or effects: trust your ears.
 
 ## Phrases
 
-The game only shows and scores what is inside a phrase. The **Frases** (Phrases) menu lets you create, split, delete or rebuild them from the silences. A phrase is usually one line of the song: cut where the singer breathes.
+The game only shows and scores what is inside a phrase. The **Phrases** menu lets you create, split, delete or rebuild them from the silences. A phrase is usually one line of the song: cut where the singer breathes.
 
 ## Lyric symbols
 

@@ -40,23 +40,27 @@ public static class VocalAiEnvironment
     public static bool HasTools => File.Exists(ScriptPath) && RequirementFiles.All(f => File.Exists(Path.Combine(ToolsDir, f)));
 
     /// <summary>Changes whenever a requirements file changes, so the venv is refreshed after an update.</summary>
-    public static string RequirementsHash
+    public static string RequirementsHash => HashOf(RequirementTexts());
+
+    private static List<string> RequirementTexts() =>
+        RequirementFiles.Select(f => Path.Combine(ToolsDir, f)).Where(File.Exists).Select(p => File.ReadAllText(p).Replace("\r\n", "\n")).ToList();
+
+    private static string HashOf(IEnumerable<string> texts) =>
+        Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(string.Concat(texts))))[..16];
+
+    /// <summary>
+    /// The stamp is of these requirements. Up to 1.21.2 it was taken from the files as they were, and git gives
+    /// them one line ending or the other depending on the copy: either is good, or the whole AI would be downloaded again.
+    /// </summary>
+    internal static bool StampMatches(string stamp, IReadOnlyList<string> texts)
     {
-        get
-        {
-            var sb = new StringBuilder();
-            foreach (var f in RequirementFiles)
-            {
-                var p = Path.Combine(ToolsDir, f);
-                if (File.Exists(p)) sb.Append(File.ReadAllText(p));
-            }
-            return Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(sb.ToString())))[..16];
-        }
+        for (int crlf = 0; crlf < 1 << texts.Count; crlf++)
+            if (HashOf(texts.Select((t, i) => (crlf >> i & 1) == 1 ? t.Replace("\n", "\r\n") : t)) == stamp.Trim()) return true;
+        return false;
     }
 
     public static bool IsInstalled =>
-        File.Exists(PythonExe) && File.Exists(StampPath) &&
-        File.ReadAllText(StampPath).Trim() == RequirementsHash;
+        File.Exists(PythonExe) && File.Exists(StampPath) && StampMatches(File.ReadAllText(StampPath), RequirementTexts());
 
     /// <summary>Environment variables every python / uv process gets: models and caches stay inside <see cref="AiRoot"/>.</summary>
     public static Dictionary<string, string> ProcessEnvironment => new()
@@ -96,7 +100,7 @@ public static class VocalAiEnvironment
     {
         Directory.CreateDirectory(AiRoot);
         try { return new FileStream(Path.Combine(AiRoot, "install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
-        catch (IOException) { throw new InvalidOperationException("Ya hay otra instalación de la IA en marcha: espera a que termine."); }
+        catch (IOException) { throw new InvalidOperationException(L.T("Ya hay otra instalación de la IA en marcha: espera a que termine.")); }
     }
 
     /// <summary>
@@ -105,21 +109,21 @@ public static class VocalAiEnvironment
     /// </summary>
     public static async Task InstallUrlToolsAsync(IProgress<string> log, CancellationToken ct)
     {
-        if (!File.Exists(PythonExe)) throw new InvalidOperationException("El motor de IA no está instalado.");
-        var uv = FindUv() ?? throw new InvalidOperationException("No se encuentra uv (reinstala el motor de IA).");
+        if (!File.Exists(PythonExe)) throw new InvalidOperationException(L.T("El motor de IA no está instalado."));
+        var uv = FindUv() ?? throw new InvalidOperationException(L.T("No se encuentra uv (reinstala el motor de IA)."));
         using var only = BeginInstall();
-        log.Report("Instalando yt-dlp y ffmpeg en el motor de IA…");
+        log.Report(L.T("Instalando yt-dlp y ffmpeg en el motor de IA…"));
         int code = await RunAsync(uv, $"pip install --python \"{PythonExe}\" --upgrade \"yt-dlp[default]\" imageio-ffmpeg", log, ct);
-        if (code != 0) throw new InvalidOperationException($"No se pudo instalar yt-dlp (código {code}). Mira el registro.");
+        if (code != 0) throw new InvalidOperationException(L.F($"No se pudo instalar yt-dlp (código {code}). Mira el registro."));
     }
 
     /// <summary>Only yt-dlp, to its latest version: YouTube changes often and breaks the old ones.</summary>
     public static async Task UpdateDownloaderAsync(IProgress<string>? log, CancellationToken ct)
     {
-        var uv = FindUv() ?? throw new InvalidOperationException("No se encuentra uv (reinstala el motor de IA).");
+        var uv = FindUv() ?? throw new InvalidOperationException(L.T("No se encuentra uv (reinstala el motor de IA)."));
         using var only = BeginInstall();
         int code = await RunAsync(uv, $"pip install --python \"{PythonExe}\" --upgrade \"yt-dlp[default]\"", log, ct);
-        if (code != 0) throw new InvalidOperationException($"No se pudo actualizar yt-dlp (código {code}).");
+        if (code != 0) throw new InvalidOperationException(L.F($"No se pudo actualizar yt-dlp (código {code})."));
     }
 
     /// <summary>
@@ -128,19 +132,19 @@ public static class VocalAiEnvironment
     /// </summary>
     public static async Task InstallAsync(IProgress<string> log, CancellationToken ct, IProgress<VocalAiProgress>? progress = null)
     {
-        if (!HasTools) throw new InvalidOperationException($"No se encuentra tools\\vocalai junto a la aplicación ({ToolsDir}).");
+        if (!HasTools) throw new InvalidOperationException(L.F($"No se encuentra tools\\vocalai junto a la aplicación ({ToolsDir})."));
         using var only = BeginInstall();
         // the open windows look at the engine for a moment when they open; a generation takes minutes
         for (int i = 0; Volatile.Read(ref _pythons) > 0; i++)
         {
-            if (i == 20) throw new InvalidOperationException("La IA está trabajando en otra ventana: espera a que termine y vuelve a intentarlo.");
+            if (i == 20) throw new InvalidOperationException(L.T("La IA está trabajando en otra ventana: espera a que termine y vuelve a intentarlo."));
             await Task.Delay(1000, ct);
         }
 
         var uv = FindUv();
         if (uv is null)
         {
-            log.Report("Descargando uv (gestor de Python)…");
+            log.Report(L.T("Descargando uv (gestor de Python)…"));
             var uvDir = Path.Combine(AiRoot, "uv");
             var env = new Dictionary<string, string> { ["UV_INSTALL_DIR"] = uvDir, ["UV_NO_MODIFY_PATH"] = "1" };
             int code = await RunAsync("powershell.exe",
@@ -148,46 +152,46 @@ public static class VocalAiEnvironment
                 log, ct, env);
             uv = Path.Combine(uvDir, "uv.exe");
             if (code != 0 || !File.Exists(uv))
-                throw new InvalidOperationException("No se pudo instalar uv. Instálalo desde https://docs.astral.sh/uv/ y vuelve a intentarlo.");
+                throw new InvalidOperationException(L.T("No se pudo instalar uv. Instálalo desde https://docs.astral.sh/uv/ y vuelve a intentarlo."));
         }
         log.Report($"uv: {uv}");
 
         // stopped halfway, the environment must not pass for a good one
         File.Delete(StampPath);
-        await Step(uv, "python install 3.11", "Instalando Python 3.11…", 3);
+        await Step(uv, "python install 3.11", L.T("Instalando Python 3.11…"), 3);
         if (!File.Exists(PythonExe))
-            await Step(uv, $"venv \"{VenvDir}\" --python 3.11 --seed", "Creando el entorno virtual…", 6);
+            await Step(uv, $"venv \"{VenvDir}\" --python 3.11 --seed", L.T("Creando el entorno virtual…"), 6);
         var torch = await TorchRequirementsAsync(ct);
         await Step(uv, $"pip install --python \"{PythonExe}\" -r \"{Path.Combine(ToolsDir, torch)}\"",
-                   "Instalando PyTorch con CUDA (~3 GB, puede tardar varios minutos)…", 8);
+                   L.T("Instalando PyTorch con CUDA (~3 GB, puede tardar varios minutos)…"), 8);
         await Step(uv, $"pip install --python \"{PythonExe}\" -r \"{Path.Combine(ToolsDir, "requirements.txt")}\"",
-                   "Instalando los modelos de voz, tono y alineación…", 65);
+                   L.T("Instalando los modelos de voz, tono y alineación…"), 65);
         await Step(uv, $"pip install --python \"{PythonExe}\" --no-deps -r \"{Path.Combine(ToolsDir, "requirements-demucs.txt")}\"",
-                   "Instalando Demucs, Resemblyzer y Basic Pitch…", 88);
+                   L.T("Instalando Demucs, Resemblyzer y Basic Pitch…"), 88);
 
-        progress?.Report(new VocalAiProgress("engine", 93, "Comprobando que todo funciona…"));
+        progress?.Report(new VocalAiProgress("engine", 93, L.T("Comprobando que todo funciona…")));
         // A package can be half-deleted on disk while uv still sees it as installed (its metadata survived):
         // if something fails to import now, reinstall the whole requirement set from scratch once.
         var check = await VocalAiRunner.CheckAsync(ct);
         if (!check.Ok && check.Missing.Count > 0)
         {
-            log.Report("Hay paquetes rotos (" + string.Join(", ", check.Missing) + "): reinstalando el entorno…");
+            log.Report(L.X("Hay paquetes rotos ({0}): reinstalando el entorno…", string.Join(", ", check.Missing)));
             await Step(uv, $"pip install --python \"{PythonExe}\" --reinstall -r \"{Path.Combine(ToolsDir, "requirements.txt")}\"",
-                       "Reinstalando los paquetes (puede tardar unos minutos)…", 94);
+                       L.T("Reinstalando los paquetes (puede tardar unos minutos)…"), 94);
             await Step(uv, $"pip install --python \"{PythonExe}\" --reinstall --no-deps -r \"{Path.Combine(ToolsDir, "requirements-demucs.txt")}\"",
-                       "Reinstalando Demucs, Resemblyzer y Basic Pitch…", 97);
+                       L.T("Reinstalando Demucs, Resemblyzer y Basic Pitch…"), 97);
             check = await VocalAiRunner.CheckAsync(ct);
-            if (!check.Ok) throw new InvalidOperationException("El entorno sigue incompleto: " + check.Summary);
+            if (!check.Ok) throw new InvalidOperationException(L.X("El entorno sigue incompleto: {0}", check.Summary));
         }
         File.WriteAllText(StampPath, RequirementsHash);
-        log.Report("Entorno listo.");
+        log.Report(L.T("Entorno listo."));
 
         async Task Step(string exe, string args, string title, double pct)
         {
             log.Report(title);
             progress?.Report(new VocalAiProgress("engine", pct, title));
             int code = await RunAsync(exe, args, log, ct);
-            if (code != 0) throw new InvalidOperationException($"Falló: uv {args.Split(' ')[0]} {args.Split(' ')[1]} (código {code}). Mira el registro.");
+            if (code != 0) throw new InvalidOperationException(L.F($"Falló: uv {args.Split(' ')[0]} {args.Split(' ')[1]} (código {code}). Mira el registro."));
         }
     }
 

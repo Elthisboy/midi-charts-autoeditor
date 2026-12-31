@@ -60,13 +60,13 @@ public partial class MainViewModel
     public void RegeneratePhrases(VoiceId voice)
     {
         var notes = NotesOf(voice);
-        if (notes.Count == 0) { Notify("Esta voz no tiene notas.", ToastKind.Info); return; }
-        PushUndo("Regenerar frases");
+        if (notes.Count == 0) { Notify(L.T("Esta voz no tiene notas."), ToastKind.Info); return; }
+        PushUndo(L.T("Regenerar frases"));
         Phrases.RemoveAll(p => p.Voice == voice);
         Phrases.AddRange(VocalPhrase.Generate(notes, voice));
         OnPropertyChanged(nameof(Phrases));
         NotifyNotesChanged();
-        Notify($"{PhrasesOf(voice).Count} frases generadas para {VoiceConfig.GetShortLabel(voice)}.", ToastKind.Success);
+        Notify(L.F($"{PhrasesOf(voice).Count} frases generadas para {VoiceConfig.GetShortLabel(voice)}."), ToastKind.Success);
     }
 
     // ── Phrase groups for the lyric editor ────────────────────────────
@@ -132,7 +132,7 @@ public partial class MainViewModel
         var fit = LyricMapper.Fit(current, syllables, group.Voice, group.StartMs, group.EndMs,
                                   BuildTempoGrid(), 16);
 
-        PushUndo("Editar frase");
+        PushUndo(L.T("Editar frase"));
         foreach (var n in current) Notes.Remove(n);
         Notes.AddRange(fit.Notes);
         Notes.Sort((a, b) => a.StartMs.CompareTo(b.StartMs));
@@ -142,9 +142,9 @@ public partial class MainViewModel
         NotifyNotesChanged();
         RefreshVoiceCommands();
 
-        var parts = new List<string> { $"{syllables.Count} sílabas" };
-        if (fit.Split > 0)  parts.Add($"{fit.Split} notas divididas");
-        if (fit.Merged > 0) parts.Add($"{fit.Merged} notas unidas");
+        var parts = new List<string> { L.F($"{syllables.Count} sílabas") };
+        if (fit.Split > 0)  parts.Add(L.F($"{fit.Split} notas divididas"));
+        if (fit.Merged > 0) parts.Add(L.F($"{fit.Merged} notas unidas"));
         return string.Join(" · ", parts);
     }
 
@@ -152,7 +152,7 @@ public partial class MainViewModel
     public void CopyVoice(VoiceId from, VoiceId to)
     {
         if (from == to) return;
-        PushUndo($"Copiar {VoiceConfig.GetShortLabel(from)} → {VoiceConfig.GetShortLabel(to)}");
+        PushUndo(L.F($"Copiar {VoiceConfig.GetShortLabel(from)} → {VoiceConfig.GetShortLabel(to)}"));
         Notes.RemoveAll(n => n.Voice == to);
         Phrases.RemoveAll(p => p.Voice == to);
         Notes.AddRange(VoiceManager.DuplicateVoice(Notes, from, to));
@@ -167,7 +167,7 @@ public partial class MainViewModel
         RebuildEvents();
         NotifyNotesChanged();
         RefreshVoiceCommands();
-        Notify($"{VoiceConfig.GetShortLabel(from)} copiada a {VoiceConfig.GetShortLabel(to)}.", ToastKind.Success);
+        Notify(L.F($"{VoiceConfig.GetShortLabel(from)} copiada a {VoiceConfig.GetShortLabel(to)}."), ToastKind.Success);
     }
 
     /// <summary>
@@ -177,7 +177,7 @@ public partial class MainViewModel
     public void ClearVoice(VoiceId voice)
     {
         if (!Notes.Any(n => n.Voice == voice) && !Phrases.Any(p => p.Voice == voice)) return;
-        PushUndo($"Eliminar {VoiceConfig.GetShortLabel(voice)}");
+        PushUndo(L.F($"Eliminar {VoiceConfig.GetShortLabel(voice)}"));
         Notes.RemoveAll(n => n.Voice == voice);
         Phrases.RemoveAll(p => p.Voice == voice);
         if (voice != VoiceId.Main) _deletedVoices.Add(voice);
@@ -186,8 +186,8 @@ public partial class MainViewModel
         NotifyNotesChanged();
         RefreshVoiceCommands();
         Notify(voice == VoiceId.Main
-            ? "V0 vaciada (la pista PART VOCALS se conserva)."
-            : $"{VoiceConfig.GetShortLabel(voice)} eliminada: al guardar desaparece su pista {VoiceConfig.GetPrimaryTrackName(voice)} del archivo.", ToastKind.Info);
+            ? L.T("V0 vaciada (la pista PART VOCALS se conserva).")
+            : L.F($"{VoiceConfig.GetShortLabel(voice)} eliminada: al guardar desaparece su pista {VoiceConfig.GetPrimaryTrackName(voice)} del archivo."), ToastKind.Info);
     }
 
     /// <summary>Harmonies deleted since the file was loaded: their tracks are dropped on save.</summary>
@@ -230,7 +230,7 @@ public partial class MainViewModel
         var inside = notes.Where(n => n.StartMs >= startMs && n.StartMs < endMs).ToList();
         bool removes = Notes.Any(n => n.Voice == voice && n.StartMs >= startMs && n.StartMs < endMs);
         if (inside.Count == 0 && !removes) return;
-        PushUndo($"Importar voz {VoiceConfig.GetShortLabel(voice)} ({TimeSpan.FromMilliseconds(startMs):m\\:ss}–{TimeSpan.FromMilliseconds(endMs):m\\:ss})");
+        PushUndo(L.F($"Importar voz {VoiceConfig.GetShortLabel(voice)} ({TimeSpan.FromMilliseconds(startMs):m\\:ss}–{TimeSpan.FromMilliseconds(endMs):m\\:ss})"));
         Notes.RemoveAll(n => n.Voice == voice && n.StartMs >= startMs && n.StartMs < endMs);
         // a kept note that ran into the span ends where the new part begins
         foreach (var n in Notes.Where(n => n.Voice == voice && n.StartMs < startMs && n.EndMs > startMs)) n.EndMs = Math.Max(n.StartMs + 20, startMs);
@@ -256,7 +256,7 @@ public partial class MainViewModel
         NotifyNotesChanged();
         RefreshVoiceCommands();
         if (voice != VoiceId.Main && !VoiceManager.IsHarmonyMode) VoiceManager.Mode = VoiceMode.Harmony;
-        Notify($"{inside.Count} notas importadas en {VoiceConfig.GetShortLabel(voice)} entre {TimeSpan.FromMilliseconds(startMs):m\\:ss} y {TimeSpan.FromMilliseconds(endMs):m\\:ss}.", ToastKind.Success);
+        Notify(L.F($"{inside.Count} notas importadas en {VoiceConfig.GetShortLabel(voice)} entre {TimeSpan.FromMilliseconds(startMs):m\\:ss} y {TimeSpan.FromMilliseconds(endMs):m\\:ss}."), ToastKind.Success);
     }
 
     /// <summary>Called from the playback tick: pauses when a ranged playback reaches its end.</summary>
@@ -294,10 +294,10 @@ public partial class MainViewModel
     public void MoveNotesToVoice(IReadOnlyList<VocalNote> notes, VoiceId voice)
     {
         var moving = notes.Where(n => n.Voice != voice && Notes.Contains(n)).ToList();
-        if (moving.Count == 0) { Notify($"Las notas ya están en {VoiceConfig.GetShortLabel(voice)}.", ToastKind.Info); return; }
-        PushUndo($"Mover {moving.Count} notas a {VoiceConfig.GetShortLabel(voice)}");
+        if (moving.Count == 0) { Notify(L.F($"Las notas ya están en {VoiceConfig.GetShortLabel(voice)}."), ToastKind.Info); return; }
+        PushUndo(L.F($"Mover {moving.Count} notas a {VoiceConfig.GetShortLabel(voice)}"));
         foreach (var n in moving) n.Voice = voice;
-        AfterVoiceEdit(voice, $"{moving.Count} notas movidas a {VoiceConfig.GetShortLabel(voice)}.");
+        AfterVoiceEdit(voice, L.F($"{moving.Count} notas movidas a {VoiceConfig.GetShortLabel(voice)}."));
     }
 
     /// <summary>Copies the selected notes into another voice (same times, text and pitch).</summary>
@@ -305,7 +305,7 @@ public partial class MainViewModel
     {
         var src = notes.Where(Notes.Contains).ToList();
         if (src.Count == 0) return;
-        PushUndo($"Copiar {src.Count} notas a {VoiceConfig.GetShortLabel(voice)}");
+        PushUndo(L.F($"Copiar {src.Count} notas a {VoiceConfig.GetShortLabel(voice)}"));
         var existing = NotesOf(voice);
         int added = 0;
         foreach (var n in src)
@@ -317,7 +317,7 @@ public partial class MainViewModel
             Notes.Add(c); added++;
         }
         Notes.Sort((a, b) => a.StartMs.CompareTo(b.StartMs));
-        AfterVoiceEdit(voice, $"{added} notas copiadas a {VoiceConfig.GetShortLabel(voice)}.");
+        AfterVoiceEdit(voice, L.F($"{added} notas copiadas a {VoiceConfig.GetShortLabel(voice)}."));
     }
 
     /// <summary>Deletes several notes at once.</summary>
@@ -325,13 +325,13 @@ public partial class MainViewModel
     {
         var doomed = notes.Where(Notes.Contains).ToList();
         if (doomed.Count == 0) return;
-        PushUndo($"Eliminar {doomed.Count} notas");
+        PushUndo(L.F($"Eliminar {doomed.Count} notas"));
         foreach (var n in doomed) Notes.Remove(n);
         OnPropertyChanged(nameof(Phrases));
         RebuildEvents();
         NotifyNotesChanged();
         RefreshVoiceCommands();
-        Notify($"{doomed.Count} notas eliminadas.", ToastKind.Info);
+        Notify(L.F($"{doomed.Count} notas eliminadas."), ToastKind.Info);
     }
 
     private void AfterVoiceEdit(VoiceId voice, string message)
@@ -361,7 +361,7 @@ public partial class MainViewModel
     /// </summary>
     public string FixVocalIssues()
     {
-        PushUndo("Arreglar la revisión de voces");
+        PushUndo(L.T("Arreglar la revisión de voces"));
         int grown = 0, cut = 0, emptyGone = 0;
         bool coverage = false;
         foreach (var voice in new[] { VoiceId.Main, VoiceId.Harmony1, VoiceId.Harmony2, VoiceId.Harmony3 })
@@ -390,18 +390,18 @@ public partial class MainViewModel
         if (grown == 0 && cut == 0 && emptyGone == 0 && !coverage && !harmony)
         {
             DiscardUndoIfUnchanged();
-            return "No había nada que arreglar automáticamente.";
+            return L.T("No había nada que arreglar automáticamente.");
         }
         OnPropertyChanged(nameof(Phrases));
         RebuildEvents();
         NotifyNotesChanged();
         var parts = new List<string>();
-        if (grown > 0) parts.Add($"{grown} nota{(grown == 1 ? "" : "s")} alargada{(grown == 1 ? "" : "s")} a {VocalCheck.MinNoteMs:0} ms");
-        if (cut > 0) parts.Add($"{cut} solape{(cut == 1 ? "" : "s")} cortado{(cut == 1 ? "" : "s")}");
-        if (coverage) parts.Add("notas sueltas metidas en una frase");
-        if (emptyGone > 0) parts.Add($"{emptyGone} frase{(emptyGone == 1 ? "" : "s")} vacía{(emptyGone == 1 ? "" : "s")} borrada{(emptyGone == 1 ? "" : "s")}");
-        if (harmony) parts.Add("frases de V1 ajustadas para V2 y V3");
-        var msg = "Arreglado: " + string.Join(" · ", parts) + ". Ctrl+Z lo deshace.";
+        if (grown > 0) parts.Add(L.F($"{grown} nota{(grown == 1 ? "" : "s")} alargada{(grown == 1 ? "" : "s")} a {VocalCheck.MinNoteMs:0} ms"));
+        if (cut > 0) parts.Add(L.F($"{cut} solape{(cut == 1 ? "" : "s")} cortado{(cut == 1 ? "" : "s")}"));
+        if (coverage) parts.Add(L.T("notas sueltas metidas en una frase"));
+        if (emptyGone > 0) parts.Add(L.F($"{emptyGone} frase{(emptyGone == 1 ? "" : "s")} vacía{(emptyGone == 1 ? "" : "s")} borrada{(emptyGone == 1 ? "" : "s")}"));
+        if (harmony) parts.Add(L.T("frases de V1 ajustadas para V2 y V3"));
+        var msg = L.X("Arreglado: {0}. Ctrl+Z lo deshace.", string.Join(" · ", parts));
         Notify(msg, ToastKind.Success);
         return msg;
     }
@@ -409,17 +409,17 @@ public partial class MainViewModel
     public ICommand FixHarmonyPhrasesCommand => _fixHarmonyPhrasesCommand ??= new RelayCommand(() =>
     {
         int before = PhrasesOf(VoiceId.Harmony1).Count;
-        PushUndo("Frases de V1 para las armonías");
+        PushUndo(L.T("Frases de V1 para las armonías"));
         if (!EnsureHarmonyPhraseCoverage())
         {
             DiscardUndoIfUnchanged();
-            Notify("Las frases de V1 ya cubren todas las notas de V2 y V3.", ToastKind.Info);
+            Notify(L.T("Las frases de V1 ya cubren todas las notas de V2 y V3."), ToastKind.Info);
             return;
         }
         OnPropertyChanged(nameof(Phrases));
         RebuildEvents();
         NotifyNotesChanged();
-        Notify($"Frases de V1 ajustadas ({before} → {PhrasesOf(VoiceId.Harmony1).Count}): ahora el juego mostrará las notas de V2 y V3.", ToastKind.Success);
+        Notify(L.F($"Frases de V1 ajustadas ({before} → {PhrasesOf(VoiceId.Harmony1).Count}): ahora el juego mostrará las notas de V2 y V3."), ToastKind.Success);
     }, () => _service.IsLoaded);
     private RelayCommand? _fixHarmonyPhrasesCommand;
 
@@ -431,7 +431,7 @@ public partial class MainViewModel
         {
             _isTapMode = value;
             OnPropertyChanged();
-            if (value) StatusText = "Grabación: mantén pulsada T en cada sílaba mientras suena la canción (Espacio = reproducir).";
+            if (value) StatusText = L.T("Grabación: mantén pulsada T en cada sílaba mientras suena la canción (Espacio = reproducir).");
         }
     }
 
@@ -451,9 +451,9 @@ public partial class MainViewModel
     }
 
     public string TapNextLabel =>
-        _tapQueue.Count == 0 ? "(sin letra: las notas se crean vacías)"
+        _tapQueue.Count == 0 ? L.T("(sin letra: las notas se crean vacías)")
         : _tapIndex < _tapQueue.Count ? string.Join(" ", _tapQueue.Skip(_tapIndex).Take(6)) + (_tapQueue.Count - _tapIndex > 6 ? " …" : "")
-        : "(letra completa)";
+        : L.T("(letra completa)");
 
     public string TapProgressLabel => _tapQueue.Count == 0 ? "" : $"{Math.Min(_tapIndex, _tapQueue.Count)}/{_tapQueue.Count}";
 
@@ -473,7 +473,7 @@ public partial class MainViewModel
         var voice = EditVoice;
         var prev = Notes.Where(n => n.Voice == voice && n.StartMs <= ms).MaxBy(n => n.StartMs);
 
-        PushUndo("Grabar nota");
+        PushUndo(L.T("Grabar nota"));
         _tapStartMs = ms;
         _tapNote = new VocalNote
         {

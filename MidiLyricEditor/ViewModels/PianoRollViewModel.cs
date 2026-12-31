@@ -111,6 +111,9 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         ShortenCommand      = new RelayCommand(() => ResizeSelected(-1),    AnySelected);
         SplitAtCursorCommand = new RelayCommand(SplitAtCursor, () => Notes.Any(n => IsNoteVisible(n) && n.StartMs < _currentTimeMs - 20 && n.EndMs > _currentTimeMs + 20));
         JoinSelectedCommand = new RelayCommand(JoinSelected, () => Notes.Count(n => n.IsSelected) >= 2);
+        MakeSlideCommand    = new RelayCommand(MakeSlide, AnySelected);
+        RemoveSlideCommand  = new RelayCommand(RemoveSlide, AnySelected);
+        EaseSlidesCommand   = new RelayCommand(EaseAllSlides);
         QuantizeCommand     = new RelayCommand(QuantizeSelected, AnySelected);
         EditLyricCommand    = new RelayCommand(() => { var n = SelectedNotes().Where(IsNoteVisible).MinBy(x => x.StartMs); if (n != null) RequestLyricEdit(n); }, AnySelected);
         PlaySelectionCommand = new RelayCommand(PlaySelection, () => AnySelected() && Playback is { IsLoaded: true });
@@ -162,6 +165,9 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
     public ICommand ShortenCommand { get; }
     public ICommand SplitAtCursorCommand { get; }
     public ICommand JoinSelectedCommand { get; }
+    public ICommand MakeSlideCommand { get; }
+    public ICommand RemoveSlideCommand { get; }
+    public ICommand EaseSlidesCommand { get; }
     public ICommand QuantizeCommand { get; }
     public ICommand EditLyricCommand { get; }
     public ICommand PlaySelectionCommand { get; }
@@ -202,7 +208,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         if (message.Length > 0) _actionTimer.Start();
     }
 
-    private static string Count(int n) => n == 1 ? "1 nota" : $"{n} notas";
+    private static string Count(int n) => n == 1 ? L.T("1 nota") : L.F($"{n} notas");
 
     public int SelectedCount => Notes.Count(n => n.IsSelected);
     public string SelectionInfo
@@ -210,13 +216,13 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         get
         {
             var sel = Notes.Where(n => n.IsSelected).ToList();
-            if (sel.Count == 0) return "Nada seleccionado";
+            if (sel.Count == 0) return L.T("Nada seleccionado");
             if (sel.Count == 1)
             {
                 var n = sel[0];
-                return $"«{(n.Lyric.Length > 0 ? n.Lyric : "sin letra")}» · {PitchName(n.Pitch)} · {MidiLyricService.FormatMs(n.StartMs)} · {n.DurationMs:0} ms · {VoiceConfig.GetShortLabel(n.Voice)}";
+                return L.F($"«{(n.Lyric.Length > 0 ? n.Lyric : L.T("sin letra"))}» · {PitchName(n.Pitch)} · {MidiLyricService.FormatMs(n.StartMs)} · {n.DurationMs:0} ms · {VoiceConfig.GetShortLabel(n.Voice)}");
             }
-            return $"{sel.Count} notas seleccionadas ({MidiLyricService.FormatMs(sel.Min(n => n.StartMs))} – {MidiLyricService.FormatMs(sel.Max(n => n.EndMs))})";
+            return L.F($"{sel.Count} notas seleccionadas ({MidiLyricService.FormatMs(sel.Min(n => n.StartMs))} – {MidiLyricService.FormatMs(sel.Max(n => n.EndMs))})");
         }
     }
 
@@ -285,7 +291,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         foreach (var n in Notes) n.IsSelected = false;
         second.IsSelected = true;
         Notes.Add(second);
-        SetAction($"Nota dividida en {MidiLyricService.FormatMs(cut)} · la segunda mitad es «+» (sigue la sílaba)");
+        SetAction(L.F($"Nota dividida en {MidiLyricService.FormatMs(cut)} · la segunda mitad es «+» (sigue la sílaba)"));
         BulkNotesChanged?.Invoke();
         OnPropertyChanged(nameof(SelectionInfo));
     }
@@ -305,7 +311,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
             foreach (var n in ordered.Skip(1)) Notes.Remove(n);
             first.IsSelected = true;
         }
-        SetAction($"{groups.Sum(g => g.Count())} notas unidas en {Count(groups.Count)}");
+        SetAction(L.F($"{groups.Sum(g => g.Count())} notas unidas en {Count(groups.Count)}"));
         BulkNotesChanged?.Invoke();
         OnPropertyChanged(nameof(SelectionInfo));
     }
@@ -335,7 +341,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         if (selected.Count == 0) return;
         PushUndo();
         foreach (var n in selected) n.Voice = voice;
-        SetAction($"{Count(selected.Count)} movidas a {VoiceConfig.GetShortLabel(voice)}");
+        SetAction(L.F($"{Count(selected.Count)} movidas a {VoiceConfig.GetShortLabel(voice)}"));
         if (!_isDualVoice && voice != _activeVoice) { if (voice == VoiceId.Main) ActiveVoice = VoiceId.Main; else IsDualVoice = true; }
         BulkNotesChanged?.Invoke();
         OnPropertyChanged(nameof(SelectionInfo));
@@ -376,7 +382,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         (DuplicateSelectedCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (CopyCommand              as RelayCommand)?.RaiseCanExecuteChanged();
         foreach (var c in new ICommand?[] { NudgeLeftCommand, NudgeRightCommand, TransposeUpCommand, TransposeDownCommand, LengthenCommand, ShortenCommand,
-                                            SplitAtCursorCommand, JoinSelectedCommand, QuantizeCommand, EditLyricCommand, PlaySelectionCommand, LoopSelectionCommand,
+                                            SplitAtCursorCommand, JoinSelectedCommand, MakeSlideCommand, RemoveSlideCommand, QuantizeCommand, EditLyricCommand, PlaySelectionCommand, LoopSelectionCommand,
                                             MoveToV0Command, MoveToV1Command, MoveToV2Command, MoveToV3Command, _degreeUp, _degreeDown })
             (c as RelayCommand)?.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(SelectionInfo));
@@ -440,8 +446,8 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(GhostNotes));
         OnPropertyChanged(nameof(HasGhost));
         SetAction(_ghost.Count > 0
-            ? $"Referencia: {label} ({_ghost.Count} notas detrás, no se tocan)"
-            : $"{label} no tiene notas de voz");
+            ? L.F($"Referencia: {label} ({_ghost.Count} notas detrás, no se tocan)")
+            : L.F($"{label} no tiene notas de voz"));
     }
 
     public void ClearGhost()
@@ -450,7 +456,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         GhostLabel = "";
         OnPropertyChanged(nameof(GhostNotes));
         OnPropertyChanged(nameof(HasGhost));
-        SetAction("Referencia quitada");
+        SetAction(L.T("Referencia quitada"));
     }
 
     // ── Teleprompter: the line being sung, syllable by syllable ───────
@@ -509,7 +515,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         if (_karaokeNotes.Count == 0)
         {
             KaraokeBefore = ""; KaraokeCurrent = ""; KaraokeAfter = "";
-            KaraokeLabel = phrase is null ? "— fuera de frase —" : "— frase sin letra —";
+            KaraokeLabel = phrase is null ? L.T("— fuera de frase —") : L.T("— frase sin letra —");
             return;
         }
 
@@ -554,7 +560,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
             if (Playback is not null) Playback.PlaybackSpeed = _speed;
             OnPropertyChanged(); OnPropertyChanged(nameof(SpeedLabel));
             OnPropertyChanged(nameof(IsSpeed100)); OnPropertyChanged(nameof(IsSpeed75)); OnPropertyChanged(nameof(IsSpeed50));
-            SetAction(_speed >= 0.999f ? "Velocidad normal" : $"Velocidad {Math.Round(_speed * 100)} % (el tono no cambia)");
+            SetAction(_speed >= 0.999f ? L.T("Velocidad normal") : L.F($"Velocidad {Math.Round(_speed * 100)} % (el tono no cambia)"));
         }
     }
     public string SpeedLabel => $"{Math.Round(_speed * 100)} %";
@@ -577,7 +583,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
             OnPropertyChanged();
             PushBeats();
             if (Playback is not null) Playback.ClickVolume = value ? _clickVolume : 0f;
-            SetAction(value ? "Metrónomo encendido (sigue la rejilla del chart)" : "Metrónomo apagado");
+            SetAction(value ? L.T("Metrónomo encendido (sigue la rejilla del chart)") : L.T("Metrónomo apagado"));
         }
     }
 
@@ -634,7 +640,8 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         if (_playback is null) return;
         OnPropertyChanged(nameof(AnyListen));
         _playback.SetSynthNotes(AnyListen
-            ? Notes.Where(n => _listen[VoiceIndex(n.Voice)]).Select(n => new SynthNote(n.StartMs, n.EndMs, n.Pitch))
+            ? Notes.Where(n => _listen[VoiceIndex(n.Voice)]).GroupBy(n => n.Voice)
+                   .SelectMany(g => SynthNote.Voice(g.Select(n => (n.StartMs, n.EndMs, n.Pitch, n.Lyric))))
             : []);
     }
 
@@ -701,7 +708,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(LoopLabel));
     }
     public string LoopLabel => LoopEndMs > LoopStartMs
-        ? $"{MidiLyricService.FormatMs(LoopStartMs)} – {MidiLyricService.FormatMs(LoopEndMs)}" : "sin tramo";
+        ? $"{MidiLyricService.FormatMs(LoopStartMs)} – {MidiLyricService.FormatMs(LoopEndMs)}" : L.T("sin tramo");
 
     // ── Playback ──────────────────────────────────────────────────────
 
@@ -782,30 +789,30 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
             _phrases.Remove(overlap);
         }
         _phrases.Add(new VocalPhrase { Voice = PhraseVoice, StartMs = start, EndMs = end });
-        CommitPhrases($"Frase de {MidiLyricService.FormatMs(start)} a {MidiLyricService.FormatMs(end)} ({VoiceConfig.GetShortLabel(PhraseVoice)})");
+        CommitPhrases(L.F($"Frase de {MidiLyricService.FormatMs(start)} a {MidiLyricService.FormatMs(end)} ({VoiceConfig.GetShortLabel(PhraseVoice)})"));
     }
 
     /// <summary>Cuts the phrase under the playhead in two (the singer breathes there).</summary>
     public void SplitPhraseAtCursor()
     {
-        if (PhraseAt(_currentTimeMs) is not { } p) { SetAction("No hay ninguna frase bajo el cursor."); return; }
+        if (PhraseAt(_currentTimeMs) is not { } p) { SetAction(L.T("No hay ninguna frase bajo el cursor.")); return; }
         double cut = _currentTimeMs;
-        if (cut - p.StartMs < 120 || p.EndMs - cut < 120) { SetAction("Demasiado cerca del borde de la frase."); return; }
+        if (cut - p.StartMs < 120 || p.EndMs - cut < 120) { SetAction(L.T("Demasiado cerca del borde de la frase.")); return; }
         var second = p.Clone();
         second.StartMs = cut;
         second.SourceStartTick = -1; second.SourceEndTick = -1;
         p.EndMs = cut;
         p.SourceEndTick = -1;
         _phrases.Add(second);
-        CommitPhrases($"Frase dividida en {MidiLyricService.FormatMs(cut)}");
+        CommitPhrases(L.F($"Frase dividida en {MidiLyricService.FormatMs(cut)}"));
     }
 
     /// <summary>Removes the phrase under the playhead (its notes stay, but the game stops showing them).</summary>
     public void DeletePhraseAtCursor()
     {
-        if (PhraseAt(_currentTimeMs) is not { } p) { SetAction("No hay ninguna frase bajo el cursor."); return; }
+        if (PhraseAt(_currentTimeMs) is not { } p) { SetAction(L.T("No hay ninguna frase bajo el cursor.")); return; }
         _phrases.Remove(p);
-        CommitPhrases($"Frase borrada en {MidiLyricService.FormatMs(p.StartMs)}");
+        CommitPhrases(L.F($"Frase borrada en {MidiLyricService.FormatMs(p.StartMs)}"));
     }
 
     /// <summary>Rebuilds the phrases of the edited voice from its notes (by silences).</summary>
@@ -816,33 +823,33 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
                          .ToList();
         _phrases.RemoveAll(p => p.Voice == PhraseVoice);
         _phrases.AddRange(VocalPhrase.Generate(notes, PhraseVoice));
-        CommitPhrases($"{VoicePhrases.Count()} frases nuevas en {VoiceConfig.GetShortLabel(PhraseVoice)} (por los silencios)");
+        CommitPhrases(L.F($"{VoicePhrases.Count()} frases nuevas en {VoiceConfig.GetShortLabel(PhraseVoice)} (por los silencios)"));
     }
 
     /// <summary>Moves the playhead to the previous / next phrase of the edited voice.</summary>
     public void GoToPhrase(int direction)
     {
         var list = VoicePhrases.ToList();
-        if (list.Count == 0) { SetAction("Esta voz no tiene frases."); return; }
+        if (list.Count == 0) { SetAction(L.T("Esta voz no tiene frases.")); return; }
         var target = direction > 0
             ? list.FirstOrDefault(p => p.StartMs > _currentTimeMs + 5)
             : list.LastOrDefault(p => p.StartMs < _currentTimeMs - 5);
         target ??= direction > 0 ? list[0] : list[^1];
         Seek(target.StartMs);
-        SetAction($"Frase {list.IndexOf(target) + 1} de {list.Count} · {MidiLyricService.FormatMs(target.StartMs)}–{MidiLyricService.FormatMs(target.EndMs)}");
+        SetAction(L.F($"Frase {list.IndexOf(target) + 1} de {list.Count} · {MidiLyricService.FormatMs(target.StartMs)}–{MidiLyricService.FormatMs(target.EndMs)}"));
     }
 
     /// <summary>Loops the phrase under the playhead (to fix it while listening to it over and over).</summary>
     public void LoopCurrentPhrase()
     {
         var p = PhraseAt(_currentTimeMs) ?? VoicePhrases.FirstOrDefault(x => x.StartMs >= _currentTimeMs);
-        if (p is null) { SetAction("No hay ninguna frase aquí."); return; }
+        if (p is null) { SetAction(L.T("No hay ninguna frase aquí.")); return; }
         LoopStartMs = Math.Max(0, p.StartMs - 150);
         LoopEndMs = p.EndMs + 150;
         IsLoopEnabled = true;
         Seek(LoopStartMs);
         if (Playback is { IsLoaded: true, IsPlaying: false }) Playback.PlayPauseCommand.Execute(null);
-        SetAction($"Repitiendo la frase {MidiLyricService.FormatMs(p.StartMs)}–{MidiLyricService.FormatMs(p.EndMs)}");
+        SetAction(L.F($"Repitiendo la frase {MidiLyricService.FormatMs(p.StartMs)}–{MidiLyricService.FormatMs(p.EndMs)}"));
     }
 
     // ── Voice selection ───────────────────────────────────────────────
@@ -1101,9 +1108,9 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
     public void LoadPitchCaches()
     {
         if (WorkDir is null || !Directory.Exists(WorkDir)) return;
-        _pitchLead = PitchTrack.Load(Path.Combine(WorkDir, "f0_lead.json"), "Voz principal")
-                  ?? PitchTrack.Load(Path.Combine(WorkDir, "f0_vocals.json"), "Voz");
-        _pitchBacking = PitchTrack.Load(Path.Combine(WorkDir, "f0_backing.json"), "Coros / 2.ª voz");
+        _pitchLead = PitchTrack.Load(Path.Combine(WorkDir, "f0_lead.json"), L.T("Voz principal"))
+                  ?? PitchTrack.Load(Path.Combine(WorkDir, "f0_vocals.json"), L.T("Voz"));
+        _pitchBacking = PitchTrack.Load(Path.Combine(WorkDir, "f0_backing.json"), L.T("Coros / 2.ª voz"));
         OnPropertyChanged(nameof(PitchLead));
         OnPropertyChanged(nameof(PitchBacking));
         OnPropertyChanged(nameof(HasPitch));
@@ -1123,10 +1130,10 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
     /// <summary>Runs the engine to hear this song's pitch (separating the voice first if needed).</summary>
     private async Task DetectPitchAsync()
     {
-        if (WorkDir is null) { SetAction("Esta canción no tiene carpeta de trabajo."); return; }
+        if (WorkDir is null) { SetAction(L.T("Esta canción no tiene carpeta de trabajo.")); return; }
         if (!VocalAiEnvironment.IsInstalled)
         {
-            SetAction("Falta el motor de IA: instálalo desde IA → Instalar la IA y vuelve a intentarlo.");
+            SetAction(L.T("Falta el motor de IA: instálalo desde IA → Instalar la IA y vuelve a intentarlo."));
             return;
         }
         IsDetectingPitch = true;
@@ -1144,32 +1151,32 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
             {
                 var mix = _audioPaths.FirstOrDefault(p => Path.GetFileNameWithoutExtension(p).Equals("song", StringComparison.OrdinalIgnoreCase))
                           ?? _audioPaths.FirstOrDefault();
-                if (mix is null) { SetAction("Esta canción no tiene audio que escuchar."); return; }
+                if (mix is null) { SetAction(L.T("Esta canción no tiene audio que escuchar.")); return; }
                 voice = Path.Combine(WorkDir, "vocals.wav");
-                PitchInfo = "Separando la voz de la mezcla…";
+                PitchInfo = L.T("Separando la voz de la mezcla…");
                 await VocalAiRunner.SeparateVocalsAsync(mix, voice, report, CancellationToken.None);
             }
 
             bool isLead = Path.GetFileNameWithoutExtension(voice).Equals("lead", StringComparison.OrdinalIgnoreCase);
-            PitchInfo = "Escuchando el tono de la voz…";
+            PitchInfo = L.T("Escuchando el tono de la voz…");
             await VocalAiRunner.PitchAsync(voice, Path.Combine(WorkDir, isLead ? "f0_lead.json" : "f0_vocals.json"), report, CancellationToken.None);
 
             var backing = Path.Combine(WorkDir, "backing.wav");
             if (File.Exists(backing))
             {
-                PitchInfo = "Escuchando los coros…";
+                PitchInfo = L.T("Escuchando los coros…");
                 await VocalAiRunner.PitchAsync(backing, Path.Combine(WorkDir, "f0_backing.json"), report, CancellationToken.None);
             }
 
             LoadPitchCaches();
             ShowPitch = true;
             SetAction(HasPitch
-                ? "Tono detectado: la línea del canto ya se ve detrás de las notas."
-                : "El detector no encontró voz en el audio.");
+                ? L.T("Tono detectado: la línea del canto ya se ve detrás de las notas.")
+                : L.T("El detector no encontró voz en el audio."));
         }
         catch (Exception ex)
         {
-            SetAction("No se pudo detectar el tono: " + ex.Message);
+            SetAction(L.X("No se pudo detectar el tono: {0}", ex.Message));
             AppLog.Error("roll pitch", ex);
         }
         finally { IsDetectingPitch = false; PitchInfo = ""; }
@@ -1196,8 +1203,8 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         }
         BulkNotesChanged?.Invoke();
         SetAction(on > 0
-            ? $"{Count(on)} marcadas como habladas («{mark}»): el juego puntúa el ritmo, no el tono"
-            : $"{Count(off)} ya no son habladas");
+            ? L.F($"{Count(on)} marcadas como habladas («{mark}»): el juego puntúa el ritmo, no el tono")
+            : L.F($"{Count(off)} ya no son habladas"));
     }
 
     /// <summary>Stretches or squeezes the selection in time, keeping where it starts.</summary>
@@ -1213,14 +1220,14 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
             n.DurationMs = Math.Max(30, n.DurationMs * factor);
         }
         BulkNotesChanged?.Invoke();
-        SetAction($"Selección {(factor > 1 ? "estirada" : "encogida")} al {Math.Round(factor * 100)} % ({Count(sel.Count)})");
+        SetAction(L.F($"Selección {(factor > 1 ? L.T("estirada") : L.T("encogida"))} al {Math.Round(factor * 100)} % ({Count(sel.Count)})"));
     }
 
     /// <summary>Spreads the selected notes evenly between the first start and the last end.</summary>
     public void DistributeEvenly()
     {
         var sel = SelectedNotes().Where(IsNoteVisible).OrderBy(n => n.StartMs).ToList();
-        if (sel.Count < 3) { SetAction("Selecciona al menos tres notas para repartirlas."); return; }
+        if (sel.Count < 3) { SetAction(L.T("Selecciona al menos tres notas para repartirlas.")); return; }
         double start = sel[0].StartMs, end = sel[^1].EndMs;
         double step = (end - start) / sel.Count;
         PushUndo();
@@ -1230,7 +1237,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
             sel[i].DurationMs = Math.Max(40, step * 0.9);
         }
         BulkNotesChanged?.Invoke();
-        SetAction($"{Count(sel.Count)} repartidas por igual entre {MidiLyricService.FormatMs(start)} y {MidiLyricService.FormatMs(end)}");
+        SetAction(L.F($"{Count(sel.Count)} repartidas por igual entre {MidiLyricService.FormatMs(start)} y {MidiLyricService.FormatMs(end)}"));
     }
 
     /// <summary>Deletes the notes that are too short to be sung (on the selection, or the whole voice).</summary>
@@ -1239,11 +1246,11 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         var scope = SelectedNotes().Where(IsNoteVisible).ToList();
         if (scope.Count == 0) scope = Notes.Where(IsNoteVisible).ToList();
         var tiny = scope.Where(n => n.DurationMs < minMs).ToList();
-        if (tiny.Count == 0) { SetAction($"No hay notas de menos de {minMs:0} ms."); return; }
+        if (tiny.Count == 0) { SetAction(L.F($"No hay notas de menos de {minMs:0} ms.")); return; }
         PushUndo();
         foreach (var n in tiny) Notes.Remove(n);
         BulkNotesChanged?.Invoke();
-        SetAction($"{Count(tiny.Count)} de menos de {minMs:0} ms borradas · Ctrl+Z deshace");
+        SetAction(L.F($"{Count(tiny.Count)} de menos de {minMs:0} ms borradas · Ctrl+Z deshace"));
     }
 
     /// <summary>Joins notes of the same voice separated by less than a few ms (chopped melismas).</summary>
@@ -1268,9 +1275,9 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
                 merged++;
             }
         }
-        if (merged == 0) { DiscardUndoIfUnchanged(); SetAction($"No había trozos pegados a menos de {gapMs:0} ms con el mismo tono."); return; }
+        if (merged == 0) { DiscardUndoIfUnchanged(); SetAction(L.F($"No había trozos pegados a menos de {gapMs:0} ms con el mismo tono.")); return; }
         BulkNotesChanged?.Invoke();
-        SetAction($"{merged} trozo{(merged == 1 ? "" : "s")} unido{(merged == 1 ? "" : "s")} a su nota");
+        SetAction(L.F($"{merged} trozo{(merged == 1 ? "" : "s")} unido{(merged == 1 ? "" : "s")} a su nota"));
     }
 
     /// <summary>Stretches every note until the next one starts (no silence between syllables).</summary>
@@ -1287,13 +1294,14 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
             {
                 double gap = list[i + 1].StartMs - list[i].EndMs;
                 if (gap <= 1 || gap > maxGapMs) continue;
+                if (VocalSlides.IsSlide(list[i + 1].Lyric) && list[i + 1].Pitch != list[i].Pitch) continue;    // the slope of a slide
                 list[i].DurationMs = list[i + 1].StartMs - list[i].StartMs;
                 changed++;
             }
         }
-        if (changed == 0) { DiscardUndoIfUnchanged(); SetAction("No había huecos cortos que rellenar."); return; }
+        if (changed == 0) { DiscardUndoIfUnchanged(); SetAction(L.T("No había huecos cortos que rellenar.")); return; }
         BulkNotesChanged?.Invoke();
-        SetAction($"{Count(changed)} alargadas hasta la siguiente");
+        SetAction(L.F($"{Count(changed)} alargadas hasta la siguiente"));
     }
 
     // ── Building a harmony (the hard part of a 2 / 3 voice chart) ─────
@@ -1305,11 +1313,11 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
     public void HarmonyFromBacking()
     {
         var target = EditVoice;
-        if (target == VoiceId.Main) { SetAction("Elige primero la armonía que quieres rellenar (V1, V2 o V3)."); return; }
+        if (target == VoiceId.Main) { SetAction(L.T("Elige primero la armonía que quieres rellenar (V1, V2 o V3).")); return; }
         var curve = PitchBacking ?? PitchLead;
-        if (curve is null) { SetAction("Primero pulsa «Detectar»: hace falta oír el tono de los coros."); return; }
+        if (curve is null) { SetAction(L.T("Primero pulsa «Detectar»: hace falta oír el tono de los coros.")); return; }
         var lead = Notes.Where(n => n.Voice == VoiceId.Main).OrderBy(n => n.StartMs).ToList();
-        if (lead.Count == 0) { SetAction("V0 no tiene notas de las que copiar el ritmo y la letra."); return; }
+        if (lead.Count == 0) { SetAction(L.T("V0 no tiene notas de las que copiar el ritmo y la letra.")); return; }
 
         PushUndo();
         foreach (var old in Notes.Where(n => n.Voice == target).ToList()) Notes.Remove(old);
@@ -1329,18 +1337,16 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
             made++;
         }
         BulkNotesChanged?.Invoke();
-        SetAction($"{VoiceConfig.GetShortLabel(target)}: {Count(made)} con el tono de los coros"
-                  + (quiet > 0 ? $" · {quiet} sílabas sin coro (no se copiaron)" : "")
-                  + ". Revisa con la curva naranja.");
+        SetAction(L.X("{0}: {1} con el tono de los coros{2}. Revisa con la curva naranja.", VoiceConfig.GetShortLabel(target), Count(made), quiet > 0 ? L.F($" · {quiet} sílabas sin coro (no se copiaron)") : ""));
     }
 
     /// <summary>Fills the voice being edited with V0 transposed: a starting point for a harmony.</summary>
     public void HarmonyFromLead(int semitones)
     {
         var target = EditVoice;
-        if (target == VoiceId.Main) { SetAction("Elige primero la armonía que quieres rellenar (V1, V2 o V3)."); return; }
+        if (target == VoiceId.Main) { SetAction(L.T("Elige primero la armonía que quieres rellenar (V1, V2 o V3).")); return; }
         var lead = Notes.Where(n => n.Voice == VoiceId.Main).OrderBy(n => n.StartMs).ToList();
-        if (lead.Count == 0) { SetAction("V0 no tiene notas."); return; }
+        if (lead.Count == 0) { SetAction(L.T("V0 no tiene notas.")); return; }
 
         PushUndo();
         foreach (var old in Notes.Where(n => n.Voice == target).ToList()) Notes.Remove(old);
@@ -1354,8 +1360,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
                 Lyric = n.Lyric,
             });
         BulkNotesChanged?.Invoke();
-        SetAction($"{VoiceConfig.GetShortLabel(target)} = V0 {(semitones > 0 ? "+" : "")}{semitones} semitonos ({Count(lead.Count)}). "
-                  + "Con «Voz real» puedes afinarla sobre lo que se canta (♪ Afinar).");
+        SetAction(L.X("{0} = V0 {1}{2} semitonos ({3}). Con «Voz real» puedes afinarla sobre lo que se canta (botón «Afinar»).", VoiceConfig.GetShortLabel(target), semitones > 0 ? "+" : "", semitones, Count(lead.Count)));
     }
 
     /// <summary>Puts the selected notes on the pitch that is actually sung inside them.</summary>
@@ -1373,7 +1378,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
             if (pitch != n.Pitch) { n.Pitch = pitch; moved++; }
         }
         BulkNotesChanged?.Invoke();
-        SetAction($"{Count(moved)} afinadas con la voz" + (unheard > 0 ? $" · {unheard} sin voz clara, sin tocar" : ""));
+        SetAction(L.X("{0} afinadas con la voz{1}", Count(moved), unheard > 0 ? L.F($" · {unheard} sin voz clara, sin tocar") : ""));
     }
 
     /// <summary>Moves the start and the end of the selected notes onto the run that is sung there.</summary>
@@ -1393,7 +1398,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
             n.DurationMs = end - start;
         }
         BulkNotesChanged?.Invoke();
-        SetAction($"{Count(moved)} ajustadas al canto" + (unheard > 0 ? $" · {unheard} sin voz clara, sin tocar" : ""));
+        SetAction(L.X("{0} ajustadas al canto{1}", Count(moved), unheard > 0 ? L.F($" · {unheard} sin voz clara, sin tocar") : ""));
     }
 
     /// <summary>Audio files of the song; set by the host. The strip shows the vocal stem.</summary>
@@ -1419,7 +1424,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
     private void LoadWaveform()
     {
         var path = InstrumentAudio.VocalWaveformPath(_audioPaths);
-        if (path is null) { Waveform = null; WaveformLabel = "sin audio"; _waveformPath = null; return; }
+        if (path is null) { Waveform = null; WaveformLabel = L.T("sin audio"); _waveformPath = null; return; }
         if (path == _waveformPath && _waveform is not null) return;
         _waveformPath = path;
         WaveformLabel = System.IO.Path.GetFileName(path);
@@ -1643,7 +1648,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         if (toRemove.Count == 0) return;
         PushUndo();
         foreach (var n in toRemove) Notes.Remove(n);
-        SetAction($"{Count(toRemove.Count)} borradas · Ctrl+Z deshace");
+        SetAction(L.F($"{Count(toRemove.Count)} borradas · Ctrl+Z deshace"));
     }
 
     /// <summary>Duplicates the visible selection right after it (one grid step after the last note).</summary>
@@ -1663,7 +1668,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
             copy.IsSelected = true;
             Notes.Add(copy);
         }
-        SetAction($"{Count(selected.Count)} duplicadas a partir de {MidiLyricService.FormatMs(first + offset)}");
+        SetAction(L.F($"{Count(selected.Count)} duplicadas a partir de {MidiLyricService.FormatMs(first + offset)}"));
         BulkNotesChanged?.Invoke();
     }
 
@@ -1671,7 +1676,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
     {
         _clipboard = Notes.Where(n => n.IsSelected).Select(n => n.Clone()).ToList();
         (PasteCommand as RelayCommand)?.RaiseCanExecuteChanged();
-        if (_clipboard.Count > 0) SetAction($"{Count(_clipboard.Count)} copiadas · Ctrl+V las pega en el cursor");
+        if (_clipboard.Count > 0) SetAction(L.F($"{Count(_clipboard.Count)} copiadas · Ctrl+V las pega en el cursor"));
     }
 
     /// <summary>Pastes at the playhead (snapped) into the edit voice.</summary>
@@ -1690,7 +1695,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
             c.IsSelected = true;
             Notes.Add(c);
         }
-        SetAction($"{Count(_clipboard.Count)} pegadas en {MidiLyricService.FormatMs(SnapTime(_currentTimeMs))} ({VoiceConfig.GetShortLabel(EditVoice)})");
+        SetAction(L.F($"{Count(_clipboard.Count)} pegadas en {MidiLyricService.FormatMs(SnapTime(_currentTimeMs))} ({VoiceConfig.GetShortLabel(EditVoice)})"));
         BulkNotesChanged?.Invoke();
     }
 
@@ -1723,11 +1728,120 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         if (selected.Count == 0) return;
         if (selected.Any(n => n.Pitch + semitones < 36 || n.Pitch + semitones > 84))
         {
-            SetAction("No se puede: la voz solo llega de C2 a C6");
+            SetAction(L.T("No se puede: la voz solo llega de C2 a C6"));
             return;
         }
         if (pushUndo) PushUndo();
         foreach (var n in selected) n.Pitch += semitones;
+        EaseSlides(selected);
+    }
+
+    // ── Slides («+»: the syllable carries on at another pitch) ────────
+
+    /// <summary>
+    /// Gives a slope to the slides that have none among these notes and the ones next to them: the game
+    /// draws it in the gap between the two notes. Where the voice moves, if its pitch was detected.
+    /// </summary>
+    public int EaseSlides(IReadOnlyCollection<PianoRollNote> around)
+    {
+        int n = 0;
+        var touched = around.ToHashSet();
+        foreach (var voice in around.Select(x => x.Voice).Distinct().ToList())
+        {
+            var sung = voice == VoiceId.Main ? PitchLead : null;
+            foreach (var (p, x) in VocalSlides.Pairs(Notes.Where(z => z.Voice == voice).ToList(), z => z.StartMs, z => z.Lyric).ToList())
+            {
+                if (!touched.Contains(p) && !touched.Contains(x)) continue;
+                if (VocalSlides.Slope(p.StartMs, p.EndMs, p.Pitch, x.StartMs, x.EndMs, x.Pitch, sung) is not { } s) continue;
+                double end = x.EndMs;
+                p.DurationMs = s.From - p.StartMs;
+                x.StartMs = s.To;
+                x.DurationMs = end - s.To;
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /// <summary>
+    /// The selected notes of each voice become one syllable that slides from pitch to pitch (one note alone
+    /// is joined to the one before it). The words of the notes joined go to the first one.
+    /// </summary>
+    public void MakeSlide()
+    {
+        const double MaxGapMs = 500;
+        var selected = SelectedNotes().Where(IsNoteVisible).ToList();
+        if (selected.Count == 0) { SetAction(L.T("Elige las notas que se cantan de un tirón.")); return; }
+        PushUndo();
+        int made = 0;
+        var changed = new List<PianoRollNote>();
+        foreach (var group in selected.GroupBy(n => n.Voice))
+        {
+            var chosen = group.OrderBy(n => n.StartMs).ToList();
+            if (chosen.Count == 1 && NextNote(chosen[0], -1) is { } before) chosen.Insert(0, before);
+            var head = chosen[0];
+            for (int i = 1; i < chosen.Count; i++)
+            {
+                var (prev, cur) = (chosen[i - 1], chosen[i]);
+                if (cur.StartMs - prev.EndMs > MaxGapMs) { head = cur; continue; }
+                if (!VocalSlides.IsSlide(cur.Lyric))
+                {
+                    var owner = head;
+                    while (VocalSlides.IsSlide(owner.Lyric) && NextNote(owner, -1) is { } o) owner = o;
+                    owner.Lyric = VocalSlides.JoinLyrics(owner.Lyric, cur.Lyric);
+                    cur.Lyric = "+";
+                    made++;
+                }
+                changed.Add(prev);
+                changed.Add(cur);
+            }
+        }
+        int eased = EaseSlides(changed);
+        if (made + eased == 0) { DiscardUndoIfUnchanged(); SetAction(L.T("No hay nada que convertir: esas notas ya se deslizan o están demasiado lejos.")); return; }
+        BulkNotesChanged?.Invoke();
+        SetAction(L.F($"{Count(Math.Max(made, eased))} en slide: la voz se desliza sin cortar la sílaba"));
+        OnPropertyChanged(nameof(SelectionInfo));
+    }
+
+    /// <summary>The selected slides go back to one flat note at the pitch of the syllable they carry on.</summary>
+    public void RemoveSlide()
+    {
+        var selected = SelectedNotes().Where(n => IsNoteVisible(n)).ToHashSet();
+        PushUndo();
+        int gone = 0;
+        foreach (var group in Notes.Where(n => selected.Any(s => s.Voice == n.Voice)).GroupBy(n => n.Voice).ToList())
+        {
+            PianoRollNote? prev = null;
+            foreach (var n in group.OrderBy(n => n.StartMs).ToList())
+            {
+                if (prev is not null && VocalSlides.IsSlide(n.Lyric) && (selected.Contains(n) || selected.Contains(prev)))
+                {
+                    prev.DurationMs = Math.Max(prev.EndMs, n.EndMs) - prev.StartMs;
+                    prev.IsSelected = true;
+                    selected.Add(prev);
+                    Notes.Remove(n);
+                    gone++;
+                    continue;
+                }
+                prev = n;
+            }
+        }
+        if (gone == 0) { DiscardUndoIfUnchanged(); SetAction(L.T("No hay slides en la selección.")); return; }
+        BulkNotesChanged?.Invoke();
+        SetAction(L.F($"{gone} slide{(gone == 1 ? "" : "s")} quitado{(gone == 1 ? "" : "s")}: la sílaba queda en un solo tono"));
+        OnPropertyChanged(nameof(SelectionInfo));
+    }
+
+    /// <summary>Slope for the slides of the selection, or of the voices on screen when nothing is selected.</summary>
+    public void EaseAllSlides()
+    {
+        var scope = SelectedNotes().Where(IsNoteVisible).ToList();
+        if (scope.Count == 0) scope = Notes.Where(IsNoteVisible).ToList();
+        PushUndo();
+        int n = EaseSlides(scope);
+        if (n == 0) { DiscardUndoIfUnchanged(); SetAction(L.T("Todos los slides tienen ya su pendiente.")); return; }
+        BulkNotesChanged?.Invoke();
+        SetAction(L.F($"{n} slide{(n == 1 ? "" : "s")} con pendiente · Ctrl+Z deshace"));
     }
 
     public void ScrollPitch(double delta) => ScrollOffsetPitch += delta;
@@ -1806,7 +1920,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
     private void ConfirmThenReplace(VoiceId? target)
     {
         string label = target switch { VoiceId.Harmony1 => "V1", VoiceId.Harmony2 => "V2", VoiceId.Harmony3 => "V3", _ => "V1, V2 y V3" };
-        string msg = $"Se borrarán todas las notas de {label} y se reemplazarán con copias de V0.\n\n¿Continuar?";
+        string msg = L.F($"Se borrarán todas las notas de {label} y se reemplazarán con copias de V0.\n\n¿Continuar?");
         if (ConfirmRequested?.Invoke(msg) ?? true)
         {
             if (target is null) DuplicateV0ToBoth(replace: true);
@@ -1827,7 +1941,7 @@ public partial class PianoRollViewModel : INotifyPropertyChanged
         ApplySmartSync(tNotes, v0);
         IsDualVoice = false;
         ActiveVoice = target;
-        SetAction($"{VoiceConfig.GetShortLabel(target)} sincronizada con V0 ({Count(tNotes.Count)})");
+        SetAction(L.F($"{VoiceConfig.GetShortLabel(target)} sincronizada con V0 ({Count(tNotes.Count)})"));
         BulkNotesChanged?.Invoke();
     }
 

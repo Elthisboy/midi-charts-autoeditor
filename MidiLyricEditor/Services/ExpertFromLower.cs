@@ -41,7 +41,7 @@ public static class ExpertFromLower
     /// </summary>
     public static Dictionary<Difficulty, List<InstrumentNote>> Complete(InstrumentTrack track, IEnumerable<InstrumentNote> generated, TempoGrid grid)
     {
-        var guide = GuideOf(track) ?? throw new InvalidOperationException($"{track.Name} no tiene dificultades que sirvan de guía.");
+        var guide = GuideOf(track) ?? throw new InvalidOperationException(L.F($"{track.Name} no tiene dificultades que sirvan de guía."));
         var made = new InstrumentTrack(track.Instrument);
         foreach (var n in Merge(track.Instrument, guide, track.NotesByDifficulty[guide], generated, grid)) made.NotesByDifficulty[Difficulty.Expert].Add(n);
         var missing = DifficultyReducer.Lower.Where(d => track.NotesByDifficulty[d].Count == 0).ToList();

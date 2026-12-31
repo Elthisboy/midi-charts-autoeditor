@@ -36,8 +36,8 @@ public partial class MainViewModel
     {
         var dialog = new OpenFileDialog
         {
-            Filter = "Audio (*.ogg;*.mp3;*.opus;*.wav;*.flac)|*.ogg;*.mp3;*.opus;*.wav;*.flac|Todos los archivos (*.*)|*.*",
-            Title = "Nuevo proyecto: elige el audio de la canción",
+            Filter = L.T("Audio (*.ogg;*.mp3;*.opus;*.wav;*.flac)|*.ogg;*.mp3;*.opus;*.wav;*.flac|Todos los archivos (*.*)|*.*"),
+            Title = L.T("Nuevo proyecto: elige el audio de la canción"),
         };
         if (dialog.ShowDialog() != true) return;
         var audio = dialog.FileName;
@@ -100,6 +100,6 @@ public partial class MainViewModel
         RefreshUndoRedoCommands();
         UpdateAudioTimeDisplay();
         LoadRecentSongs();
-        StatusText = "Listo. Abre una carpeta de canción o un archivo .mid.";
+        StatusText = L.T("Listo. Abre una carpeta de canción o un archivo .mid.");
     }
 }

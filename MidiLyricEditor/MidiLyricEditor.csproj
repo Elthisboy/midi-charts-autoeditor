@@ -6,20 +6,20 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <Version>1.21.2</Version>
+    <Version>1.22.0</Version>
     <!-- made by tools\assets\make_app_icon.py; the windows and the taskbar take it from the exe -->
     <Authors>Elthisboy</Authors>
     <Company>Elthisboy</Company>
     <Copyright>© 2026 Elthisboy</Copyright>
+    <Product>Midi Charts AutoEditor</Product>
+    <AssemblyTitle>Midi Charts AutoEditor</AssemblyTitle>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <!-- -p:PublicEdition=true: the build that may be handed out (Services/Edition.cs, tools/build-public.ps1) -->
   <PropertyGroup Condition="'$(PublicEdition)' == 'true'">
     <DefineConstants>$(DefineConstants);PUBLIC_EDITION</DefineConstants>
-    <Product>Midi Charts AutoEditor</Product>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <AssemblyTitle>Midi Charts AutoEditor</AssemblyTitle>
     <NotInPublic>..\tools\vocalai\msbass.py</NotInPublic>
   </PropertyGroup>
 
@@ -37,6 +37,7 @@
   <ItemGroup>
     <!-- highway sprites (gems, pads, cymbals, kick, fret keys): made by tools\assets\make_highway_assets.py -->
     <Resource Include="Assets\Highway\*.png" />
+    <EmbeddedResource Include="Assets\Idiomas\en.json" LogicalName="en.json" />
   </ItemGroup>
 
   <ItemGroup>
@@ -48,5 +49,11 @@
     <!-- managed Ogg Vorbis encoder: writing the audio back after cutting or replacing it -->
     <PackageReference Include="OggVorbisEncoder" Version="1.2.2" />
   </ItemGroup>
+
+  <!-- The program that is handed over is MidiChartsAutoEditor.exe. Only the exe: the assembly keeps its name,
+       which the resources of every window are addressed by. -->
+  <Target Name="NameOfTheProgram" AfterTargets="Publish">
+    <Move SourceFiles="$(PublishDir)MidiLyricEditor.exe" DestinationFiles="$(PublishDir)MidiChartsAutoEditor.exe" />
+  </Target>
 
 </Project>

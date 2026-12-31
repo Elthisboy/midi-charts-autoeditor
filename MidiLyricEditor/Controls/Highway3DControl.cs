@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using MidiLyricEditor.Services;
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -30,7 +31,7 @@ public sealed class Highway3DControl : Border
     private readonly Model3DGroup _static = new();
     private readonly TextBlock _time = new()
     {
-        Foreground = new SolidColorBrush(Color.FromRgb(160, 175, 215)), FontSize = 11, FontWeight = FontWeights.SemiBold,
+        Foreground = new SolidColorBrush(Color.FromRgb(179, 175, 166)), FontSize = 11, FontWeight = FontWeights.SemiBold,
         Margin = new Thickness(0, 8, 12, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
     };
     private InstrumentTrack? _builtFor;
@@ -46,11 +47,24 @@ public sealed class Highway3DControl : Border
         set => SetValue(ViewModelProperty, value);
     }
 
+    /// <summary>
+    /// Only to look at (the main window): a click plays nothing and edits nothing, the wheel asks to move
+    /// through the song and <see cref="IsPlaying"/> comes from outside.
+    /// </summary>
+    public bool IsPreview { get; set; }
+
+    public static readonly DependencyProperty IsPlayingProperty = DependencyProperty.Register(nameof(IsPlaying), typeof(bool), typeof(Highway3DControl),
+        new FrameworkPropertyMetadata(false, (d, _) => ((Highway3DControl)d).Schedule()));
+    public bool IsPlaying { get => (bool)GetValue(IsPlayingProperty); set => SetValue(IsPlayingProperty, value); }
+
+    /// <summary>The wheel over the preview: go to this time.</summary>
+    public event Action<double>? SeekRequested;
+
     public Highway3DControl()
     {
         var bg = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
-        bg.GradientStops.Add(new GradientStop(Color.FromRgb(40, 47, 72), 0));
-        bg.GradientStops.Add(new GradientStop(Color.FromRgb(22, 25, 42), 1));
+        bg.GradientStops.Add(new GradientStop(Color.FromRgb(30, 30, 28), 0));
+        bg.GradientStops.Add(new GradientStop(Color.FromRgb(19, 19, 18), 1));
         Background = bg;
         _view.Camera = new PerspectiveCamera(new Point3D(0, 4.3, 5.4), new Vector3D(0, -0.52, -1), new Vector3D(0, 1, 0), 52);
         var lights = new Model3DGroup();
@@ -99,7 +113,7 @@ public sealed class Highway3DControl : Border
     /// <summary>Editing happens on the 2D highway: a click (or the start of a drag) here switches to it.</summary>
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
-        if (e.ChangedButton is MouseButton.Left or MouseButton.Right && ViewModel is { } vm)
+        if (!IsPreview && e.ChangedButton is MouseButton.Left or MouseButton.Right && ViewModel is { } vm)
         {
             vm.EditIn2D();
             e.Handled = true;
@@ -112,7 +126,8 @@ public sealed class Highway3DControl : Border
         if (ViewModel is { } vm)
         {
             double pxMs = vm.PixelsPerSecond / 1000.0;
-            vm.Seek(vm.ScrollOffsetMs + e.Delta / 120.0 * 60 / pxMs);
+            double to = Math.Max(0, vm.ScrollOffsetMs + e.Delta / 120.0 * 60 / pxMs);
+            if (IsPreview) SeekRequested?.Invoke(to); else vm.Seek(to);
         }
         e.Handled = true;
     }
@@ -383,7 +398,7 @@ public sealed class Highway3DControl : Border
         if (!ReferenceEquals(_builtFor, track) || _builtLanes != lanes || !_static.Children.Contains(_notes)) BuildStatic(track, lanes);
         var inst = track.Instrument;
         bool drums = inst == InstrumentType.Drums;
-        bool playing = vm.Playback?.IsPlaying ?? false;
+        bool playing = IsPreview ? IsPlaying : vm.Playback?.IsPlaying ?? false;
         double now = vm.ScrollOffsetMs, cur = vm.CurrentTimeMs;
         double unitsPerMs = vm.PixelsPerSecond / 1000.0 / 90.0;             // 90 px of the 2D view = one world unit
         double half = lanes * LaneW / 2;
@@ -487,6 +502,7 @@ public sealed class Highway3DControl : Border
             var sideMat = Mat(Dark(c, 0.5), 40, lit[road] ? c : null);
             side.Material = sideMat; side.BackMaterial = sideMat;
         }
-        _time.Text = MidiLyricEditor.Services.MidiLyricService.FormatMs(vm.CurrentTimeMs) + "  " + vm.Grid.Label(vm.CurrentTimeMs) + "  ·  vista 3D · clic: editar en 2D · F7";
+        if (IsPreview) { _time.Text = ""; return; }
+        _time.Text = L.X("{0}  {1}  ·  vista 3D · clic: editar en 2D · F7", MidiLyricEditor.Services.MidiLyricService.FormatMs(vm.CurrentTimeMs), vm.Grid.Label(vm.CurrentTimeMs));
     }
 }

@@ -17,8 +17,8 @@ public sealed class ImportPartRow : INotifyPropertyChanged
     public required int Replaces { get; init; }
     public string Name => InstrumentMeta.DisplayName(Part.Instrument);
     public string Counts => $"Expert {Part.Expert} · Hard {Part.Hard} · Medium {Part.Medium} · Easy {Part.Easy}" +
-                            (Part.Phrases > 0 ? $" · {Part.Phrases} Star Power / solos / fills" : "");
-    public string ReplacesLabel => Replaces > 0 ? $"sustituye las {Replaces} notas que tiene ahora" : "esta canción no tiene esta parte";
+                            (Part.Phrases > 0 ? L.F($" · {Part.Phrases} Star Power / solos / fills") : "");
+    public string ReplacesLabel => Replaces > 0 ? L.F($"sustituye las {Replaces} notas que tiene ahora") : L.T("esta canción no tiene esta parte");
     public bool Take { get => _take; set { _take = value; OnPropertyChanged(); OnPropertyChanged(nameof(Scope)); Changed?.Invoke(); } }
     public bool Expert { get => _expert; set { _expert = value; OnDiff(); } }
     public bool Hard { get => _hard; set { _hard = value; OnDiff(); } }
@@ -35,9 +35,9 @@ public sealed class ImportPartRow : INotifyPropertyChanged
 
     public string Scope => !_take ? "" : Difficulties.Count switch
     {
-        4 => "Las cuatro: se copia la pista entera, también su Star Power, solos y fills.",
-        0 => "Marca al menos una dificultad.",
-        _ => $"Solo {string.Join(", ", Difficulties)}: se sustituyen esas notas; las demás dificultades, el Star Power, los solos y los fills se quedan los de esta canción.",
+        4 => L.T("Las cuatro: se copia la pista entera, también su Star Power, solos y fills."),
+        0 => L.T("Marca al menos una dificultad."),
+        _ => L.F($"Solo {string.Join(", ", Difficulties)}: se sustituyen esas notas; las demás dificultades, el Star Power, los solos y los fills se quedan los de esta canción."),
     };
 
     private void OnDiff([CallerMemberName] string? n = null)
@@ -88,7 +88,7 @@ public sealed class ImportPartsViewModel : INotifyPropertyChanged
     public event Action? Finished;
 
     public bool HasSource => _source is not null;
-    public string SourceName { get; private set; } = "Ningún chart elegido.";
+    public string SourceName { get; private set; } = L.T("Ningún chart elegido.");
     public string SourceInfo { get; private set; } = "";
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
     public string AlignInfo { get => _alignInfo; private set { _alignInfo = value; OnPropertyChanged(); } }
@@ -100,7 +100,7 @@ public sealed class ImportPartsViewModel : INotifyPropertyChanged
     public string OffsetLabel => $"{_offsetMs:+0;-0;0} ms";
     public bool HasDrift => _align?.HasDrift == true;
     public string DriftInfo => !HasDrift ? "" :
-        $"La grabación del otro chart va un {Math.Abs(_drift):0.###} % más {(_drift > 0 ? "lenta" : "rápida")}: sin corregirlo las notas se van desplazando hacia el final.";
+        L.F($"La grabación del otro chart va un {Math.Abs(_drift):0.###} % más {(_drift > 0 ? L.T("lenta") : L.T("rápida"))}: sin corregirlo las notas se van desplazando hacia el final.");
     public bool FixSpeed { get => _fixSpeed && HasDrift; set { _fixSpeed = value; OnPropertyChanged(); } }
     public bool Snap { get => _snap; set { _snap = value; OnPropertyChanged(); } }
     public bool CopyIni { get => _copyIni; set { _copyIni = value; OnPropertyChanged(); } }
@@ -117,9 +117,9 @@ public sealed class ImportPartsViewModel : INotifyPropertyChanged
         Warning = "";
         try
         {
-            var chart = PartImporter.ChartIn(pathOrFolder) ?? throw new FileNotFoundException("No hay notes.mid ni notes.chart en esa carpeta.");
+            var chart = PartImporter.ChartIn(pathOrFolder) ?? throw new FileNotFoundException(L.T("No hay notes.mid ni notes.chart en esa carpeta."));
             if (_main.LoadedFilePath is { } mine && string.Equals(Path.GetFullPath(chart), Path.GetFullPath(mine), StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Es el chart que tienes abierto.");
+                throw new InvalidOperationException(L.T("Es el chart que tienes abierto."));
             _source = PartImporter.LoadSource(chart);
             _sourcePath = chart;
             var folder = Path.GetDirectoryName(chart)!;
@@ -127,8 +127,8 @@ public sealed class ImportPartsViewModel : INotifyPropertyChanged
             var ini = SongIni.TryLoad(folder);
             SourceName = ini?.Get("name") is { Length: > 0 } n ? $"{ini.Get("artist")} — {n}" : Path.GetFileName(folder);
             SourceInfo = $"{Path.GetFileName(chart)} · " + (_sourceAudio.Count > 0
-                ? $"{_sourceAudio.Count} archivo(s) de audio: se compara con el de esta canción para sincronizar"
-                : "sin audio en su carpeta: se coloca por tiempo (mismo audio) con el desfase que pongas");
+                ? L.F($"{_sourceAudio.Count} archivo(s) de audio: se compara con el de esta canción para sincronizar")
+                : L.T("sin audio en su carpeta: se coloca por tiempo (mismo audio) con el desfase que pongas"));
             foreach (var p in PartImporter.Summarize(_source))
             {
                 var mineTrack = _main.InstrumentTracks.FirstOrDefault(t => t.Instrument == p.Instrument);
@@ -137,15 +137,15 @@ public sealed class ImportPartsViewModel : INotifyPropertyChanged
                 Rows.Add(row);
             }
             Warning = DelayWarning(folder, chart);
-            Status = Rows.Count == 0 ? "Ese chart no tiene guitarra, bajo, batería ni teclado." : "";
-            AlignInfo = CanDetect ? "Comparando las dos grabaciones…" : _sourceAudio.Count == 0
-                ? "Sin audio del otro chart: las notas se colocan en el mismo tiempo que tenían."
-                : "Esta canción no tiene audio cargado: no se puede comparar.";
+            Status = Rows.Count == 0 ? L.T("Ese chart no tiene guitarra, bajo, batería ni teclado.") : "";
+            AlignInfo = CanDetect ? L.T("Comparando las dos grabaciones…") : _sourceAudio.Count == 0
+                ? L.T("Sin audio del otro chart: las notas se colocan en el mismo tiempo que tenían.")
+                : L.T("Esta canción no tiene audio cargado: no se puede comparar.");
         }
         catch (Exception ex)
         {
             _source = null;
-            SourceName = "No se pudo leer: " + ex.Message;
+            SourceName = L.X("No se pudo leer: {0}", ex.Message);
             SourceInfo = "";
             AppLog.Error("import parts: source", ex);
         }
@@ -160,16 +160,16 @@ public sealed class ImportPartsViewModel : INotifyPropertyChanged
         int mine = _main.LoadedFilePath is { } p ? SongIni.TryLoad(Path.GetDirectoryName(p))?.GetInt("delay", 0) ?? 0 : 0;
         double chartOffset = ChartFile.IsChartFile(chart) ? ChartFile.Load(chart).OffsetSeconds * 1000 : 0;
         var parts = new List<string>();
-        if (theirs != mine) parts.Add($"el «delay» del song.ini es {theirs} ms en el otro y {mine} ms en esta");
-        if (Math.Abs(chartOffset) > 0.5) parts.Add($"el .chart trae un Offset de {chartOffset:0} ms");
+        if (theirs != mine) parts.Add(L.F($"el «delay» del song.ini es {theirs} ms en el otro y {mine} ms en esta"));
+        if (Math.Abs(chartOffset) > 0.5) parts.Add(L.F($"el .chart trae un Offset de {chartOffset:0} ms"));
         return parts.Count == 0 ? "" :
-            "Ojo: " + string.Join(" y ", parts) + ". El juego los aplica al tocar: si al probar las notas van adelantadas o atrasadas, corrige con los botones de milisegundos.";
+            L.X("Ojo: {0}. El juego los aplica al tocar: si al probar las notas van adelantadas o atrasadas, corrige con los botones de milisegundos.", string.Join(L.T(" y "), parts));
     }
 
     private async Task DetectAsync()
     {
         IsBusy = true;
-        AlignInfo = "Comparando las dos grabaciones…";
+        AlignInfo = L.T("Comparando las dos grabaciones…");
         try
         {
             var reference = _main.LoadedAudioPaths.ToList();
@@ -180,16 +180,14 @@ public sealed class ImportPartsViewModel : INotifyPropertyChanged
             _fixSpeed = result.HasDrift;
             _detected = true;
             OffsetMs = result.OffsetMs;
-            AlignInfo = (Math.Abs(result.OffsetMs) < 10 && !result.HasDrift
-                    ? "Es la misma grabación: las notas van al mismo tiempo."
-                    : $"El audio del otro chart empieza {Math.Abs(result.OffsetMs) / 1000.0:0.###} s {(result.OffsetMs > 0 ? "más tarde" : "más pronto")}: las notas se mueven eso.")
-                + $" (comparación {result.ConfidenceLabel})"
-                + (result.Confidence < 0.2 ? " — puede que sean versiones distintas de la canción: revisa el desfase." : "");
+            AlignInfo = L.X("{0} (comparación {1}){2}", Math.Abs(result.OffsetMs) < 10 && !result.HasDrift
+                    ? L.T("Es la misma grabación: las notas van al mismo tiempo.")
+                    : L.F($"El audio del otro chart empieza {Math.Abs(result.OffsetMs) / 1000.0:0.###} s {(result.OffsetMs > 0 ? L.T("más tarde") : L.T("más pronto"))}: las notas se mueven eso."), result.ConfidenceLabel, result.Confidence < 0.2 ? L.T(" — puede que sean versiones distintas de la canción: revisa el desfase.") : "");
         }
         catch (Exception ex)
         {
             AppLog.Error("import parts: align", ex);
-            AlignInfo = "No se pudieron comparar: " + ex.Message;
+            AlignInfo = L.X("No se pudieron comparar: {0}", ex.Message);
         }
         finally
         {
@@ -220,17 +218,14 @@ public sealed class ImportPartsViewModel : INotifyPropertyChanged
                     if (copied.Count > 0) to.Save(Path.Combine(folder, "song.ini"));
                 }
             }
-            _main.Notify($"Importado de «{SourceName}»: {string.Join(", ", chosen.Select(r => r.Difficulties.Count == 4 ? r.Name : $"{r.Name} ({string.Join("/", r.Difficulties)})"))}" +
-                         (report.TickExact ? " (mismo mapa de tempo: copia exacta)" : map.IsIdentity ? "" : $" movido {map.OffsetMs:+0;-0} ms") +
-                         (report.Dropped > 0 ? $"; {report.Dropped} notas quedaban antes del inicio y se quitaron" : "") +
-                         (copied.Count > 0 ? $"; song.ini: {string.Join(", ", copied)}" : "") + ". Guarda para dejarlo en el chart.",
+            _main.Notify(L.X("Importado de «{0}»: {1}{2}{3}{4}. Guarda para dejarlo en el chart.", SourceName, string.Join(", ", chosen.Select(r => r.Difficulties.Count == 4 ? r.Name : $"{r.Name} ({string.Join("/", r.Difficulties)})")), report.TickExact ? L.T(" (mismo mapa de tempo: copia exacta)") : map.IsIdentity ? "" : $" movido {map.OffsetMs:+0;-0} ms", report.Dropped > 0 ? L.F($"; {report.Dropped} notas quedaban antes del inicio y se quitaron") : "", copied.Count > 0 ? $"; song.ini: {string.Join(", ", copied)}" : ""),
                          ToastKind.Success);
             Finished?.Invoke();
         }
         catch (Exception ex)
         {
             AppLog.Error("import parts", ex);
-            Status = "No se pudo importar: " + ex.Message;
+            Status = L.X("No se pudo importar: {0}", ex.Message);
         }
     }
 

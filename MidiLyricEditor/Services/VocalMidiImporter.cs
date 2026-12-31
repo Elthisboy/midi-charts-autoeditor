@@ -12,10 +12,7 @@ public sealed record ImportTrackInfo(int Index, string Name, int NoteCount, int 
                                      double FirstNoteMs, double LastNoteMs, int MinPitch, int MaxPitch)
 {
     public string Display =>
-        $"{Index + 1}. {Name} — {NoteCount} notas" +
-        (LyricCount > 0 ? $", {LyricCount} con letra" : "") +
-        $" · {LyricEntryPitch(MinPitch)}–{LyricEntryPitch(MaxPitch)}" +
-        $" · {MidiLyricService.FormatMs(FirstNoteMs)} → {MidiLyricService.FormatMs(LastNoteMs)}";
+        L.X("{0}. {1} — {2} notas{3} · {4}–{5} · {6} → {7}", Index + 1, Name, NoteCount, LyricCount > 0 ? L.F($", {LyricCount} con letra") : "", LyricEntryPitch(MinPitch), LyricEntryPitch(MaxPitch), MidiLyricService.FormatMs(FirstNoteMs), MidiLyricService.FormatMs(LastNoteMs));
 
     private static string LyricEntryPitch(int p) => ViewModels.LyricEntryViewModel.PitchName(p);
     public override string ToString() => Display;
@@ -63,7 +60,7 @@ public sealed class VocalMidiImporter
             var notes = chunk.GetNotes().Where(n => IsMelodyNote(n, name)).ToList();
             if (notes.Count == 0) continue;
             int lyrics = CountLyrics(chunk, notes);
-            if (name.Length == 0) name = $"Pista {_tracks.Count + 1}";
+            if (name.Length == 0) name = L.F($"Pista {_tracks.Count + 1}");
             Tracks.Add(new ImportTrackInfo(_tracks.Count, name, notes.Count, lyrics,
                 MidiTime.TicksToMs(_ownMap, notes.Min(n => n.Time)),
                 MidiTime.TicksToMs(_ownMap, notes.Max(n => n.EndTime)),

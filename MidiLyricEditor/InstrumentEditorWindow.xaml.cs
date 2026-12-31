@@ -1,3 +1,4 @@
+using MidiLyricEditor.Services;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -40,12 +41,12 @@ public partial class InstrumentEditorWindow : Window
         "Ctrl++ / −       Zoom\n" +
         "Ctrl+S           Guardar la canción\n" +
         "Ctrl+Shift+R     Revisar el chart (reglas del juego) y arreglarlo\n" +
-        "⇣ H/M/E desde X  Rehacer Hard / Medium / Easy a partir del Expert\n" +
+        "H/M/E desde X  Rehacer Hard / Medium / Easy a partir del Expert\n" +
         "\n" +
         "Onda de audio: clic / arrastrar = ir a ese punto (casilla «Onda de audio» para ocultarla)\n" +
         "M / S junto a cada pista: silenciar / solo de su audio (igual que el mezclador)\n" +
         "IA junto a cada pista: oír la pista que separó el generador (batería, bajo, guitarra, teclado)\n" +
-        "🔊 Volúmenes: silenciar y ajustar el volumen de cada pista y el general\n" +
+        "Volúmenes: silenciar y ajustar el volumen de cada pista y el general\n" +
         "Regla: clic = ir a; Shift+arrastrar = región de loop\n" +
         "Rueda: desplazar · Ctrl+rueda: zoom · Shift+rueda: alto de carril";
 
@@ -116,7 +117,7 @@ public partial class InstrumentEditorWindow : Window
     {
         if (DataContext is not InstrumentEditorViewModel vm) return;
         if (vm.ReduceQuestion(all) is { } question &&
-            MessageBox.Show(this, question, "Hard / Medium / Easy desde Expert", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            MessageBox.Show(this, question, L.T("Hard / Medium / Easy desde Expert"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
         vm.ReduceDifficulties(all);
     }
@@ -196,7 +197,7 @@ public partial class InstrumentEditorWindow : Window
             case Key.D3 or Key.NumPad3: vm.ActiveDifficulty = Models.Difficulty.Hard; break;
             case Key.D4 or Key.NumPad4: vm.ActiveDifficulty = Models.Difficulty.Expert; break;
             case Key.F1:
-                new HelpWindow("Atajos — Editor de instrumentos", ShortcutHelpText) { Owner = this }.ShowDialog();
+                new HelpWindow(L.T("Atajos — Editor de instrumentos"), ShortcutHelpText) { Owner = this }.ShowDialog();
                 break;
             default: return;
         }

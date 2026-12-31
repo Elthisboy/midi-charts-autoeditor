@@ -1,33 +1,15 @@
 <Window x:Class="MidiLyricEditor.BatchImportWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Convertir karaokes de UltraStar en lote"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:MidiLyricEditor.Services"
+        Title="{l:T 'Convertir karaokes de UltraStar en lote'}"
         Width="980" Height="760"
         MinWidth="820" MinHeight="620"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource Win.Bg}">
+        Background="{DynamicResource Win.Bg}"
+        Foreground="{DynamicResource Text.Fg}" FontFamily="{StaticResource UiFont}" FontSize="{StaticResource T.Note}" UseLayoutRounding="True">
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
-        <Style x:Key="SectionTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{StaticResource Text.Dim}" />
-            <Setter Property="Margin" Value="0,0,0,6" />
-        </Style>
-        <Style x:Key="Section" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource Panel.Bg}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="Padding" Value="12,10" />
-            <Setter Property="Margin" Value="0,0,0,8" />
-        </Style>
-        <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="{StaticResource Text.Faint}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
     </Window.Resources>
 
     <Grid Margin="14">
@@ -41,23 +23,23 @@
         <!-- 1. Source + destination -->
         <Border Grid.Row="0" Style="{StaticResource Section}">
             <StackPanel>
-                <TextBlock Text="1 · CANCIONES DE ULTRASTAR" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="{l:T 'Canciones de UltraStar'}" Style="{StaticResource SectionTitle}" />
                 <StackPanel Orientation="Horizontal">
                     <Button Command="{Binding AddFolderCommand}" Style="{StaticResource TbBtn}" AutomationProperties.Name="AnadirCarpeta"
-                            ToolTip="Elige la carpeta «songs» de UltraStar (o cualquier carpeta con karaokes dentro): se buscan todas las canciones">
+                            ToolTip="{l:T 'Elige la carpeta «songs» de UltraStar (o cualquier carpeta con karaokes dentro): se buscan todas las canciones'}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE8F4;" Style="{StaticResource IconText}" />
-                            <TextBlock Text="Añadir carpeta con karaokes…" />
+                            <TextBlock Text="{l:T 'Añadir carpeta con karaokes…'}" />
                         </StackPanel>
                     </Button>
-                    <Button Content="Marcar todas"  Command="{Binding SelectAllCommand}"  Style="{StaticResource TbBtn}" Margin="8,0,0,0" />
-                    <Button Content="Desmarcar todas" Command="{Binding SelectNoneCommand}" Style="{StaticResource TbBtn}" />
-                    <Button Content="Desmarcar las de audio malo" Command="{Binding UnselectBadCommand}" Style="{StaticResource TbBtn}"
+                    <Button Content="{l:T 'Marcar todas'}"  Command="{Binding SelectAllCommand}"  Style="{StaticResource TbBtn}" Margin="8,0,0,0" />
+                    <Button Content="{l:T 'Desmarcar todas'}" Command="{Binding SelectNoneCommand}" Style="{StaticResource TbBtn}" />
+                    <Button Content="{l:T 'Desmarcar las de audio malo'}" Command="{Binding UnselectBadCommand}" Style="{StaticResource TbBtn}"
                             AutomationProperties.Name="DesmarcarAudioMalo"
-                            ToolTip="Las canciones con ⚠ en la columna «Audio» se convierten igual si siguen marcadas; esto las quita de la cola" />
-                    <Button Content="Vaciar la lista" Command="{Binding ClearCommand}" Style="{StaticResource TbBtn}" Margin="8,0,0,0" />
+                            ToolTip="{l:T 'Las canciones con ⚠ en la columna «Audio» se convierten igual si siguen marcadas; esto las quita de la cola'}" />
+                    <Button Content="{l:T 'Vaciar la lista'}" Command="{Binding ClearCommand}" Style="{StaticResource TbBtn}" Margin="8,0,0,0" />
                 </StackPanel>
-                <TextBlock Text="{Binding CountsLabel}" Foreground="{StaticResource Text.Fg}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding CountsLabel}" Foreground="{DynamicResource Text.Fg}" FontSize="{StaticResource T.Note}" Margin="0,8,0,0" TextWrapping="Wrap" />
             </StackPanel>
         </Border>
 
@@ -70,22 +52,22 @@
                       AutomationProperties.Name="ListaCanciones">
                 <DataGrid.Columns>
                     <DataGridCheckBoxColumn Binding="{Binding Selected, UpdateSourceTrigger=PropertyChanged}" Width="36" Header="" />
-                    <DataGridTextColumn Binding="{Binding Display}" Header="Canción" Width="*" IsReadOnly="True" />
-                    <DataGridTextColumn Binding="{Binding Info}" Header="Contenido" Width="280" IsReadOnly="True" />
-                    <DataGridTemplateColumn Header="Audio" Width="210" IsReadOnly="True">
+                    <DataGridTextColumn Binding="{Binding Display}" Header="{l:T 'Canción'}" Width="*" IsReadOnly="True" />
+                    <DataGridTextColumn Binding="{Binding Info}" Header="{l:T 'Contenido'}" Width="280" IsReadOnly="True" />
+                    <DataGridTemplateColumn Header="{l:T 'Audio'}" Width="210" IsReadOnly="True">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding QualityLabel}" ToolTip="{Binding QualityTip}" TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center" Foreground="{StaticResource Text.Dim}" AutomationProperties.Name="CalidadAudio">
+                                           VerticalAlignment="Center" Foreground="{DynamicResource Text.Dim}" AutomationProperties.Name="CalidadAudio">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsBadAudio}" Value="True">
-                                                    <Setter Property="Foreground" Value="#F06060" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource Text.Bad}" />
                                                     <Setter Property="FontWeight" Value="SemiBold" />
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding IsFairAudio}" Value="True">
-                                                    <Setter Property="Foreground" Value="#E0A040" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource Text.Warn}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -97,14 +79,14 @@
                     <DataGridTemplateColumn Header="" Width="100" IsReadOnly="True">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Button Content="Otro audio…" Click="OnOtherAudio" Style="{StaticResource TbBtn}" Padding="6,1" FontSize="11"
+                                <Button Content="{l:T 'Otro audio…'}" Click="OnOtherAudio" Style="{StaticResource TbBtn}" Padding="6,1" FontSize="{StaticResource T.Note}"
                                         IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                         AutomationProperties.Name="OtroAudio"
-                                        ToolTip="Usar una copia mejor de la misma canción. Al convertir se busca la voz en ella y el karaoke se coloca encima, aunque empiece hasta 30 s antes o después. Tu carpeta de UltraStar no se toca" />
+                                        ToolTip="{l:T 'Usar una copia mejor de la misma canción. Al convertir se busca la voz en ella y el karaoke se coloca encima, aunque empiece hasta 30 s antes o después. Tu carpeta de UltraStar no se toca'}" />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Binding="{Binding Status}" Header="Estado" Width="90" IsReadOnly="True" />
+                    <DataGridTextColumn Binding="{Binding Status}" Header="{l:T 'Estado'}" Width="90" IsReadOnly="True" />
                 </DataGrid.Columns>
             </DataGrid>
         </Border>
@@ -112,65 +94,65 @@
         <!-- 3. Options -->
         <Border Grid.Row="2" Style="{StaticResource Section}">
             <StackPanel>
-                <TextBlock Text="2 · QUÉ HACER CON CADA UNA" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="{l:T 'Qué hacer con cada una'}" Style="{StaticResource SectionTitle}" />
                 <DockPanel Margin="0,0,0,8">
-                    <TextBlock Text="Carpeta de destino:" Foreground="{StaticResource Text.Dim}" VerticalAlignment="Center" DockPanel.Dock="Left" Margin="0,0,8,0" />
-                    <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding BrowseDestCommand}" Style="{StaticResource TbBtn}" Margin="8,0,0,0" AutomationProperties.Name="ElegirDestino" />
+                    <TextBlock Text="{l:T 'Carpeta de destino:'}" Foreground="{DynamicResource Text.Dim}" VerticalAlignment="Center" DockPanel.Dock="Left" Margin="0,0,8,0" />
+                    <Button DockPanel.Dock="Right" Content="{l:T 'Elegir…'}" Command="{Binding BrowseDestCommand}" Style="{StaticResource TbBtn}" Margin="8,0,0,0" AutomationProperties.Name="ElegirDestino" />
                     <TextBox Text="{Binding Destination, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsIdle}" Style="{StaticResource TbTextBox}" VerticalAlignment="Center" AutomationProperties.Name="Destino" />
                 </DockPanel>
                 <TextBlock Text="{Binding DestinationInfo}" Style="{StaticResource Hint}" Margin="0,0,0,8" />
 
                 <WrapPanel>
-                    <CheckBox Content="Generar los instrumentos con la IA" IsChecked="{Binding GenerateInstruments}" Margin="0,0,16,4" Foreground="{StaticResource Text.Fg}"
-                              ToolTip="Separa las pistas y crea batería, bajo, guitarra y teclado. Es lo que tarda: varios minutos por canción." />
-                    <CheckBox Content="Batería"  IsChecked="{Binding Drums}"  IsEnabled="{Binding GenerateInstruments}" Margin="0,0,10,4" />
-                    <CheckBox Content="Bajo"     IsChecked="{Binding Bass}"   IsEnabled="{Binding GenerateInstruments}" Margin="0,0,10,4" />
-                    <CheckBox Content="Guitarra" IsChecked="{Binding Guitar}" IsEnabled="{Binding GenerateInstruments}" Margin="0,0,10,4" />
-                    <CheckBox Content="Teclado"  IsChecked="{Binding Keys}"   IsEnabled="{Binding GenerateInstruments}" Margin="0,0,16,4" />
-                    <CheckBox Content="Guitarra arcade" IsChecked="{Binding GuitarFill}" IsEnabled="{Binding GenerateInstruments}" Margin="0,0,16,4"
-                              ToolTip="Cuando la guitarra calla, la parte toca lo que suene (teclado u otros): charts más divertidos de tocar" />
+                    <CheckBox Content="{l:T 'Generar los instrumentos con la IA'}" IsChecked="{Binding GenerateInstruments}" Margin="0,0,16,4" Foreground="{DynamicResource Text.Fg}"
+                              ToolTip="{l:T 'Separa las pistas y crea batería, bajo, guitarra y teclado. Es lo que tarda: varios minutos por canción.'}" />
+                    <CheckBox Content="{l:T 'Batería'}"  IsChecked="{Binding Drums}"  IsEnabled="{Binding GenerateInstruments}" Margin="0,0,10,4" />
+                    <CheckBox Content="{l:T 'Bajo'}"     IsChecked="{Binding Bass}"   IsEnabled="{Binding GenerateInstruments}" Margin="0,0,10,4" />
+                    <CheckBox Content="{l:T 'Guitarra'}" IsChecked="{Binding Guitar}" IsEnabled="{Binding GenerateInstruments}" Margin="0,0,10,4" />
+                    <CheckBox Content="{l:T 'Teclado'}"  IsChecked="{Binding Keys}"   IsEnabled="{Binding GenerateInstruments}" Margin="0,0,16,4" />
+                    <CheckBox Content="{l:T 'Guitarra arcade'}" IsChecked="{Binding GuitarFill}" IsEnabled="{Binding GenerateInstruments}" Margin="0,0,16,4"
+                              ToolTip="{l:T 'Cuando la guitarra calla, la parte toca lo que suene (teclado u otros): charts más divertidos de tocar'}" />
                     <StackPanel Orientation="Horizontal" Margin="0,0,16,4" IsEnabled="{Binding GenerateInstruments}">
-                        <TextBlock Text="Batería con:" Foreground="{StaticResource Text.Dim}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="{l:T 'Batería con:'}" Foreground="{DynamicResource Text.Dim}" VerticalAlignment="Center" Margin="0,0,6,0" />
                         <ComboBox ItemsSource="{Binding DrumEngineOptions}" SelectedValue="{Binding DrumEngine}" SelectedValuePath="Key" DisplayMemberPath="Label"
                                   Style="{StaticResource TbCombo}" MinWidth="200" AutomationProperties.Name="MotorBateria"
-                                  ToolTip="La misma opción que en el generador" />
+                                  ToolTip="{l:T 'La misma opción que en el generador'}" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,16,4" IsEnabled="{Binding GenerateInstruments}">
-                        <TextBlock Text="Bajo con:" Foreground="{StaticResource Text.Dim}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="{l:T 'Bajo con:'}" Foreground="{DynamicResource Text.Dim}" VerticalAlignment="Center" Margin="0,0,6,0" />
                         <ComboBox ItemsSource="{Binding BassEngineOptions}" SelectedValue="{Binding BassEngine}" SelectedValuePath="Key" DisplayMemberPath="Label"
                                   Style="{StaticResource TbCombo}" MinWidth="220" AutomationProperties.Name="MotorBajo"
-                                  ToolTip="La misma opción que en el generador" />
+                                  ToolTip="{l:T 'La misma opción que en el generador'}" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,16,4" IsEnabled="{Binding GenerateInstruments}">
-                        <TextBlock Text="Guitarra con:" Foreground="{StaticResource Text.Dim}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="{l:T 'Guitarra con:'}" Foreground="{DynamicResource Text.Dim}" VerticalAlignment="Center" Margin="0,0,6,0" />
                         <ComboBox ItemsSource="{Binding GuitarEngineOptions}" SelectedValue="{Binding GuitarEngine}" SelectedValuePath="Key" DisplayMemberPath="Label"
                                   Style="{StaticResource TbCombo}" MinWidth="220" AutomationProperties.Name="MotorGuitarra"
-                                  ToolTip="La misma opción que en el generador. Fretformer 3 la primera vez descarga ≈ 700 MB por instrumento (o usa los de Autochart si está instalado; necesita Node.js); modelos de uso no comercial" />
+                                  ToolTip="{l:T 'La misma opción que en el generador. Fretformer 3 la primera vez descarga ≈ 700 MB por instrumento (o usa los de Autochart si está instalado; necesita Node.js); modelos de uso no comercial'}" />
                     </StackPanel>
                 </WrapPanel>
                 <WrapPanel Margin="0,2,0,0">
-                    <CheckBox Content="Rejilla que sigue el pulso del audio" IsChecked="{Binding BeatGrid}" Margin="0,0,16,4"
+                    <CheckBox Content="{l:T 'Rejilla que sigue el pulso del audio'}" IsChecked="{Binding BeatGrid}" Margin="0,0,16,4"
                               AutomationProperties.Name="BeatGrid"
-                              ToolTip="Beat This! escucha cada tiempo y dónde empieza cada compás, y el mapa de tempo los sigue aunque la canción acelere o frene. El BPM del karaoke es solo una unidad de tiempo para la letra: con él solo un 5–8 % de los compases caen en su sitio, con el pulso del audio un 79 %. La voz del karaoke queda exactamente igual (se coloca por tiempo)" />
-                    <CheckBox Content="Ajustar la voz al audio" IsChecked="{Binding SyncVoice}" Margin="0,0,16,4"
+                              ToolTip="{l:T 'Beat This! escucha cada tiempo y dónde empieza cada compás, y el mapa de tempo los sigue aunque la canción acelere o frene. El BPM del karaoke es solo una unidad de tiempo para la letra: con él solo un 5–8 % de los compases caen en su sitio, con el pulso del audio un 79 %. La voz del karaoke queda exactamente igual (se coloca por tiempo)'}" />
+                    <CheckBox Content="{l:T 'Ajustar la voz al audio'}" IsChecked="{Binding SyncVoice}" Margin="0,0,16,4"
                               AutomationProperties.Name="AjustarVoz"
-                              ToolTip="Separa la voz, la compara con las notas del karaoke y las mueve si van adelantadas o atrasadas 30 ms o más. Avisa si el audio es otra versión o no es la canción. Suma de medio minuto a unos minutos por canción, según lo ocupada que esté la tarjeta gráfica, y necesita el motor de IA" />
-                    <CheckBox Content="Star Power y fills" IsChecked="{Binding StarPower}" Margin="0,0,16,4"
-                              ToolTip="Frases de Star Power en todas las partes, fills de batería y overdrive de voz (las notas doradas del karaoke mandan)" />
-                    <CheckBox Content="Saltar las que ya estén en el destino" IsChecked="{Binding SkipExisting}" Margin="0,0,16,4"
-                              ToolTip="Así puedes parar y continuar otro día sin repetir trabajo" />
-                    <CheckBox Content="Copiar la carátula" IsChecked="{Binding CopyCover}" Margin="0,0,16,4" />
-                    <CheckBox Content="Copiar el vídeo" IsChecked="{Binding CopyVideo}" Margin="0,0,16,4"
-                              ToolTip="Los vídeos de UltraStar ocupan mucho; YARG no los necesita" />
-                    <CheckBox Content="Guardar las pistas separadas" IsChecked="{Binding KeepWorkFiles}" Margin="0,0,16,4"
-                              ToolTip="Deja la carpeta _trabajo con los stems de cada canción (cientos de MB por canción)" />
+                              ToolTip="{l:T 'Separa la voz, la compara con las notas del karaoke y las mueve si van adelantadas o atrasadas 30 ms o más. Avisa si el audio es otra versión o no es la canción. Suma de medio minuto a unos minutos por canción, según lo ocupada que esté la tarjeta gráfica, y necesita el motor de IA'}" />
+                    <CheckBox Content="{l:T 'Star Power y fills'}" IsChecked="{Binding StarPower}" Margin="0,0,16,4"
+                              ToolTip="{l:T 'Frases de Star Power en todas las partes, fills de batería y overdrive de voz (las notas doradas del karaoke mandan)'}" />
+                    <CheckBox Content="{l:T 'Saltar las que ya estén en el destino'}" IsChecked="{Binding SkipExisting}" Margin="0,0,16,4"
+                              ToolTip="{l:T 'Así puedes parar y continuar otro día sin repetir trabajo'}" />
+                    <CheckBox Content="{l:T 'Copiar la carátula'}" IsChecked="{Binding CopyCover}" Margin="0,0,16,4" />
+                    <CheckBox Content="{l:T 'Copiar el vídeo'}" IsChecked="{Binding CopyVideo}" Margin="0,0,16,4"
+                              ToolTip="{l:T 'Los vídeos de UltraStar ocupan mucho; YARG no los necesita'}" />
+                    <CheckBox Content="{l:T 'Guardar las pistas separadas'}" IsChecked="{Binding KeepWorkFiles}" Margin="0,0,16,4"
+                              ToolTip="{l:T 'Deja la carpeta _trabajo con los stems de cada canción (cientos de MB por canción)'}" />
                 </WrapPanel>
                 <DockPanel Margin="0,4,0,0">
-                    <TextBlock Text="Charter:" Foreground="{StaticResource Text.Dim}" VerticalAlignment="Center" DockPanel.Dock="Left" Margin="0,0,8,0" />
+                    <TextBlock Text="{l:T 'Charter:'}" Foreground="{DynamicResource Text.Dim}" VerticalAlignment="Center" DockPanel.Dock="Left" Margin="0,0,8,0" />
                     <TextBox Text="{Binding Charter, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TbTextBox}" Width="220" HorizontalAlignment="Left" AutomationProperties.Name="Charter" />
                 </DockPanel>
                 <TextBlock Text="{Binding TimeHint}" Style="{StaticResource Hint}" Margin="0,8,0,0" />
-                <TextBlock Text="{Binding EnvStatus}" FontSize="11" Foreground="#FFC832" Margin="0,4,0,0" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding EnvStatus}" FontSize="{StaticResource T.Note}" Foreground="{DynamicResource Text.Warn}" Margin="0,4,0,0" TextWrapping="Wrap" />
             </StackPanel>
         </Border>
 
@@ -179,32 +161,32 @@
             <StackPanel>
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button Command="{Binding CancelCommand}" Style="{StaticResource TbBtn}" MinWidth="90" Margin="0,0,6,0" Content="Parar"
+                        <Button Command="{Binding CancelCommand}" Style="{StaticResource TbBtn}" MinWidth="90" Margin="0,0,6,0" Content="{l:T 'Parar'}"
                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Parar" />
-                        <Button Content="Abrir el destino" Command="{Binding OpenDestCommand}" Style="{StaticResource TbBtn}" Margin="0,0,6,0" />
-                        <Button Content="Cerrar" Click="OnClose" Style="{StaticResource TbBtn}" MinWidth="90" Margin="0,0,6,0" />
+                        <Button Content="{l:T 'Abrir el destino'}" Command="{Binding OpenDestCommand}" Style="{StaticResource TbBtn}" Margin="0,0,6,0" />
+                        <Button Content="{l:T 'Cerrar'}" Click="OnClose" Style="{StaticResource TbBtn}" MinWidth="90" Margin="0,0,6,0" />
                         <Button Command="{Binding StartCommand}" Style="{StaticResource BigBtn}" MinWidth="170" AutomationProperties.Name="Convertir">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE768;" Style="{StaticResource IconText}" />
-                                <TextBlock Text="Convertir todas" />
+                                <TextBlock Text="{l:T 'Convertir todas'}" />
                             </StackPanel>
                         </Button>
                     </StackPanel>
                     <StackPanel>
-                        <TextBlock Text="{Binding CurrentSong}" Foreground="{StaticResource Text.Fg}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding CurrentSong}" Foreground="{DynamicResource Text.Fg}" FontSize="{StaticResource T.Note}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding Stage}" Style="{StaticResource Hint}" />
-                        <TextBlock Text="{Binding Eta}" FontSize="11" Foreground="#7FE0A0" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Eta}" FontSize="{StaticResource T.Note}" Foreground="{DynamicResource Text.Ok}" TextWrapping="Wrap" />
                     </StackPanel>
                 </DockPanel>
 
                 <ProgressBar Value="{Binding SongProgress, Mode=OneWay}" Maximum="100" Height="6" Margin="0,8,0,0" />
                 <ProgressBar Value="{Binding TotalProgress, Mode=OneWay}" Maximum="100" Height="10" Margin="0,4,0,0"
-                             Foreground="{StaticResource Accent.Soft}" ToolTip="Progreso de toda la lista" />
+                             Foreground="{DynamicResource Accent.Soft}" ToolTip="{l:T 'Progreso de toda la lista'}" />
 
-                <Expander Header="Registro" Margin="0,8,0,0" Foreground="{StaticResource Text.Dim}">
+                <Expander Header="{l:T 'Registro'}" Margin="0,8,0,0" Foreground="{DynamicResource Text.Dim}">
                     <ScrollViewer Height="120" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
-                        <TextBox Text="{Binding Log, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="11"
-                                 Background="Transparent" BorderThickness="0" Foreground="{StaticResource Text.Dim}"
+                        <TextBox Text="{Binding Log, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="{StaticResource T.Note}"
+                                 Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text.Dim}"
                                  TextWrapping="Wrap" AutomationProperties.Name="Registro" />
                     </ScrollViewer>
                 </Expander>

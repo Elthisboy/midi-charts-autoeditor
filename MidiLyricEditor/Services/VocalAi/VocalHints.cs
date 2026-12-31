@@ -46,7 +46,11 @@ public static partial class VocalHints
         return 12 * (int.Parse(m.Groups[3].Value) + 1) + ((pc + 12) % 12);
     }
 
-    public static string NoteName(int midi) => $"{Names[midi % 12]}{midi / 12 - 1}";
+    private static readonly string[] NamesEn = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+
+    /// <summary>As it is shown; what goes to hints.py is always written in Spanish.</summary>
+    public static string NoteName(int midi) => $"{(L.IsEnglish ? NamesEn : Names)[midi % 12]}{midi / 12 - 1}";
+    private static string EngineNote(int midi) => $"{Names[midi % 12]}{midi / 12 - 1}";
 
     /// <summary>«Sol2-Do4», «sol2 a do4», «G2 - C4» or a voice type → (lo, hi); null when it is not understood.</summary>
     public static (int Lo, int Hi)? ParseRange(string? text)
@@ -54,7 +58,7 @@ public static partial class VocalHints
         if (string.IsNullOrWhiteSpace(text)) return null;
         var t = Plain(text);
         foreach (var (name, lo, hi) in VoiceTypes)
-            if (Plain(name) == t || (name == "Mezzosoprano" && t == "mezzo")) return (lo, hi);
+            if (Plain(name) == t || Plain(L.T(name)) == t || (name == "Mezzosoprano" && t == "mezzo")) return (lo, hi);
         t = t.Replace(" a ", "-").Replace(" to ", "-").Replace('–', '-').Replace('—', '-');
         var parts = Regex.Split(t, @"\s*-\s*(?=\D)|\s+(?=\D)").Where(p => p.Length > 0).ToArray();
         if (parts.Length != 2) return null;
@@ -67,17 +71,17 @@ public static partial class VocalHints
     /// <summary>What the range box means, for the line under it.</summary>
     public static string DescribeRange(string? text)
     {
-        if (string.IsNullOrWhiteSpace(text)) return "Sin indicar: la IA decide la octava sola.";
+        if (string.IsNullOrWhiteSpace(text)) return L.T("Sin indicar: la IA decide la octava sola.");
         return ParseRange(text) is { } r
-            ? $"Entre {NoteName(r.Lo)} y {NoteName(r.Hi)}: las notas que se salgan una octava se corrigen."
-            : "No lo entiendo: elige un tipo de voz o escribe dos notas, como Sol2-Do4 (Do4 = do central).";
+            ? L.F($"Entre {NoteName(r.Lo)} y {NoteName(r.Hi)}: las notas que se salgan una octava se corrigen.")
+            : L.T("No lo entiendo: elige un tipo de voz o escribe dos notas, como Sol2-Do4 (Do4 = do central).");
     }
 
     /// <summary>The // lines hints.py reads; empty when nothing is set.</summary>
     public static string Lines(string? range, string? v2, string? v3)
     {
         var sb = new StringBuilder();
-        if (ParseRange(range) is { } r) sb.AppendLine($"// rango: {NoteName(r.Lo)}-{NoteName(r.Hi)}");
+        if (ParseRange(range) is { } r) sb.AppendLine($"// rango: {EngineNote(r.Lo)}-{EngineNote(r.Hi)}");
         if (v2 is "arriba" or "abajo") sb.AppendLine($"// V2: {v2}");
         if (v3 is "arriba" or "abajo") sb.AppendLine($"// V3: {v3}");
         return sb.ToString();

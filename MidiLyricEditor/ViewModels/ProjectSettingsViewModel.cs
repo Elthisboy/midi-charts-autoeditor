@@ -66,10 +66,10 @@ public sealed class ProjectSettingsViewModel : INotifyPropertyChanged
     public ICommand LengthCommand { get; }
 
     public bool IsNew { get; }
-    public string FolderInfo => _folder is null ? "No hay ninguna canción abierta." : (IsNew ? "Se creará " : "Archivo: ") + Path.Combine(_folder, "song.ini");
+    public string FolderInfo => _folder is null ? L.T("No hay ninguna canción abierta.") : (IsNew ? L.T("Se creará ") : L.T("Archivo: ")) + Path.Combine(_folder, "song.ini");
     public List<KeyValuePair<int, string>> DiffLevels { get; } =
     [
-        new(-1, "Sin pista / ?"), new(0, "0"), new(1, "1"), new(2, "2"), new(3, "3"), new(4, "4"), new(5, "5"), new(6, "6 · Máxima"),
+        new(-1, L.T("Sin pista / ?")), new(0, "0"), new(1, "1"), new(2, "2"), new(3, "3"), new(4, "4"), new(5, "5"), new(6, L.T("6 · Máxima")),
     ];
 
     public string Name { get => _name; set { _name = value; OnPropertyChanged(); } }
@@ -105,7 +105,7 @@ public sealed class ProjectSettingsViewModel : INotifyPropertyChanged
                 "diff_band", "diff_vocals", "diff_vocals_harm", "diff_guitar", "diff_bass", "diff_drums", "diff_keys", "pro_drums",
             };
             var rest = _ini.Entries.Where(e => !known.Contains(e.Key)).Select(e => $"{e.Key} = {e.Value}").ToList();
-            return rest.Count == 0 ? "" : "Otras claves (se conservan): " + string.Join(" · ", rest);
+            return rest.Count == 0 ? "" : L.X("Otras claves (se conservan): {0}", string.Join(" · ", rest));
         }
     }
 
@@ -129,15 +129,15 @@ public sealed class ProjectSettingsViewModel : INotifyPropertyChanged
         }
         var rated = new[] { DiffVocals, DiffGuitar, DiffBass, DiffDrums, DiffKeys }.Where(d => d >= 0).ToList();
         DiffBand = rated.Count > 0 ? (int)Math.Round(rated.Average()) : -1;
-        Status = "Dificultades estimadas por la densidad de notas de cada pista (Expert).";
+        Status = L.T("Dificultades estimadas por la densidad de notas de cada pista (Expert).");
     }
 
     private void ComputeLength()
     {
         var len = SongExporter.SongLengthMs(_folder);
-        if (len is null) { Status = "No se pudo leer la duración del audio (¿.opus sin convertir?)."; return; }
+        if (len is null) { Status = L.T("No se pudo leer la duración del audio (¿.opus sin convertir?)."); return; }
         SongLength = len.Value.ToString();
-        Status = $"Duración del audio: {TimeSpan.FromMilliseconds(len.Value):m\\:ss}.";
+        Status = L.F($"Duración del audio: {TimeSpan.FromMilliseconds(len.Value):m\\:ss}.");
     }
 
     private void Save()
@@ -168,13 +168,13 @@ public sealed class ProjectSettingsViewModel : INotifyPropertyChanged
             if (_proDrums || _ini.Get("pro_drums") is not null) _ini.Set("pro_drums", _proDrums ? "True" : "False");
             var path = Path.Combine(_folder, "song.ini");
             _ini.Save(path);
-            _main.Notify($"song.ini guardado en {_folder}.", ToastKind.Success);
+            _main.Notify(L.F($"song.ini guardado en {_folder}."), ToastKind.Success);
             AppLog.Write("song.ini saved: " + path);
             Saved?.Invoke();
         }
         catch (Exception ex)
         {
-            Status = "No se pudo guardar: " + ex.Message;
+            Status = L.X("No se pudo guardar: {0}", ex.Message);
             AppLog.Error("song.ini save", ex);
         }
     }

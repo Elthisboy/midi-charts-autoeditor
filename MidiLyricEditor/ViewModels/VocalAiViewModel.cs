@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using MidiLyricEditor.Models;
 using MidiLyricEditor.Services;
 using MidiLyricEditor.Services.VocalAi;
@@ -31,7 +32,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     private bool _isInstalling;
     private bool _isChecking;
     private bool _envReady;
-    private string _envStatus = "Comprobando el entorno…";
+    private string _envStatus = L.T("Comprobando el entorno…");
     private string _stageText = "";
     private double _progress;
     private readonly StringBuilder _log = new();
@@ -62,6 +63,12 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
         ImportCommand   = new RelayCommand(Import, () => HasResult && !IsBusy);
         OpenFolderCommand = new RelayCommand(OpenFolder, () => _workDir is not null && Directory.Exists(_workDir));
         SwapSingersCommand = new RelayCommand(SwapSingers, () => HasSingersResult && !IsBusy);
+        ToggleReviewCommand = new RelayCommand(() => { _reviewing = !_reviewing; OnPropertyChanged(nameof(ShowSingerLines)); });
+        NameTheRestCommand = new RelayCommand(NameTheRest, () => HasSingersResult && !IsBusy && SamplesOf(1) >= SingerSamples.Needed && SamplesOf(2) >= SingerSamples.Needed);
+        KaraokeCluesCommand = new RelayCommand(() => KaraokeCluesRequested?.Invoke(), () => HasSingersResult && !IsBusy);
+        PasteCluesCommand = new RelayCommand(() => PasteCluesRequested?.Invoke(), () => HasSingersResult && !IsBusy);
+        SearchCluesCommand = new RelayCommand(() => SearchCluesRequested?.Invoke(CluesSearchUrl), () => HasSingersResult && _main.SongTitle.Length > 0);
+        ResetSingersCommand = new RelayCommand(ResetSingers, () => HasSingersResult && !IsBusy && SingerLines.Any(l => l.IsConfirmed || l.IsChanged));
 
         // A previous run left its lyrics next to the song, or the song folder has a lyrics.txt: start from them
         // (unless the chart's own lyrics are in use).
@@ -115,6 +122,9 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
         _hintV2 = o.HintV2 ?? "";
         _hintV3 = o.HintV3 ?? "";
         _savedSingers = o.Singers;
+        _savedConfirmed = o.SingersConfirmed;
+        _savedSwapped = o.SingersSwapped;
+        _savedClues = o.SingersFromClues ?? [];
         _savedTicks = o.ResultTicks;
         if (!_useChartTiming && _workDir is not null && File.Exists(Path.Combine(_workDir, "lyrics.txt")))
             try { _lyricsText = File.ReadAllText(Path.Combine(_workDir, "lyrics.txt")); } catch { /* ignore */ }
@@ -122,6 +132,9 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
 
     private readonly bool _interactive;
     private Dictionary<string, int> _savedSingers = [];
+    private List<int> _savedConfirmed = [];
+    private bool? _savedSwapped;
+    private Dictionary<string, int> _savedClues = [];
     private long _savedTicks;
 
     /// <summary>Writes the current choices next to the song (called on generate, import and close).</summary>
@@ -137,6 +150,9 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
             GuideTones = _guideTones,
             HintRange = HintRange, HintV2 = _hintV2, HintV3 = _hintV3,
             Singers = _result?.Singers?.Lines is { } l ? new Dictionary<string, int>(l) : [],
+            SingersConfirmed = _result?.Singers?.Confirmed.Order().ToList() ?? [],
+            SingersSwapped = _result?.Singers?.Swapped,
+            SingersFromClues = _result?.Singers?.FromClues ?? [],
             ResultTicks = ticks,
         }.Save(_workDir);
     }
@@ -154,9 +170,9 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
             if (Norm(File.ReadAllText(txt)) != Norm(_lyricsText)) return;
             var r = VocalAiResult.Load(json);
             var when = File.GetLastWriteTime(json);
-            if (_savedSingers.Count > 0 && _savedTicks == File.GetLastWriteTimeUtc(json).Ticks) r.RestoreSingers(_savedSingers);
+            if (_savedSingers.Count > 0 && _savedTicks == File.GetLastWriteTimeUtc(json).Ticks) r.RestoreSingers(_savedSingers, _savedSwapped, _savedConfirmed, _savedClues);
             UseResult(r);
-            StageText = $"Resultado anterior ({when:dd/MM HH:mm}) con esta misma letra: revísalo abajo e impórtalo, o vuelve a generar.";
+            StageText = L.F($"Resultado anterior ({when:dd/MM HH:mm}) con esta misma letra: revísalo abajo e impórtalo, o vuelve a generar.");
         }
         catch (Exception ex) { AppLog.Write("vocalai: previous result: " + ex.Message); }
     }
@@ -224,7 +240,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
 
     public bool HasChartLyrics => _chart is not null;
     public string ChartLyricsInfo => _chart is null ? "" :
-        $"notes.chart con {_chart.LyricSyllables.Count} sílabas ya colocadas en el tiempo ({_chart.LyricLines.Count} frases).";
+        L.F($"notes.chart con {_chart.LyricSyllables.Count} sílabas ya colocadas en el tiempo ({_chart.LyricLines.Count} frases).");
 
     /// <summary>true: keep the .chart syllable times and only detect the pitch; false: align the text below.</summary>
     public bool UseChartTiming
@@ -253,11 +269,11 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
 
     public bool HasAudio => _audio is not null;
     public string AudioInfo => _audio is null
-        ? "No hay audio cargado: carga la canción (Audio → Cargar) antes de generar."
+        ? L.T("No hay audio cargado: carga la canción (Audio → Cargar) antes de generar.")
         : _audio.Value.IsVocals
-            ? $"Pista de voz: {Path.GetFileName(_audio.Value.Path)} — se usa directamente."
-            : $"Sin pista de voz con sonido: la voz se separará de {Path.GetFileName(_audio.Value.Path)} con Demucs (unos 10–20 s más con GPU).";
-    public string WorkDirInfo => _workDir is null ? "" : $"Archivos generados en: {_workDir}";
+            ? L.F($"Pista de voz: {Path.GetFileName(_audio.Value.Path)} — se usa directamente.")
+            : L.F($"Sin pista de voz con sonido: la voz se separará de {Path.GetFileName(_audio.Value.Path)} con Demucs (unos 10–20 s más con GPU).");
+    public string WorkDirInfo => _workDir is null ? "" : L.F($"Archivos generados en: {_workDir}");
 
     // ── lyrics ────────────────────────────────────────────────────────
 
@@ -280,11 +296,11 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     }
     public int LineCount => _lyricsText.Split('\n').Count(l => l.Trim().Length > 0 && !l.TrimStart().StartsWith("//"));
     public string LyricsHint => _useChartTiming
-        ? "Letra y tiempos del .chart: solo se detecta el tono de cada sílaba (desmarca la casilla para alinear otra letra)."
+        ? L.T("Letra y tiempos del .chart: solo se detecta el tono de cada sílaba (desmarca la casilla para alinear otra letra).")
         : LineCount == 0
-            ? "Pega la letra: una línea por frase (cada línea será una frase del juego)."
-            : $"{LineCount} frases. Guiones manuales separan sílabas («can-tan-do»). Pasa el ratón por «Marcas» para ver cómo indicar coros y duetos.";
-    public string MarksHelp => """
+            ? L.T("Pega la letra: una línea por frase (cada línea será una frase del juego).")
+            : L.F($"{LineCount} frases. Guiones manuales separan sílabas («can-tan-do»). Pasa el ratón por «Marcas» para ver cómo indicar coros y duetos.");
+    public string MarksHelp => L.T("""
         Marcas (valen con coros y con duetos: la «otra voz» es V2):
         (texto) = solo la otra voz
         [texto] = las dos a la vez, cada una con su nota
@@ -293,16 +309,16 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
         «V1:» / «V2:» al inicio de la línea = quién la canta
         «V1+V2:» = toda la línea a dos voces
         Se pueden anidar. Las líneas que empiezan por // se ignoran.
-        """;
+        """);
 
     public IReadOnlyList<KeyValuePair<VocalArrangement, string>> ArrangementOptions { get; } =
     [
-        new(VocalArrangement.Auto, "Automático"),
-        new(VocalArrangement.Solo, "Solo la voz principal"),
-        new(VocalArrangement.Coros, "Un cantante + coros (V2)"),
-        new(VocalArrangement.DuetAlt, "Dueto alternado: se turnan (V1 / V2)"),
-        new(VocalArrangement.DuetHarm, "Dueto armonizado: a la vez (V2)"),
-        new(VocalArrangement.Trio, "Tres voces a la vez (V2 aguda, V3 grave)"),
+        new(VocalArrangement.Auto, L.T("Automático")),
+        new(VocalArrangement.Solo, L.T("Solo la voz principal")),
+        new(VocalArrangement.Coros, L.T("Un cantante + coros (V2)")),
+        new(VocalArrangement.DuetAlt, L.T("Dueto alternado: se turnan (V1 / V2)")),
+        new(VocalArrangement.DuetHarm, L.T("Dueto armonizado: a la vez (V2)")),
+        new(VocalArrangement.Trio, L.T("Tres voces a la vez (V2 aguda, V3 grave)")),
     ];
 
     // ── hints for the AI (tools/vocalai/hints.py) ─────────────────────
@@ -313,8 +329,8 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
 
     /// <summary>The range box: nothing, a voice type, or «Notas exactas…» (then <see cref="RangeNotes"/>).</summary>
     public IReadOnlyList<KeyValuePair<string, string>> RangeOptions { get; } =
-        [new("", "Sin indicar"), .. VocalHints.VoiceTypes.Select(v => new KeyValuePair<string, string>(v.Name, $"{v.Name} ({VocalHints.NoteName(v.Lo)}–{VocalHints.NoteName(v.Hi)})")),
-         new(ExactNotes, "Notas exactas…")];
+        [new("", L.T("Sin indicar")), .. VocalHints.VoiceTypes.Select(v => new KeyValuePair<string, string>(v.Name, $"{L.T(v.Name)} ({VocalHints.NoteName(v.Lo)}–{VocalHints.NoteName(v.Hi)})")),
+         new(ExactNotes, L.T("Notas exactas…"))];
 
     private string _rangeNotes = "";
 
@@ -346,14 +362,14 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     public string HintRange => _hintRange.Trim();
 
     public string RangeHint => IsExactRange && _rangeNotes.Trim().Length == 0
-        ? "Escribe dos notas, como Sol2-Do4 (Do4 = do central)."
+        ? L.T("Escribe dos notas, como Sol2-Do4 (Do4 = do central).")
         : VocalHints.DescribeRange(HintRange);
 
     public IReadOnlyList<KeyValuePair<string, string>> SideOptions { get; } =
     [
-        new("", "Sin indicar"),
-        new("arriba", "Por encima de la melodía"),
-        new("abajo", "Por debajo de la melodía"),
+        new("", L.T("Sin indicar")),
+        new("arriba", L.T("Por encima de la melodía")),
+        new("abajo", L.T("Por debajo de la melodía")),
     ];
 
     public string HintV2 { get => _hintV2; set { _hintV2 = value ?? ""; OnPropertyChanged(); } }
@@ -364,7 +380,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<KeyValuePair<int, string>> ParenOptions { get; } =
     [
-        new(0, "Automático (V2; V3 si ya hay dos voces)"),
+        new(0, L.T("Automático (V2; V3 si ya hay dos voces)")),
         new(2, "V2"),
         new(3, "V3"),
     ];
@@ -378,11 +394,11 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
             if (LrcFile.LooksLikeLrc(text))
             {
                 text = LrcFile.ToPlainLyrics(text);
-                AppendLog("Letra leída de un .lrc: se han quitado los tiempos.");
+                AppendLog(L.T("Letra leída de un .lrc: se han quitado los tiempos."));
             }
             LyricsText = text;
         }
-        catch (Exception ex) { AppendLog("No se pudo leer la letra: " + ex.Message); }
+        catch (Exception ex) { AppendLog(L.X("No se pudo leer la letra: {0}", ex.Message)); }
     }
 
     public bool IsEnglish { get => _lang == "en"; set { if (value && _lang != "en") { _lang = "en"; _langManual = true; LangChanged(); } } }
@@ -393,15 +409,15 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(IsEnglish)); OnPropertyChanged(nameof(IsSpanish)); OnPropertyChanged(nameof(LangHint));
         RecheckLyrics();
     }
-    public string LangHint => _langManual ? "elegido a mano" : LyricsCheck.DetectLanguage(_lyricsText) is null ? "" : "detectado de la letra";
+    public string LangHint => _langManual ? L.T("elegido a mano") : LyricsCheck.DetectLanguage(_lyricsText) is null ? "" : L.T("detectado de la letra");
 
     // ── lyric help ────────────────────────────────────────────────────
 
     public ObservableCollection<LyricIssue> LyricIssues { get; } = [];
     public bool HasLyricIssues => LyricIssues.Count > 0;
     public bool HasHeaders => LyricIssues.Any(i => i.Kind == LyricIssueKind.Header);
-    public string LyricIssuesTitle => LyricIssues.Count == 1 ? "1 cosa que revisar en la letra (clic para ir a la línea):"
-                                                             : $"{LyricIssues.Count} cosas que revisar en la letra (clic para ir a la línea):";
+    public string LyricIssuesTitle => LyricIssues.Count == 1 ? L.T("1 cosa que revisar en la letra (clic para ir a la línea):")
+                                                             : L.F($"{LyricIssues.Count} cosas que revisar en la letra (clic para ir a la línea):");
     public ICommand StripHeadersCommand { get; }
     public ICommand GoToIssueCommand { get; }
     /// <summary>The view selects this 0-based line of the lyrics box.</summary>
@@ -433,9 +449,9 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     public bool CanFixLyrics => _fixPreview?.Changed == true;
     public bool CanUndoFix => _beforeFix is not null;
     public string FixLyricsTip => _fixPreview is not { Changed: true } p
-        ? "Nada que arreglar."
-        : (_lang == "es" ? "Español: " : "Inglés: ") + $"{p.Changes.Count} cambio{(p.Changes.Count == 1 ? "" : "s")}\n"
-          + (p.Singers.Count >= 2 ? $"Dueto: A (V1) = {p.Singers[0].Name}, B (V2) = {p.Singers[1].Name}\n" : "")
+        ? L.T("Nada que arreglar.")
+        : L.X("{0}{1} cambio{2}\n", _lang == "es" ? L.T("Español: ") : L.T("Inglés: "), p.Changes.Count, p.Changes.Count == 1 ? "" : "s")
+          + (p.Singers.Count >= 2 ? L.F($"Dueto: A (V1) = {p.Singers[0].Name}, B (V2) = {p.Singers[1].Name}\n") : "")
           + string.Join("\n", p.Changes.Take(14).Select(c => c.Label)) + (p.Changes.Count > 14 ? "\n…" : "");
 
     /// <summary>Numbers to words in the language of the song, chat spellings, headers and «x2», apostrophes and spaces.</summary>
@@ -446,8 +462,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
         var before = _lyricsText;
         LyricsText = r.Text;
         _beforeFix = before; _fixedText = r.Text;
-        AppendLog($"Letra arreglada ({r.Changes.Count} cambios): " + string.Join("; ", r.Changes.Take(8).Select(c => c.To.Length == 0 ? $"quitado «{c.From}»" : $"«{c.From}» → «{c.To}»"))
-                  + (r.Changes.Count > 8 ? "…" : "") + ".");
+        AppendLog(L.X("Letra arreglada ({0} cambios): {1}{2}.", r.Changes.Count, string.Join("; ", r.Changes.Take(8).Select(c => c.To.Length == 0 ? L.F($"quitado «{c.From}»") : $"«{c.From}» → «{c.To}»")), r.Changes.Count > 8 ? "…" : ""));
         AfterWebSingers(r);
         RecheckLyrics();
     }
@@ -470,7 +485,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     public IReadOnlyList<PreviewNote> PreviewNotes => _preview;
     public double PlayheadMs { get => _playheadMs; private set { _playheadMs = value; OnPropertyChanged(); } }
     public bool IsPreviewPlaying => _main.IsPlaying;
-    public string PlayPreviewLabel => _main.IsPlaying ? "Pausa" : HasSelection ? "Escuchar el tramo" : "Escuchar";
+    public string PlayPreviewLabel => _main.IsPlaying ? L.T("Pausa") : HasSelection ? L.T("Escuchar el tramo") : L.T("Escuchar");
     public ICommand PlayPreviewCommand { get; }
     public ICommand ClearSelectionCommand { get; }
 
@@ -478,8 +493,8 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     public double SelectionEndMs { get => _selEnd; set { _selEnd = value; SelectionChanged(); } }
     public bool HasSelection => _selStart >= 0 && _selEnd > _selStart + 50;
     public string SelectionLabel => HasSelection
-        ? $"Solo el tramo {TimeSpan.FromMilliseconds(_selStart):m\\:ss}–{TimeSpan.FromMilliseconds(_selEnd):m\\:ss} (el resto de la voz no se toca)"
-        : "Solo un tramo (arrástralo en la vista previa)";
+        ? L.F($"Solo el tramo {TimeSpan.FromMilliseconds(_selStart):m\\:ss}–{TimeSpan.FromMilliseconds(_selEnd):m\\:ss} (el resto de la voz no se toca)")
+        : L.T("Solo un tramo (arrástralo en la vista previa)");
     /// <summary>Import only inside the selected span: what is outside keeps its current notes.</summary>
     public bool OnlySelection { get => _onlySelection && HasSelection; set { _onlySelection = value; OnPropertyChanged(); OnPropertyChanged(nameof(ImportPlan)); } }
 
@@ -555,7 +570,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
             var shown = _preview.Where(n => InSpan(n.StartMs)).ToList();
             var parts = shown.GroupBy(n => n.Voice).OrderBy(g => g.Key).Select(g => $"{VoiceConfig.GetShortLabel(g.Key)} {g.Count()}");
             int review = shown.Count(n => n.Review);
-            return string.Join(" · ", parts) + (review > 0 ? $" · {review} para revisar (borde rojo)" : "");
+            return string.Join(" · ", parts) + (review > 0 ? L.F($" · {review} para revisar (borde rojo)") : "");
         }
     }
 
@@ -564,9 +579,9 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     private ImportScope _scope = ImportScope.All;
     public IReadOnlyList<KeyValuePair<ImportScope, string>> ScopeOptions { get; } =
     [
-        new(ImportScope.All, "Todo"),
-        new(ImportScope.Lead, "Solo la voz principal (V0 / V1)"),
-        new(ImportScope.Backing, "Solo coros y armonías (V2 / V3)"),
+        new(ImportScope.All, L.T("Todo")),
+        new(ImportScope.Lead, L.T("Solo la voz principal (V0 / V1)")),
+        new(ImportScope.Backing, L.T("Solo coros y armonías (V2 / V3)")),
     ];
     /// <summary>Which voices the import replaces; the others keep their notes (e.g. regenerate only the coros).</summary>
     public ImportScope Scope { get => _scope; set { _scope = value; OnPropertyChanged(); OnPropertyChanged(nameof(ImportPlan)); } }
@@ -598,7 +613,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     public bool IsV2 { get => _voice == VoiceId.Harmony2; set { if (value) Voice = VoiceId.Harmony2; else OnPropertyChanged(); } }
     public bool IsV3 { get => _voice == VoiceId.Harmony3; set { if (value) Voice = VoiceId.Harmony3; else OnPropertyChanged(); } }
     public bool Replace { get => _replace; set { _replace = value; OnPropertyChanged(); } }
-    public string ReplaceLabel => $"Reemplazar las notas que ya tiene {VoiceConfig.GetShortLabel(_voice)} ({_main.NotesOf(_voice).Count})";
+    public string ReplaceLabel => L.F($"Reemplazar las notas que ya tiene {VoiceConfig.GetShortLabel(_voice)} ({_main.NotesOf(_voice).Count})");
 
     // ── harmony (backing vocals) ──────────────────────────────────────
 
@@ -640,12 +655,12 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     public bool IsArrTrio { get => _arrangement == VocalArrangement.Trio; set { if (value) Arrangement = VocalArrangement.Trio; else OnPropertyChanged(); } }
     public string ArrangementHint => _arrangement switch
     {
-        VocalArrangement.Solo => "Solo la voz principal → V0 (+ copia en V1). Las palabras marcadas en la letra van igualmente a V2 / V3.",
-        VocalArrangement.Coros => "Un cantante → V0 / V1; los coros → V2 con su propio tono (análisis polifónico): las sílabas de la principal donde los coros cantan con ella, y notas sin letra donde cantan otra cosa. Con las marcas mandas tú: [ ] = principal y coros a la vez, { } = los coros cantan encima, ( ) = solo los coros.",
-        VocalArrangement.DuetAlt => "Dos cantantes: V0 = los dos, V1 = cantante A, V2 = cantante B. En la letra, lo normal es A, ( ) = lo canta B (líneas o trozos), [ ] = los dos a la vez, { } = el otro canta esto encima; también «V1:» / «V2:». Cuando uno se suma al otro, su voz va a su pista; coros sin nadie en la principal → V3.",
-        VocalArrangement.DuetHarm => "Dos voces a la vez con notas distintas: V0 / V1 = melodía, V2 = segunda voz (se busca en todas las sílabas; usa [ ] y { } para decirle qué canta).",
-        VocalArrangement.Trio => "Tres voces a la vez: V0 / V1 = melodía, V2 = voz aguda, V3 = voz grave (análisis polifónico de los coros: cada sílaba con la nota de cada voz; donde los coros dicen otra cosa, notas sin letra).",
-        _ => "Un cantante + coros → V2; si detecta dos voces distintas que se turnan, dueto V1 / V2. Elige una opción para forzarlo. Las marcas [ ] { } ( ) de la letra van a V2 en cualquier caso.",
+        VocalArrangement.Solo => L.T("Solo la voz principal → V0 (+ copia en V1). Las palabras marcadas en la letra van igualmente a V2 / V3."),
+        VocalArrangement.Coros => L.T("Un cantante → V0 / V1; los coros → V2 con su propio tono (análisis polifónico): las sílabas de la principal donde los coros cantan con ella, y notas sin letra donde cantan otra cosa. Con las marcas mandas tú: [ ] = principal y coros a la vez, { } = los coros cantan encima, ( ) = solo los coros."),
+        VocalArrangement.DuetAlt => L.T("Dos cantantes: V0 = los dos, V1 = cantante A, V2 = cantante B. En la letra, lo normal es A, ( ) = lo canta B (líneas o trozos), [ ] = los dos a la vez, { } = el otro canta esto encima; también «V1:» / «V2:». Cuando uno se suma al otro, su voz va a su pista; coros sin nadie en la principal → V3."),
+        VocalArrangement.DuetHarm => L.T("Dos voces a la vez con notas distintas: V0 / V1 = melodía, V2 = segunda voz (se busca en todas las sílabas; usa [ ] y { } para decirle qué canta)."),
+        VocalArrangement.Trio => L.T("Tres voces a la vez: V0 / V1 = melodía, V2 = voz aguda, V3 = voz grave (análisis polifónico de los coros: cada sílaba con la nota de cada voz; donde los coros dicen otra cosa, notas sin letra)."),
+        _ => L.T("Un cantante + coros → V2; si detecta dos voces distintas que se turnan, dueto V1 / V2. Elige una opción para forzarlo. Las marcas [ ] { } ( ) de la letra van a V2 en cualquier caso."),
     };
     public bool IsVoices1 { get => _voices == 1; set { if (value) Voices = 1; else OnPropertyChanged(); } }
     public bool IsVoices2 { get => _voices == 2; set { if (value) Voices = 2; else OnPropertyChanged(); } }
@@ -673,9 +688,9 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     public bool HasParenLyrics => _lyricsText.Contains('(') || _result?.ParenCount > 0;
     /// <summary>The parentheses choice only matters outside a duet: there ( ) simply means singer B.</summary>
     public bool ShowParenChoice => HasParenLyrics && _arrangement != VocalArrangement.DuetAlt;
-    public string ParenHint => $"Ahora irían a {VoiceConfig.GetShortLabel(ParenTarget)}" + (_parenVoice == 0
-        ? IsDuetImport ? " (dueto: V1 y V2 son los dos cantantes)."
-          : ParenTarget == VoiceId.Harmony3 ? " (V2 ya tiene notas y se conservan)." : "."
+    public string ParenHint => L.X("Ahora irían a {0}{1}", VoiceConfig.GetShortLabel(ParenTarget), _parenVoice == 0
+        ? IsDuetImport ? L.T(" (dueto: V1 y V2 son los dos cantantes).")
+          : ParenTarget == VoiceId.Harmony3 ? L.T(" (V2 ya tiene notas y se conservan).") : "."
         : ".");
 
     private bool IsDuetImport => HasSingersResult && _splitSingers && _result?.Singers is not null;
@@ -702,14 +717,14 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     }
     public string HarmonyHint => _voices switch
     {
-        1 => "Solo la voz principal → V0. Las palabras entre paréntesis de la letra, si las hay, nunca se quedan en la principal: van a V2 (o a V3 si V2 ya está ocupada).",
-        2 => "Separa la voz principal de los coros (modelo de karaoke, ≈ 1–2 min más) y analiza los coros de forma polifónica. Principal → V0; coros → V2 con su propio tono: mismas sílabas donde cantan juntos, notas sin letra donde cantan otra cosa.",
-        _ => "Separa la principal de los coros y analiza los coros de forma polifónica (≈ 1–2 min más). Principal → V0; voz aguda de los coros → V2; voz grave → V3. Donde los coros cantan otra letra salen notas sin letra: escríbela después o márcala en la letra con ( ), { } o {3: }.",
+        1 => L.T("Solo la voz principal → V0. Las palabras entre paréntesis de la letra, si las hay, nunca se quedan en la principal: van a V2 (o a V3 si V2 ya está ocupada)."),
+        2 => L.T("Separa la voz principal de los coros (modelo de karaoke, ≈ 1–2 min más) y analiza los coros de forma polifónica. Principal → V0; coros → V2 con su propio tono: mismas sílabas donde cantan juntos, notas sin letra donde cantan otra cosa."),
+        _ => L.T("Separa la principal de los coros y analiza los coros de forma polifónica (≈ 1–2 min más). Principal → V0; voz aguda de los coros → V2; voz grave → V3. Donde los coros cantan otra letra salen notas sin letra: escríbela después o márcala en la letra con ( ), { } o {3: }."),
     };
     public bool ReplaceHarmony { get => _replaceHarmony; set { _replaceHarmony = value; OnPropertyChanged(); } }
     public string ReplaceHarmonyLabel => _voices >= 3
-        ? $"Reemplazar las notas que ya tienen V2 ({_main.NotesOf(VoiceId.Harmony2).Count}) y V3 ({_main.NotesOf(VoiceId.Harmony3).Count})"
-        : $"Reemplazar las notas que ya tiene V2 ({_main.NotesOf(VoiceId.Harmony2).Count})";
+        ? L.F($"Reemplazar las notas que ya tienen V2 ({_main.NotesOf(VoiceId.Harmony2).Count}) y V3 ({_main.NotesOf(VoiceId.Harmony3).Count})")
+        : L.F($"Reemplazar las notas que ya tiene V2 ({_main.NotesOf(VoiceId.Harmony2).Count})");
 
     /// <summary>Which voices already have notes that the import will replace (undo brings them back).</summary>
     public string ReplaceInfo
@@ -722,7 +737,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
             if (HasParenLyrics && !targets.Contains(ParenTarget)) targets.Add(ParenTarget);
             var existing = targets.Where(v => _main.NotesOf(v).Count > 0)
                                   .Select(v => $"{VoiceConfig.GetShortLabel(v)} ({_main.NotesOf(v).Count})").ToList();
-            return existing.Count == 0 ? "" : "Al importar se reemplazan las notas que ya tienen " + string.Join(", ", existing) + " (se puede deshacer).";
+            return existing.Count == 0 ? "" : L.X("Al importar se reemplazan las notas que ya tienen {0} (se puede deshacer).", string.Join(", ", existing));
         }
     }
     public bool HasExistingNotes => ReplaceInfo.Length > 0;
@@ -735,20 +750,20 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     public bool NeedsInstall => !_envReady && !_isInstalling && !_isChecking;
     public string EnvStatus { get => _envStatus; private set { _envStatus = value; OnPropertyChanged(); } }
     public string InstallHint => VocalAiEnvironment.HasTools
-        ? "Se instalan Python 3.11, PyTorch (CUDA) y los modelos en una carpeta propia (~5 GB). Solo la primera vez."
-        : $"Falta la carpeta tools\\vocalai junto a la aplicación ({VocalAiEnvironment.ToolsDir}).";
+        ? L.T("Se instalan Python 3.11, PyTorch (CUDA) y los modelos en una carpeta propia (~5 GB). Solo la primera vez.")
+        : L.F($"Falta la carpeta tools\\vocalai junto a la aplicación ({VocalAiEnvironment.ToolsDir}).");
 
     /// <summary>The quick installer finished: look again.</summary>
     public void Recheck() { if (!IsBusy) _ = CheckEnvironmentAsync(); }
 
     private async Task CheckEnvironmentAsync()
     {
-        if (!VocalAiEnvironment.HasTools) { EnvStatus = "Faltan los archivos del motor (tools\\vocalai)."; EnvReady = false; return; }
+        if (!VocalAiEnvironment.HasTools) { EnvStatus = L.T("Faltan los archivos del motor (tools\\vocalai)."); EnvReady = false; return; }
         if (!VocalAiEnvironment.IsInstalled)
         {
             EnvStatus = File.Exists(VocalAiEnvironment.PythonExe)
-                ? "El entorno está desactualizado: pulsa «Instalar / actualizar»."
-                : "El motor de IA no está instalado todavía.";
+                ? L.T("El entorno está desactualizado: pulsa «Instalar / actualizar».")
+                : L.T("El motor de IA no está instalado todavía.");
             EnvReady = false;
             return;
         }
@@ -762,7 +777,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            EnvStatus = "No se pudo comprobar el entorno: " + ex.Message;
+            EnvStatus = L.X("No se pudo comprobar el entorno: {0}", ex.Message);
             EnvReady = false;
         }
         finally
@@ -778,16 +793,16 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
         IsBusy = true;
         OnPropertyChanged(nameof(NeedsInstall));
         _cts = new CancellationTokenSource();
-        StageText = "Instalando el motor…";
+        StageText = L.T("Instalando el motor…");
         Progress = 0;
         try
         {
             await VocalAiEnvironment.InstallAsync(new Progress<string>(AppendLog), _cts.Token);
-            StageText = "Instalación terminada.";
+            StageText = L.T("Instalación terminada.");
             await CheckEnvironmentAsync();
         }
-        catch (OperationCanceledException) { StageText = "Instalación cancelada."; AppendLog("Cancelado."); }
-        catch (Exception ex) { StageText = "Error al instalar."; AppendLog("ERROR: " + ex.Message); AppLog.Error("vocalai install", ex); }
+        catch (OperationCanceledException) { StageText = L.T("Instalación cancelada."); AppendLog(L.T("Cancelado.")); }
+        catch (Exception ex) { StageText = L.T("Error al instalar."); AppendLog("ERROR: " + ex.Message); AppLog.Error("vocalai install", ex); }
         finally
         {
             _isInstalling = false;
@@ -807,12 +822,9 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
 
     public bool HasResult => _result is not null;
     public string ResultSummary => _result is null ? "" :
-        $"{_result.Notes.Count} notas en {_result.Phrases.Count} frases" +
-        (_result.ReviewCount > 0 ? $" · {_result.ReviewCount} para revisar (sin voz clara o letra dudosa)" : "") +
-        (_result.Source == "separated" ? " · voz separada con Demucs" : "") +
-        string.Concat(_result.Harmonies.Select((h, k) => h.Detected
-            ? $" · coros → {VoiceConfig.GetShortLabel(k == 0 ? VoiceId.Harmony2 : VoiceId.Harmony3)}: {h.Stats.Notes} notas ({h.Stats.Extra} sin letra)"
-            : $" · coros {k + 1}: no detectados"));
+        L.X("{0} notas en {1} frases{2}{3}{4}", _result.Notes.Count, _result.Phrases.Count, _result.ReviewCount > 0 ? L.F($" · {_result.ReviewCount} para revisar (sin voz clara o letra dudosa)") : "", _result.Source == "separated" ? L.T(" · voz separada con Demucs") : "", string.Concat(_result.Harmonies.Select((h, k) => h.Detected
+            ? L.F($" · coros → {VoiceConfig.GetShortLabel(k == 0 ? VoiceId.Harmony2 : VoiceId.Harmony3)}: {h.Stats.Notes} notas ({h.Stats.Extra} sin letra)")
+            : L.F($" · coros {k + 1}: no detectados"))));
     public bool HasHarmonyResult => _result?.Harmonies.Any(h => h.Detected) == true;
 
     // ── duet: two people singing lead lines ───────────────────────────
@@ -820,41 +832,128 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
     public bool HasSingersResult => _result?.Singers is { TwoSingers: true };
     public string SingersInfo => _result?.Singers is { TwoSingers: true } s
         ? _result.Duet.Count == 2
-        ? $"Un hombre y una mujer: {(_result.Duet.First(v => v.Singer == 1).Who == "man" ? "él es A y ella B" : "ella es A y él B")} ({s.Counts.ElementAtOrDefault(0)} + {s.Counts.ElementAtOrDefault(1)} frases, {s.Lines.Values.Count(v => v == 3)} de los dos)."
-        : $"Se detectaron dos cantantes en la voz principal ({s.Counts.ElementAtOrDefault(0)} + {s.Counts.ElementAtOrDefault(1)} frases, similitud {s.InterSimilarity:0.00})."
+        ? L.F($"Un hombre y una mujer: {(_result.Duet.First(v => v.Singer == 1).Who == "man" ? L.T("él es A y ella B") : L.T("ella es A y él B"))} ({s.Counts.ElementAtOrDefault(0)} + {s.Counts.ElementAtOrDefault(1)} frases, {s.Lines.Values.Count(v => v == 3)} de los dos).")
+        : L.F($"Se detectaron dos cantantes en la voz principal ({s.Counts.ElementAtOrDefault(0)} + {s.Counts.ElementAtOrDefault(1)} frases, similitud {s.InterSimilarity:0.00}).")
         : "";
     /// <summary>Duet layout: V1 = first singer's lines, V2 = second singer's lines, backing → V3.</summary>
     public bool SplitSingers { get => _splitSingers; set { _splitSingers = value; OnPropertyChanged(); OnPropertyChanged(nameof(ImportPlan)); OnPropertyChanged(nameof(ShowSingerLines)); OnPropertyChanged(nameof(ParenHint)); OnPropertyChanged(nameof(ReplaceInfo)); OnPropertyChanged(nameof(HasExistingNotes)); } }
 
     /// <summary>One row per lyric line so the user can fix who sings it before importing.</summary>
     public ObservableCollection<SingerLineViewModel> SingerLines { get; } = [];
-    public bool ShowSingerLines => HasSingersResult && _splitSingers;
+    /// <summary>The list covers the lyrics while the user checks it.</summary>
+    public bool ShowSingerLines => HasSingersResult && _splitSingers && _reviewing;
+    public bool CanReviewSingers => HasSingersResult && _splitSingers && !_reviewing;
+    private bool _reviewing = true;
+    public ICommand ToggleReviewCommand { get; }
     public ICommand SwapSingersCommand { get; }
     public string SingerLinesHint => _result?.Singers is { } s
-        ? $"Marca A, B o los dos (AB) en cada línea si el reparto está mal ({s.Counts.ElementAtOrDefault(0)} A · {s.Counts.ElementAtOrDefault(1)} B). Las líneas con «?» son dudosas: escúchalas con ▶."
+        ? L.F($"Marca A, B o los dos (AB) en cada línea si el reparto está mal ({s.Counts.ElementAtOrDefault(0)} A · {s.Counts.ElementAtOrDefault(1)} B). Las líneas con «?» son dudosas: escúchalas con ▶.")
         : "";
+
+    // ── a few lines the user answers for name the rest ──
+
+    public ICommand NameTheRestCommand { get; }
+    public ICommand ResetSingersCommand { get; }
+    private string _samplesOutcome = "";
+
+    private int SamplesOf(int singer) => SingerLines.Count(l => l.IsSample && l.Singer == singer);
+
+    public string SamplesHint
+    {
+        get
+        {
+            if (_result?.Singers is not { TwoSingers: true } s) return "";
+            if (_samplesOutcome.Length > 0) return _samplesOutcome;
+            if (s.Prints.Count == 0) return L.T("Para reconocer las demás líneas por la voz, genera otra vez: este resultado es de una versión anterior.");
+            int a = SamplesOf(1), b = SamplesOf(2), n = SingerSamples.Needed;
+            return a >= n && b >= n
+                ? L.F($"Muestras: A {a}, B {b}. Pulsa «Reconocer el resto».")
+                : L.F($"Si el reparto falla, corrige o marca con ✓ al menos {n} líneas de cada uno que cante solo (de 1 s o más) y pulsa «Reconocer el resto». Llevas A {a}, B {b}.");
+        }
+    }
+
+    private void NameTheRest()
+    {
+        if (_result?.Singers is not { } s) return;
+        var r = s.NameTheRest(LongEnough(), _result.Duet.Count == 2);
+        string same = L.T("Se deja el reparto detectado, con tus correcciones: ");
+        _samplesOutcome = r.Outcome switch
+        {
+            SamplesOutcome.Applied => L.F($"Reconocidas por la voz: cambian {r.Changed} líneas (en cursiva). Escucha algunas; «Reparto detectado» vuelve atrás."),
+            SamplesOutcome.AlreadyRight => L.X("{0}ya acertaba todas tus muestras. Si hay líneas mal, corrígelas y prueba otra vez.", same),
+            SamplesOutcome.TooAlike => L.X("{0}las dos voces se parecen demasiado para distinguirlas así.", same),
+            SamplesOutcome.SamplesDisagree => L.X("{0}tus muestras no se distinguen bien entre sí. Elige líneas más largas donde cante uno solo.", same),
+            SamplesOutcome.FewChanges => L.X("{0}la voz no lo contradice con claridad.", same),
+            SamplesOutcome.Unsure => L.X("{0}hay demasiadas líneas dudosas. Corrige o marca unas cuantas más y prueba otra vez.", same),
+            SamplesOutcome.TooMany => L.X("{0}cambiaría demasiado con estas muestras. Marca también con ✓ líneas que ya estén bien; si casi todo sale al revés, usa «A ↔ B».", same),
+            SamplesOutcome.NoPrints => L.X("{0}este resultado no guarda las voces; genera otra vez.", same),
+            _ => L.X("{0}faltan muestras (al menos {1} de cada uno).", same, SingerSamples.Needed),
+        };
+        AppendLog(L.X("Dueto: {0}", _samplesOutcome));
+        RefreshSingerLines();
+    }
+
+    /// <summary>The lines that hold enough voice to be compared.</summary>
+    private Func<int, bool> LongEnough()
+    {
+        var length = SingerLines.GroupBy(l => l.Line).ToDictionary(g => g.Key, g => g.Max(l => l.EndS - l.StartS));
+        return l => length.GetValueOrDefault(l) >= SingerSamples.MinSeconds;
+    }
+
+    private void ResetSingers()
+    {
+        if (_result?.Singers is not { } s) return;
+        s.Reset();
+        _samplesOutcome = "";
+        RefreshSingerLines();
+    }
+
+    internal void Confirm(int line, bool on)
+    {
+        if (_result?.Singers is not { } s) return;
+        if (on) s.Confirmed.Add(line); else s.Confirmed.Remove(line);
+        _samplesOutcome = "";
+        RefreshSingerLines();
+    }
+
+    private void RefreshSingerLines()
+    {
+        if (_result?.Singers is not { } s) return;
+        foreach (var row in SingerLines) row.RefreshFromResult(s.SingerOf(row.Line));
+        OnPropertyChanged(nameof(ImportPlan)); OnPropertyChanged(nameof(SingersInfo)); OnPropertyChanged(nameof(SingerLinesHint));
+        OnPropertyChanged(nameof(SamplesHint));
+        (NameTheRestCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (ResetSingersCommand as RelayCommand)?.RaiseCanExecuteChanged();
+    }
+
+    internal bool IsConfirmed(int line) => _result?.Singers?.Confirmed.Contains(line) == true;
+    internal bool DiffersFromDetected(int line) =>
+        _result?.Singers is { } s && s.Detected.TryGetValue(line.ToString(), out var d) && d != s.SingerOf(line);
 
     private void BuildSingerLines()
     {
         SingerLines.Clear();
+        _reviewing = true;
+        _samplesOutcome = "";
+        OnPropertyChanged(nameof(SamplesHint));
         if (_result?.Singers is not { TwoSingers: true } s) return;
         foreach (var ph in _result.Phrases.OrderBy(p => p.Start))
             SingerLines.Add(new SingerLineViewModel(this, ph.Line, ph.Text, ph.Start, ph.End, s.SingerOf(ph.Line), s.ConfidenceOf(ph.Line)));
+        OnPropertyChanged(nameof(SamplesHint));
     }
 
     internal void SetSinger(int line, int singer)
     {
         if (_result?.Singers is not { } s || s.SingerOf(line) == singer) return;
         s.SetSinger(line, singer);
-        OnPropertyChanged(nameof(ImportPlan)); OnPropertyChanged(nameof(SingersInfo)); OnPropertyChanged(nameof(SingerLinesHint));
+        Confirm(line, true);        // what the user corrects is known: it serves as a sample
     }
 
     private void SwapSingers()
     {
-        if (_result?.Singers is not { } s) return;
+        if (_result?.Singers is null) return;
         _result.SwapSingers();
-        foreach (var row in SingerLines) row.RefreshFromResult(s.SingerOf(row.Line));
-        OnPropertyChanged(nameof(ImportPlan)); OnPropertyChanged(nameof(SingersInfo)); OnPropertyChanged(nameof(SingerLinesHint));
+        RefreshSingerLines();
     }
 
     internal void PlayLine(double startS, double endS) => _main.PlayRange(startS * 1000.0, endS * 1000.0);
@@ -867,7 +966,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
             if (_result is null) return "";
             var plan = BuildImportPlan();
             var parts = new List<string>();
-            if (IncludesLead) parts.Add($"V0 ← principal ({_result.Notes.Count(n => InSpan(n.Start * 1000))})");
+            if (IncludesLead) parts.Add(L.F($"V0 ← principal ({_result.Notes.Count(n => InSpan(n.Start * 1000))})"));
             foreach (var (voice, all, _) in plan)
             {
                 if (!Includes(voice, plan)) continue;
@@ -875,19 +974,19 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
                 if (notes.Count == 0) continue;
                 int paren = notes.Count(n => n.Voice == voice && ParenNoteIds.Contains(n));
                 var what = new List<string>();
-                if (voice == VoiceId.Harmony1 && plan.IsLeadCopy) what.Add("copia de la principal");
-                if (plan.SingerOf.TryGetValue(voice, out var singer)) what.Add($"cantante {singer} ({notes.Count - paren})");
-                else if (notes.Count - paren > 0) what.Add($"{(_arrangement is VocalArrangement.DuetHarm or VocalArrangement.Trio ? (voice == VoiceId.Harmony3 ? "voz grave" : "2.ª voz") : "coros")} ({notes.Count - paren})");
-                if (paren > 0) what.Add($"letra entre paréntesis ({paren})");
+                if (voice == VoiceId.Harmony1 && plan.IsLeadCopy) what.Add(L.T("copia de la principal"));
+                if (plan.SingerOf.TryGetValue(voice, out var singer)) what.Add(L.F($"cantante {singer} ({notes.Count - paren})"));
+                else if (notes.Count - paren > 0) what.Add($"{(_arrangement is VocalArrangement.DuetHarm or VocalArrangement.Trio ? (voice == VoiceId.Harmony3 ? L.T("voz grave") : L.T("2.ª voz")) : L.T("coros"))} ({notes.Count - paren})");
+                if (paren > 0) what.Add(L.F($"letra entre paréntesis ({paren})"));
                 if (what.Count > 0) parts.Add($"{VoiceConfig.GetShortLabel(voice)} ← {string.Join(" + ", what)}");
             }
-            if (parts.Count == 0) return "Con esta elección no hay nada que importar.";
+            if (parts.Count == 0) return L.T("Con esta elección no hay nada que importar.");
             var kept = new[] { VoiceId.Main, VoiceId.Harmony1, VoiceId.Harmony2, VoiceId.Harmony3 }
                 .Where(v => _main.NotesOf(v).Count > 0 && !(v == VoiceId.Main ? IncludesLead : plan.Any(p => p.Voice == v && Includes(v, plan))))
                 .Select(VoiceConfig.GetShortLabel).ToList();
-            return (OnlySelection ? $"Al importar, solo entre {TimeSpan.FromMilliseconds(_selStart):m\\:ss} y {TimeSpan.FromMilliseconds(_selEnd):m\\:ss}: " : "Al importar: ")
+            return (OnlySelection ? L.F($"Al importar, solo entre {TimeSpan.FromMilliseconds(_selStart):m\\:ss} y {TimeSpan.FromMilliseconds(_selEnd):m\\:ss}: ") : L.T("Al importar: "))
                    + string.Join(" · ", parts)
-                   + (kept.Count > 0 ? $" · se conservan {string.Join(", ", kept)}" : "");
+                   + (kept.Count > 0 ? L.F($" · se conservan {string.Join(", ", kept)}") : "");
         }
     }
 
@@ -1007,7 +1106,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
         IsBusy = true;
         _cts = new CancellationTokenSource();
         Progress = 0;
-        StageText = "Preparando…";
+        StageText = L.T("Preparando…");
         var sw = System.Diagnostics.Stopwatch.StartNew();
         try
         {
@@ -1047,18 +1146,18 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
                 }
                 lastStage = p.Stage;
                 StageText = $"{p.StageLabel}: {p.Message}";
-                if (p.Stage == "warn") AppendLog("Aviso: " + p.Message);
+                if (p.Stage == "warn") AppendLog(L.X("Aviso: {0}", p.Message));
             });
             _result = await VocalAiRunner.RunAsync(req, progress, new Progress<string>(AppendLog), _cts.Token);
             Progress = 100;
-            StageText = $"Listo en {sw.Elapsed.TotalSeconds:0} s. Revisa la vista previa (clic = escuchar desde ahí) e importa.";
+            StageText = L.F($"Listo en {sw.Elapsed.TotalSeconds:0} s. Revisa la vista previa (clic = escuchar desde ahí) e importa.");
             SaveOptions();
-            AppendLog($"Resultado: {ResultSummary}");
+            AppendLog(L.F($"Resultado: {ResultSummary}"));
         }
-        catch (OperationCanceledException) { StageText = "Cancelado."; AppendLog("Cancelado."); }
+        catch (OperationCanceledException) { StageText = L.T("Cancelado."); AppendLog(L.T("Cancelado.")); }
         catch (Exception ex)
         {
-            StageText = "Error: " + ex.Message;
+            StageText = L.X("Error: {0}", ex.Message);
             AppendLog("ERROR: " + ex.Message);
             AppLog.Error("vocalai run", ex);
         }
@@ -1131,6 +1230,7 @@ public sealed partial class VocalAiViewModel : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         // everything that changes what the import writes also changes the preview
         if (name == nameof(ImportPlan)) RebuildPreview();
+        if (name == nameof(ShowSingerLines)) OnPropertyChanged(nameof(CanReviewSingers));
     }
 }
 
@@ -1155,7 +1255,16 @@ public sealed class SingerLineViewModel : INotifyPropertyChanged
     public double EndS { get; }
     public double Confidence { get; }
     public string TimeLabel => TimeSpan.FromSeconds(StartS).ToString(@"m\:ss");
-    public bool IsUncertain => Confidence < 0.3;
+    public int Singer => _singer;
+    /// <summary>The user answers for this line: it is not changed, and it serves as a sample of the voice.</summary>
+    public bool IsConfirmed { get => _owner.IsConfirmed(Line); set => _owner.Confirm(Line, value); }
+    public bool IsSample => IsConfirmed && _singer is 1 or 2 && EndS - StartS >= SingerSamples.MinSeconds;
+    /// <summary>Not as the detector left it.</summary>
+    public bool IsChanged => _owner.DiffersFromDetected(Line);
+    public FontStyle TextStyle => IsChanged && !IsConfirmed ? FontStyles.Italic : FontStyles.Normal;
+    public Brush SingerBrush => VocalAiViewModel.SingerColour(_singer);
+    public string TextTip => Text + (IsConfirmed ? L.T("\n(comprobada por ti)") : IsChanged ? L.T("\n(cambiada por la voz o por una pista)") : L.T("\n(como la detectó el programa)"));
+    public bool IsUncertain => Confidence < 0.3 && !IsConfirmed;
     public string UncertainMark => IsUncertain ? "?" : "";
     public string GroupName => "singer" + Line;
     public ICommand PlayCommand { get; }
@@ -1169,13 +1278,12 @@ public sealed class SingerLineViewModel : INotifyPropertyChanged
         if (_singer == singer) return;
         _singer = singer;
         _owner.SetSinger(Line, singer);
-        OnPropertyChanged(nameof(IsA)); OnPropertyChanged(nameof(IsB)); OnPropertyChanged(nameof(IsBoth));
     }
 
     internal void RefreshFromResult(int singer)
     {
         _singer = singer;
-        OnPropertyChanged(nameof(IsA)); OnPropertyChanged(nameof(IsB)); OnPropertyChanged(nameof(IsBoth));
+        OnPropertyChanged("");      // all of it
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

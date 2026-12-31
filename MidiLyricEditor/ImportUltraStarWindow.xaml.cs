@@ -1,3 +1,4 @@
+using MidiLyricEditor.Services;
 using System.IO;
 using System.Windows;
 using Microsoft.Win32;
@@ -22,8 +23,8 @@ public partial class ImportUltraStarWindow : Window
         if (DataContext is not ImportUltraStarViewModel vm) return;
         var dlg = new OpenFileDialog
         {
-            Title = "Elegir el .txt de UltraStar",
-            Filter = "Karaoke de UltraStar (*.txt)|*.txt|Todos los archivos (*.*)|*.*",
+            Title = L.T("Elegir el .txt de UltraStar"),
+            Filter = L.T("Karaoke de UltraStar (*.txt)|*.txt|Todos los archivos (*.*)|*.*"),
             InitialDirectory = LastFolder(),
         };
         if (dlg.ShowDialog(this) == true) vm.LoadFile(dlg.FileName);

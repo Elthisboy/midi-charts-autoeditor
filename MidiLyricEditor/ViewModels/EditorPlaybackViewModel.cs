@@ -30,7 +30,7 @@ public sealed class EditorPlaybackViewModel : INotifyPropertyChanged, IPlaybackC
 
     // ── Backing fields ────────────────────────────────────────────────
     private bool   _isPlaying;
-    private string _playPauseLabel = "▶ Reproducir";
+    private string _playPauseLabel = L.T("Reproducir");
     private double _currentTimeMs;
     private double _totalTimeMs;
     private bool   _isLoaded;
@@ -53,7 +53,7 @@ public sealed class EditorPlaybackViewModel : INotifyPropertyChanged, IPlaybackC
         private set { _isPlaying = value; OnPropertyChanged(); }
     }
 
-    /// <summary>Button label that toggles between "▶ Reproducir" and "⏸ Pausar".</summary>
+    /// <summary>Button label that toggles between "Reproducir" and "Pausar".</summary>
     public string PlayPauseLabel
     {
         get => _playPauseLabel;
@@ -101,7 +101,7 @@ public sealed class EditorPlaybackViewModel : INotifyPropertyChanged, IPlaybackC
             System.Windows.Application.Current.Dispatcher.Invoke(() =>
             {
                 IsPlaying      = false;
-                PlayPauseLabel = "▶ Reproducir";
+                PlayPauseLabel = L.T("Reproducir");
                 _timer.Stop();
                 CurrentTimeMs = _audio.CurrentTime.TotalMilliseconds;
                 PositionChanged?.Invoke(CurrentTimeMs);
@@ -172,7 +172,7 @@ public sealed class EditorPlaybackViewModel : INotifyPropertyChanged, IPlaybackC
         {
             _audio.Pause();
             IsPlaying      = false;
-            PlayPauseLabel = "▶ Reproducir";
+            PlayPauseLabel = L.T("Reproducir");
             _timer.Stop();
         }
         else
@@ -181,7 +181,7 @@ public sealed class EditorPlaybackViewModel : INotifyPropertyChanged, IPlaybackC
             PlaybackManager.Instance.NotifyPlay(EditorId);
             _audio.Play();
             IsPlaying      = true;
-            PlayPauseLabel = "⏸ Pausar";
+            PlayPauseLabel = L.T("Pausar");
             _timer.Start();
         }
     }
@@ -190,7 +190,7 @@ public sealed class EditorPlaybackViewModel : INotifyPropertyChanged, IPlaybackC
     {
         _audio.Stop();
         IsPlaying      = false;
-        PlayPauseLabel = "▶ Reproducir";
+        PlayPauseLabel = L.T("Reproducir");
         _timer.Stop();
         CurrentTimeMs = 0;
         PositionChanged?.Invoke(0);

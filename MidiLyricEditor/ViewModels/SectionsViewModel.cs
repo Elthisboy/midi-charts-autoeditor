@@ -60,7 +60,7 @@ public sealed class SectionsViewModel : INotifyPropertyChanged
     private readonly TempoGrid _grid;
     private SectionRow? _selected;
     private bool _isBusy;
-    private string _status = "Las secciones salen en el modo práctica de YARG y Clone Hero.";
+    private string _status = L.T("Las secciones salen en el modo práctica de YARG y Clone Hero.");
     private string _log = "";
 
     public SectionsViewModel(MainViewModel main)
@@ -73,7 +73,7 @@ public sealed class SectionsViewModel : INotifyPropertyChanged
         AddCommand = new RelayCommand(AddAtCursor, () => !_isBusy);
         MoveCommand = new RelayCommand(MoveToCursor, () => !_isBusy && _selected is not null);
         RemoveCommand = new RelayCommand(Remove, () => !_isBusy && _selected is not null);
-        ClearCommand = new RelayCommand(() => { Rows.Clear(); Status = "Lista vacía: al aplicar se quitan las secciones del chart."; },
+        ClearCommand = new RelayCommand(() => { Rows.Clear(); Status = L.T("Lista vacía: al aplicar se quitan las secciones del chart."); },
                                         () => !_isBusy && Rows.Count > 0);
         GoCommand = new RelayCommand(() => { if (_selected is not null) _main.SeekToMs(_selected.StartMs); }, () => _selected is not null);
         ApplyCommand = new RelayCommand(Apply, () => !_isBusy);
@@ -114,15 +114,14 @@ public sealed class SectionsViewModel : INotifyPropertyChanged
                               _main.LoadedAudioPaths.Length > 0;
 
     public string DetectHint => !ChartAiRunner.HasTools || !VocalAiEnvironment.IsInstalled
-        ? "Para leer el mapa hace falta el motor de IA instalado (Herramientas → IA de voz)."
+        ? L.T("Para leer el mapa hace falta el motor de IA instalado (menú IA → Instalar la IA).")
         : _main.LoadedAudioPaths.Length == 0
-            ? "Carga el audio de la canción para poder leer el mapa."
-            : "Lee la canción y propone las partes: unos segundos, sin GPU ni descargas.";
+            ? L.T("Carga el audio de la canción para poder leer el mapa.")
+            : L.T("Lee la canción y propone las partes: unos segundos, sin GPU ni descargas.");
 
     public string Summary => Rows.Count == 0
-        ? "Sin secciones."
-        : $"{Rows.Count} secciones · " + string.Join(", ", Rows.OrderBy(r => r.StartMs).Take(8).Select(r => r.Name)) +
-          (Rows.Count > 8 ? "…" : "");
+        ? L.T("Sin secciones.")
+        : L.X("{0} secciones · {1}{2}", Rows.Count, string.Join(", ", Rows.OrderBy(r => r.StartMs).Take(8).Select(r => r.Name)), Rows.Count > 8 ? "…" : "");
 
     // ── by hand ───────────────────────────────────────────────────────
 
@@ -133,19 +132,19 @@ public sealed class SectionsViewModel : INotifyPropertyChanged
         Rows.Add(row);
         Sort();
         Selected = row;
-        Status = $"Sección añadida en {row.Where}. Cámbiale el nombre si quieres.";
+        Status = L.F($"Sección añadida en {row.Where}. Cámbiale el nombre si quieres.");
     }
 
     /// <summary>A name that follows the ones already there: «verso 2» after «verso 1».</summary>
     private string Suggest(double ms)
     {
         var before = Rows.Where(r => r.StartMs <= ms).OrderBy(r => r.StartMs).LastOrDefault();
-        if (before is null) return Rows.Count == 0 ? "intro" : "parte";
+        if (before is null) return Rows.Count == 0 ? "intro" : L.T("parte");
         var kind = SongSections.KindOf(before.Name);
         string word = kind switch
         {
-            "intro" => "verso", "verse" => "coro", "prechorus" => "coro", "chorus" => "verso",
-            "solo" => "coro", "bridge" => "coro", _ => "parte",
+            "intro" => L.T("verso"), "verse" => L.T("coro"), "prechorus" => L.T("coro"), "chorus" => L.T("verso"),
+            "solo" => L.T("coro"), "bridge" => L.T("coro"), _ => L.T("parte"),
         };
         int n = Rows.Count(r => SongSections.KindOf(r.Name) == SongSections.KindOf(word)) + 1;
         return n > 1 ? $"{word} {n}" : word;
@@ -156,7 +155,7 @@ public sealed class SectionsViewModel : INotifyPropertyChanged
         if (_selected is null) return;
         _selected.StartMs = Bar(_main.CurrentTimeMs);
         Sort();
-        Status = $"«{_selected.Name}» ahora empieza en {_selected.Where}.";
+        Status = L.F($"«{_selected.Name}» ahora empieza en {_selected.Where}.");
     }
 
     private void Remove()
@@ -165,7 +164,7 @@ public sealed class SectionsViewModel : INotifyPropertyChanged
         var name = _selected.Name;
         Rows.Remove(_selected);
         Selected = null;
-        Status = $"«{name}» quitada.";
+        Status = L.F($"«{name}» quitada.");
     }
 
     /// <summary>The nearest bar line: a section marker belongs on a downbeat, and the engine's grid can
@@ -191,7 +190,7 @@ public sealed class SectionsViewModel : INotifyPropertyChanged
     private async Task DetectAsync()
     {
         IsBusy = true;
-        Status = "Leyendo la canción…";
+        Status = L.T("Leyendo la canción…");
         try
         {
             string work = _main.SongFolder is { } song ? Path.Combine(SongData.DirFor(song), "chartai") : Path.Combine(Path.GetTempPath(), "mle-chartai");
@@ -200,18 +199,18 @@ public sealed class SectionsViewModel : INotifyPropertyChanged
                                                           new Progress<string>(Append), CancellationToken.None);
             if (found.Sections.Count == 0)
             {
-                Status = "No se pudieron distinguir las partes de esta canción.";
+                Status = L.T("No se pudieron distinguir las partes de esta canción.");
                 return;
             }
             Rows.Clear();
             foreach (var s in found.Sections) Rows.Add(new SectionRow(Bar(s.StartMs), s.Name, _grid));
             Sort();
-            Status = $"{Rows.Count} secciones propuestas sobre {found.Bars} compases. Corrige lo que no cuadre y pulsa «Guardar en el chart».";
+            Status = L.F($"{Rows.Count} secciones propuestas sobre {found.Bars} compases. Corrige lo que no cuadre y pulsa «Guardar en el chart».");
             Append(Summary);
         }
         catch (Exception ex)
         {
-            Status = "No se pudo leer el mapa: " + ex.Message;
+            Status = L.X("No se pudo leer el mapa: {0}", ex.Message);
             Append("ERROR: " + ex.Message);
             AppLog.Error("chartai sections", ex);
         }
@@ -226,8 +225,8 @@ public sealed class SectionsViewModel : INotifyPropertyChanged
     {
         var list = Rows.Where(r => SongSections.Clean(r.Name).Length > 0)
                        .OrderBy(r => r.StartMs).Select(r => r.ToSection()).ToList();
-        int n = _main.ApplySections(list, "Secciones");
-        Status = n == 0 ? "El chart se queda sin secciones." : $"{n} secciones guardadas en el chart (recuerda guardar la canción).";
+        int n = _main.ApplySections(list, L.T("Secciones"));
+        Status = n == 0 ? L.T("El chart se queda sin secciones.") : L.F($"{n} secciones guardadas en el chart (recuerda guardar la canción).");
         Finished?.Invoke();
     }
 

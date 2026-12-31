@@ -53,8 +53,8 @@ public sealed class LibrarySong(string folder) : INotifyPropertyChanged
 
     public bool Has(LibraryProblem kind) => _issues.Any(i => i.Kind == kind);
     public string Display => Artist.Length > 0 ? $"{Artist} - {Title}" : Title;
-    public string AudioLabel => !AudioDone ? "pendiente…" : Quality is not { } q ? "—"
-        : q.Problems.Count > 0 ? (q.IsBad ? "⚠ " : "") + q.Summary : "buena";
+    public string AudioLabel => !AudioDone ? L.T("pendiente…") : Quality is not { } q ? "—"
+        : q.Problems.Count > 0 ? (q.IsBad ? "⚠ " : "") + q.Summary : L.T("buena");
     public string SizeLabel => LibraryCheck.Mb(Bytes);
     public long SavingBytes => _issues.Sum(i => i.SavingBytes);
     public string SavingLabel => SavingBytes < 100_000 ? "" : "−" + LibraryCheck.Mb(SavingBytes);
@@ -147,33 +147,33 @@ public static class LibraryCheck
 
         var audio = files.Where(f => IsAudio(f.Name)).ToList();
         if (audio.Count == 0)
-            issues.Add(new(LibraryProblem.Unplayable, CheckLevel.Error, "no tiene audio"));
+            issues.Add(new(LibraryProblem.Unplayable, CheckLevel.Error, L.T("no tiene audio")));
         else if (audio.All(f => Ext(f) == ".opus"))
-            issues.Add(new(LibraryProblem.Opus, CheckLevel.Info, "audio .opus: YARG lo toca, Clone Hero no; aquí no se puede medir (al abrirla en el editor se convierte)"));
+            issues.Add(new(LibraryProblem.Opus, CheckLevel.Info, L.T("audio .opus: YARG lo toca, Clone Hero no; aquí no se puede medir (al abrirla en el editor se convierte)")));
 
         ReadChart(song, issues);
         ReadCover(song, issues);
 
         // song.ini: only what can be filled in with certainty
         var missing = new List<string>();
-        if (ini is null) missing.Add("no hay song.ini");
+        if (ini is null) missing.Add(L.T("no hay song.ini"));
         else
         {
-            if (string.IsNullOrWhiteSpace(ini.Get("name"))) missing.Add("título");
-            if (string.IsNullOrWhiteSpace(ini.Get("artist"))) missing.Add("artista");
-            if (ini.GetInt("song_length", 0) <= 0) missing.Add("duración");
+            if (string.IsNullOrWhiteSpace(ini.Get("name"))) missing.Add(L.T("título"));
+            if (string.IsNullOrWhiteSpace(ini.Get("artist"))) missing.Add(L.T("artista"));
+            if (ini.GetInt("song_length", 0) <= 0) missing.Add(L.T("duración"));
         }
         if (missing.Count > 0)
-            issues.Add(new(LibraryProblem.Metadata, CheckLevel.Warning, ini is null ? "no hay song.ini" : "song.ini sin " + string.Join(", ", missing)));
+            issues.Add(new(LibraryProblem.Metadata, CheckLevel.Warning, ini is null ? L.T("no hay song.ini") : L.X("song.ini sin {0}", string.Join(", ", missing))));
 
         var video = files.Where(f => VideoExt.Contains(Ext(f))).ToList();
         if (video.Count > 0)
-            issues.Add(new(LibraryProblem.Video, CheckLevel.Info, $"video de fondo ({Mb(video.Sum(f => f.Length))})", video.Sum(f => f.Length), Paths(video)));
+            issues.Add(new(LibraryProblem.Video, CheckLevel.Info, L.F($"video de fondo ({Mb(video.Sum(f => f.Length))})"), video.Sum(f => f.Length), Paths(video)));
 
         var junk = files.Where(f => JunkExt.Contains(Ext(f)) || song.ChartPath is not null && IsRockBandPackage(f)).ToList();
         if (junk.Count > 0)
             issues.Add(new(LibraryProblem.Leftovers, CheckLevel.Info,
-                $"{(junk.Count == 1 ? $"«{junk[0].Name}» no lo usa el juego" : $"{junk.Count} archivos que el juego no usa")} ({Mb(junk.Sum(f => f.Length))})",
+                $"{(junk.Count == 1 ? L.F($"«{junk[0].Name}» no lo usa el juego") : L.F($"{junk.Count} archivos que el juego no usa"))} ({Mb(junk.Sum(f => f.Length))})",
                 junk.Sum(f => f.Length), Paths(junk)));
 
         song.Issues = Sorted(issues);
@@ -204,7 +204,7 @@ public static class LibraryCheck
     {
         song.Parts = "";
         song.LastNoteMs = 0;
-        if (song.ChartPath is null) { issues.Add(new(LibraryProblem.Unplayable, CheckLevel.Error, "no tiene chart (notes.mid o notes.chart)")); return; }
+        if (song.ChartPath is null) { issues.Add(new(LibraryProblem.Unplayable, CheckLevel.Error, L.T("no tiene chart (notes.mid o notes.chart)"))); return; }
         try
         {
             var (file, tracks, grid) = LoadChart(song.ChartPath);
@@ -217,15 +217,15 @@ public static class LibraryCheck
                 parts.Add($"{InstrumentMeta.DisplayName(t.Instrument)} {have.Count}/4");
                 if (have.Count == 4) continue;
                 if (!have.Contains(Difficulty.Expert))
-                    issues.Add(new(LibraryProblem.NoExpert, CheckLevel.Warning, $"{InstrumentMeta.DisplayName(t.Instrument)} no tiene Experto (ábrela y usa «Generar instrumentos con IA»: la hace desde el audio sin tocar lo que hay)"));
+                    issues.Add(new(LibraryProblem.NoExpert, CheckLevel.Warning, L.F($"{InstrumentMeta.DisplayName(t.Instrument)} no tiene Experto (ábrela y usa «Generar instrumentos con IA»: la hace desde el audio sin tocar lo que hay)")));
                 else
                     lacking.Add($"{InstrumentMeta.DisplayName(t.Instrument)} ({string.Join(", ", DifficultyReducer.Lower.Except(have).Select(Spanish))})");
             }
-            if (lacking.Count > 0) issues.Add(new(LibraryProblem.Difficulties, CheckLevel.Error, "faltan dificultades: " + string.Join("; ", lacking)));
+            if (lacking.Count > 0) issues.Add(new(LibraryProblem.Difficulties, CheckLevel.Error, L.X("faltan dificultades: {0}", string.Join("; ", lacking))));
 
             var power = InstrumentCheck.Run(tracks, grid).Where(i => i.Kind == InstrumentCheck.NoStarPower)
                 .Select(i => InstrumentMeta.DisplayName(i.Instrument)).Distinct().ToList();
-            if (power.Count > 0) issues.Add(new(LibraryProblem.NoStarPower, CheckLevel.Info, "sin Star Power: " + string.Join(", ", power)));
+            if (power.Count > 0) issues.Add(new(LibraryProblem.NoStarPower, CheckLevel.Info, L.X("sin Star Power: {0}", string.Join(", ", power))));
 
             int sung = 0;
             foreach (var chunk in file.GetTrackChunks())
@@ -237,16 +237,16 @@ public static class LibraryCheck
                 sung = notes.Count;
                 if (sung > 0) song.LastNoteMs = MidiTime.TicksToMs(file.GetTempoMap(), notes.Max(n => n.Time));
             }
-            if (sung > 0) parts.Add("Voces");
+            if (sung > 0) parts.Add(L.T("Voces"));
             foreach (var n in tracks.SelectMany(t => t.NotesByDifficulty.Values).SelectMany(v => v))
                 song.LastNoteMs = Math.Max(song.LastNoteMs, n.StartMs);
             song.Parts = string.Join(" · ", parts);
-            if (parts.Count == 0) issues.Add(new(LibraryProblem.Unplayable, CheckLevel.Error, "el chart no tiene notas"));
+            if (parts.Count == 0) issues.Add(new(LibraryProblem.Unplayable, CheckLevel.Error, L.T("el chart no tiene notas")));
         }
         catch (Exception ex)
         {
             AppLog.Write($"library: {song.ChartPath}: {ex.Message}");
-            issues.Add(new(LibraryProblem.Unplayable, CheckLevel.Error, "el chart no se puede leer"));
+            issues.Add(new(LibraryProblem.Unplayable, CheckLevel.Error, L.T("el chart no se puede leer")));
         }
     }
 
@@ -259,29 +259,29 @@ public static class LibraryCheck
     }
 
     private static string Spanish(Difficulty d) => d switch
-    { Difficulty.Expert => "Experto", Difficulty.Hard => "Difícil", Difficulty.Medium => "Medio", _ => "Fácil" };
+    { Difficulty.Expert => L.T("Experto"), Difficulty.Hard => L.T("Difícil"), Difficulty.Medium => L.T("Medio"), _ => L.T("Fácil") };
 
     private static void ReadCover(LibrarySong song, List<LibraryIssue> issues)
     {
         song.CoverPath = SongSummary.FindCover(song.Folder);
-        song.CoverLabel = "falta";
-        if (song.CoverPath is not { } path) { issues.Add(new(LibraryProblem.NoCover, CheckLevel.Warning, "sin carátula")); return; }
+        song.CoverLabel = L.T("falta");
+        if (song.CoverPath is not { } path) { issues.Add(new(LibraryProblem.NoCover, CheckLevel.Warning, L.T("sin carátula"))); return; }
         if (CoverSize(path) is not { } size)
         {
-            song.CoverLabel = "ilegible";
-            issues.Add(new(LibraryProblem.PoorCover, CheckLevel.Warning, "la carátula no se puede leer"));
+            song.CoverLabel = L.T("ilegible");
+            issues.Add(new(LibraryProblem.PoorCover, CheckLevel.Warning, L.T("la carátula no se puede leer")));
             return;
         }
         song.CoverLabel = $"{size.W}×{size.H}";
         int small = Math.Min(size.W, size.H);
         if (small < SmallCoverPx)
             issues.Add(new(LibraryProblem.PoorCover, small < PoorCoverPx ? CheckLevel.Warning : CheckLevel.Info,
-                           $"carátula {(small < PoorCoverPx ? "de muy poca calidad" : "pequeña")} ({size.W}×{size.H})"));
+                           L.F($"carátula {(small < PoorCoverPx ? L.T("de muy poca calidad") : L.T("pequeña"))} ({size.W}×{size.H})")));
         else if (Math.Max(size.W, size.H) > small * 1.2)
-            issues.Add(new(LibraryProblem.PoorCover, CheckLevel.Info, $"la carátula no es cuadrada ({size.W}×{size.H}): el juego la deforma o la recorta"));
+            issues.Add(new(LibraryProblem.PoorCover, CheckLevel.Info, L.F($"la carátula no es cuadrada ({size.W}×{size.H}): el juego la deforma o la recorta")));
         long bytes = new FileInfo(path).Length;
         if (bytes > HeavyCoverBytes)
-            issues.Add(new(LibraryProblem.HeavyCover, CheckLevel.Info, $"carátula muy pesada ({Mb(bytes)})", bytes - 250_000, [path]));
+            issues.Add(new(LibraryProblem.HeavyCover, CheckLevel.Info, L.F($"carátula muy pesada ({Mb(bytes)})"), bytes - 250_000, [path]));
     }
 
     /// <summary>Pixels of an image, from its header (null = cannot be read).</summary>
@@ -325,7 +325,7 @@ public static class LibraryCheck
                 issues.Add(new(q.IsBad ? LibraryProblem.BadAudio : LibraryProblem.FairAudio, q.IsBad ? CheckLevel.Error : CheckLevel.Warning, "audio: " + q.Summary));
             if (song.AudioMs > 0 && song.LastNoteMs > song.AudioMs + 1000)
                 issues.Add(new(LibraryProblem.LateNotes, CheckLevel.Error,
-                    $"hay notas hasta {MidiLyricService.FormatMs(song.LastNoteMs)} y el audio acaba en {MidiLyricService.FormatMs(song.AudioMs)}"));
+                    L.F($"hay notas hasta {MidiLyricService.FormatMs(song.LastNoteMs)} y el audio acaba en {MidiLyricService.FormatMs(song.AudioMs)}")));
 
             var lossless = files.Where(f => Ext(f) is ".wav" or ".flac").ToList();
             if (lossless.Count > 0)
@@ -333,7 +333,7 @@ public static class LibraryCheck
                 long left = (long)(lossless.Count * song.AudioMs / 1000 * TargetKbps * 125);
                 long saving = lossless.Sum(f => f.Length) - left;
                 if (saving > 0)
-                    issues.Add(new(LibraryProblem.LosslessAudio, CheckLevel.Info, $"audio sin comprimir ({Mb(lossless.Sum(f => f.Length))})", saving, Paths(lossless)));
+                    issues.Add(new(LibraryProblem.LosslessAudio, CheckLevel.Info, L.F($"audio sin comprimir ({Mb(lossless.Sum(f => f.Length))})"), saving, Paths(lossless)));
             }
             // the stems that were not heard last as long as the others: their size says their bitrate
             var fat = files.Where(f => Ext(f) is ".ogg" or ".mp3")
@@ -341,7 +341,7 @@ public static class LibraryCheck
                                              : song.AudioMs > 0 ? (int)(f.Length * 8 / song.AudioMs) : 0))
                 .Where(f => f.Kbps >= HighKbps).ToList();
             if (fat.Count > 0)
-                issues.Add(new(LibraryProblem.HighBitrate, CheckLevel.Info, $"audio a {fat.Max(f => f.Kbps)} kbps",
+                issues.Add(new(LibraryProblem.HighBitrate, CheckLevel.Info, L.F($"audio a {fat.Max(f => f.Kbps)} kbps"),
                     fat.Sum(f => (long)(f.File.Length * (1 - TargetKbps / (double)f.Kbps))), Paths(fat.Select(f => f.File))));
         }
         song.Issues = Sorted(issues);
@@ -362,19 +362,19 @@ public static class LibraryCheck
         // a silent stem (a part that does not play) says nothing
         var live = stems.Where(q => q.SampleRate > 0 && q.RmsDb > -60).ToList();
         if (live.Count == 0)
-            return new AudioQualityReport { Level = AudioQualityLevel.Bad, Problems = [stems.All(q => q.SampleRate == 0) ? "no se puede leer el audio" : "el audio está en silencio"] };
+            return new AudioQualityReport { Level = AudioQualityLevel.Bad, Problems = [stems.All(q => q.SampleRate == 0) ? L.T("no se puede leer el audio") : L.T("el audio está en silencio")] };
         var best = live.MaxBy(q => q.CutoffHz ?? q.SampleRate / 2.0)!;
         double rms = 10 * Math.Log10(live.Sum(q => Math.Pow(10, q.RmsDb / 10)));
         double clip = live.Max(q => q.ClippedShare);
         var bad = new List<string>();
         var fair = new List<string>();
-        if (stems.Any(q => q.SampleRate == 0)) bad.Add("una de las pistas no se puede leer");
-        if (best.SampleRate < 32_000) bad.Add($"frecuencia de muestreo baja ({best.SampleRate / 1000.0:0.#} kHz)");
+        if (stems.Any(q => q.SampleRate == 0)) bad.Add(L.T("una de las pistas no se puede leer"));
+        if (best.SampleRate < 32_000) bad.Add(L.F($"frecuencia de muestreo baja ({best.SampleRate / 1000.0:0.#} kHz)"));
         else if (best.CutoffHz is { } c && c < AudioQuality.FairCutoffHz)
-            (c < AudioQuality.BadCutoffHz ? bad : fair).Add($"agudos cortados en {c / 1000:0.#} kHz");
-        if (clip > 0.01) bad.Add($"una pista está saturada ({clip * 100:0.#} % de muestras al máximo)");
-        if (rms < -35) bad.Add($"volumen muy bajo ({rms:0} dB)");
-        else if (rms < -28) fair.Add($"volumen bajo ({rms:0} dB)");
+            (c < AudioQuality.BadCutoffHz ? bad : fair).Add(L.F($"agudos cortados en {c / 1000:0.#} kHz"));
+        if (clip > 0.01) bad.Add(L.F($"una pista está saturada ({clip * 100:0.#} % de muestras al máximo)"));
+        if (rms < -35) bad.Add(L.F($"volumen muy bajo ({rms:0} dB)"));
+        else if (rms < -28) fair.Add(L.F($"volumen bajo ({rms:0} dB)"));
         return new AudioQualityReport
         {
             Level = bad.Count > 0 ? AudioQualityLevel.Bad : fair.Count > 0 ? AudioQualityLevel.Fair : AudioQualityLevel.Good,
@@ -397,7 +397,7 @@ public static class LibraryCheck
                 var issues = s.Issues.Where(i => i.Kind != LibraryProblem.Duplicate).ToList();
                 if (list.Count > 1)
                     issues.Add(new(LibraryProblem.Duplicate, CheckLevel.Info,
-                        "repetida: también en " + string.Join(", ", list.Where(o => o != s).Select(o => $"«{Path.GetFileName(o.Folder)}»").Take(3))));
+                        L.X("repetida: también en {0}", string.Join(", ", list.Where(o => o != s).Select(o => $"«{Path.GetFileName(o.Folder)}»").Take(3)))));
                 s.Issues = Sorted(issues);
             }
         }

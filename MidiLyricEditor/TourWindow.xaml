@@ -1,11 +1,12 @@
 <Window x:Class="MidiLyricEditor.TourWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Mini recorrido"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:MidiLyricEditor.Services"
+        Title="{l:T 'Mini recorrido'}"
         SizeToContent="WidthAndHeight" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
-        Background="{StaticResource Win.Bg}">
+        Background="{DynamicResource Win.Bg}"
+        Foreground="{DynamicResource Text.Fg}" FontFamily="{StaticResource UiFont}" FontSize="{StaticResource T.Note}" UseLayoutRounding="True">
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
@@ -14,27 +15,27 @@
     <!-- every step has the same size, so the buttons stay under the mouse -->
     <DockPanel x:Name="Root" Width="540" Height="280" Margin="20,18">
         <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
-            <CheckBox Content="_No volver a mostrar" IsChecked="{Binding DontShowAgain}" AutomationProperties.Name="NoVolverAMostrar"
-                      ToolTip="Puedes abrirlo cuando quieras desde Ayuda → Mini recorrido" />
+            <CheckBox Content="{l:T '_No volver a mostrar'}" IsChecked="{Binding DontShowAgain}" AutomationProperties.Name="NoVolverAMostrar"
+                      ToolTip="{l:T 'Puedes abrirlo cuando quieras desde Ayuda → Mini recorrido'}" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="_Cerrar" Click="OnClose" IsCancel="True" Style="{StaticResource TbBtn}" MinWidth="80" Margin="0,0,8,0" AutomationProperties.Name="CerrarRecorrido" />
-                <Button Content="_Atrás" Command="{Binding BackCommand}" Style="{StaticResource TbBtn}" MinWidth="80" Margin="0,0,8,0" AutomationProperties.Name="PasoAnterior" />
-                <Button x:Name="NextButton" Content="{Binding NextText}" Command="{Binding NextCommand}" IsDefault="True" Style="{StaticResource TbBtn}"
-                        MinWidth="100" Background="{StaticResource Accent.Soft}" BorderBrush="{StaticResource Accent}" AutomationProperties.Name="PasoSiguiente" />
+                <Button Content="{l:T '_Cerrar'}" Click="OnClose" IsCancel="True" Style="{StaticResource TbBtn}" MinWidth="80" Margin="0,0,8,0" AutomationProperties.Name="CerrarRecorrido" />
+                <Button Content="{l:T '_Atrás'}" Command="{Binding BackCommand}" Style="{StaticResource TbBtn}" MinWidth="80" Margin="0,0,8,0" AutomationProperties.Name="PasoAnterior" />
+                <Button x:Name="NextButton" Content="{Binding NextText}" Command="{Binding NextCommand}" IsDefault="True" Style="{StaticResource PrimaryBtn}"
+                        MinWidth="100" AutomationProperties.Name="PasoSiguiente" />
             </StackPanel>
         </DockPanel>
 
         <DockPanel DockPanel.Dock="Top">
-            <TextBlock DockPanel.Dock="Right" Text="{Binding Position}" FontSize="12" Foreground="{StaticResource Text.Dim}" VerticalAlignment="Center" />
-            <TextBlock Text="{Binding Step.Icon}" FontFamily="{StaticResource IconFont}" FontSize="22" Foreground="#9DB7F5" VerticalAlignment="Center" Margin="0,0,12,0" />
-            <TextBlock Text="{Binding Step.Title}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Position}" FontSize="{StaticResource T.Note}" Foreground="{DynamicResource Text.Dim}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Step.Icon}" FontFamily="{StaticResource IconFont}" FontSize="22" Foreground="{DynamicResource Text.Dim}" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <TextBlock Text="{Binding Step.Title}" FontSize="{StaticResource T.Title}" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
-        <TextBlock DockPanel.Dock="Top" Text="{Binding Step.Text}" FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource Text.Dim}" Margin="0,10,0,10" />
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Step.Text}" FontSize="{StaticResource T.Body}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Dim}" Margin="0,10,0,10" />
 
         <Button DockPanel.Dock="Bottom" Content="{Binding Step.ActionText}" Command="{Binding ActionCommand}" Style="{StaticResource TbBtn}"
                 HorizontalAlignment="Left" Visibility="{Binding HasAction, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="AccionDelPaso" />
-        <Border DockPanel.Dock="Top" VerticalAlignment="Top" Background="{StaticResource Panel.Bg}" BorderBrush="{StaticResource Panel.Border}" BorderThickness="1"
-                CornerRadius="8" Padding="14,6">
+        <Border DockPanel.Dock="Top" VerticalAlignment="Top" Background="{DynamicResource Panel.Bg}" BorderBrush="{DynamicResource Panel.Border}" BorderThickness="1"
+                CornerRadius="3" Padding="14,6">
             <ItemsControl ItemsSource="{Binding Step.Lines}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -42,8 +43,8 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="150" /><ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding What}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,10,0" />
-                            <TextBlock Grid.Column="1" Text="{Binding Where}" FontSize="13" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding What}" FontSize="{StaticResource T.Body}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,10,0" />
+                            <TextBlock Grid.Column="1" Text="{Binding Where}" FontSize="{StaticResource T.Body}" TextWrapping="Wrap" />
                         </Grid>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

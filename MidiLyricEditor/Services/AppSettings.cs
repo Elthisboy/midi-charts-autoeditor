@@ -19,7 +19,7 @@ public static class AppSettings
     /// <summary>Tests: read / write another file instead of the user's settings.</summary>
     public static void UseFile(string? path) { lock (Gate) UseFileLocked(path); }
 
-    private static void UseFileLocked(string? path) { _pathOverride = path; _loaded = false; _exportFolder = ""; _charter = ""; _recent = []; _bassEngine = VocalAi.BassEngines.Fusion; _drumEngine = VocalAi.DrumEngines.Fusion; _guitarEngine = VocalAi.GuitarEngines.Fretformer3; _exportLipsync = true; _highway3D = true; _checkUpdates = true; _showTour = true; }
+    private static void UseFileLocked(string? path) { _pathOverride = path; _loaded = false; _exportFolder = ""; _charter = ""; _recent = []; _bassEngine = VocalAi.BassEngines.Fusion; _drumEngine = VocalAi.DrumEngines.Fusion; _guitarEngine = VocalAi.GuitarEngines.Fretformer3; _exportLipsync = true; _highway3D = true; _checkUpdates = true; _searchSingers = true; _showTour = true; _theme = Services.Theme.Grafito; _language = L.Auto; }
 
     private static string _exportFolder = "";
     private static string _charter = "";
@@ -29,7 +29,10 @@ public static class AppSettings
     private static bool _exportLipsync = true;
     private static bool _highway3D = true;
     private static bool _checkUpdates = true;
+    private static bool _searchSingers = true;
     private static bool _showTour = true;
+    private static string _theme = Services.Theme.Grafito;
+    private static string _language = L.Auto;
 
     /// <summary>
     /// 2 = the own charter model became the default engine (v1.12.0): settings saved before it had the old
@@ -86,8 +89,18 @@ public static class AppSettings
     /// <summary>Looks for a new version on GitHub when the program starts.</summary>
     public static bool CheckUpdates { get { Load(); return _checkUpdates; } set { Load(); _checkUpdates = value; Save(); } }
 
+    /// <summary>Duets from a link: look on the Internet (AMLL) for who sings each line.</summary>
+    public static bool SearchSingers { get { Load(); return _searchSingers; } set { Load(); _searchSingers = value; Save(); } }
+
     /// <summary>The mini tour appears each time the program opens, until «No volver a mostrar» is ticked.</summary>
     public static bool ShowTour { get { Load(); return _showTour; } set { Load(); _showTour = value; Save(); } }
+
+    /// <summary>The colours of the program (<see cref="Services.Theme"/>): Grafito or the darker Oscuro.</summary>
+    public static string Theme { get { Load(); return _theme; } set { Load(); _theme = Services.Theme.Normalize(value); Save(); } }
+
+    /// <summary>The language of the program (<see cref="L"/>): automatic, Spanish or English. It changes the next time it starts.</summary>
+    [System.Diagnostics.CodeAnalysis.AllowNull]
+    public static string Language { get { Load(); return _language; } set { Load(); _language = L.Normalize(value); Save(); } }
 
     private static void Load()
     {
@@ -129,7 +142,10 @@ public static class AppSettings
             if (doc.RootElement.TryGetProperty("ExportLipsync", out var el) && el.ValueKind is JsonValueKind.True or JsonValueKind.False) _exportLipsync = el.GetBoolean();
             if (doc.RootElement.TryGetProperty("Highway3D", out var h3) && h3.ValueKind is JsonValueKind.True or JsonValueKind.False) _highway3D = h3.GetBoolean();
             if (doc.RootElement.TryGetProperty("CheckUpdates", out var cu) && cu.ValueKind is JsonValueKind.True or JsonValueKind.False) _checkUpdates = cu.GetBoolean();
+            if (doc.RootElement.TryGetProperty("SearchSingers", out var ss) && ss.ValueKind is JsonValueKind.True or JsonValueKind.False) _searchSingers = ss.GetBoolean();
             if (doc.RootElement.TryGetProperty("ShowTour", out var st) && st.ValueKind is JsonValueKind.True or JsonValueKind.False) _showTour = st.GetBoolean();
+            if (doc.RootElement.TryGetProperty("Theme", out var th) && th.ValueKind == JsonValueKind.String) _theme = Services.Theme.Normalize(th.GetString());
+            if (doc.RootElement.TryGetProperty("Language", out var la) && la.ValueKind == JsonValueKind.String) _language = L.Normalize(la.GetString());
             if (doc.RootElement.TryGetProperty("Recent", out var r) && r.ValueKind == JsonValueKind.Array)
                 _recent = r.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList();
         }
@@ -163,7 +179,10 @@ public static class AppSettings
             all["ExportLipsync"] = JsonSerializer.SerializeToElement(_exportLipsync);
             all["Highway3D"] = JsonSerializer.SerializeToElement(_highway3D);
             all["CheckUpdates"] = JsonSerializer.SerializeToElement(_checkUpdates);
+            all["SearchSingers"] = JsonSerializer.SerializeToElement(_searchSingers);
             all["ShowTour"] = JsonSerializer.SerializeToElement(_showTour);
+            all["Theme"] = JsonSerializer.SerializeToElement(_theme);
+            all["Language"] = JsonSerializer.SerializeToElement(_language);
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
             File.WriteAllText(Path, JsonSerializer.Serialize(all));
         }
@@ -185,7 +204,10 @@ public static class AppSettings
         windowPrefs["ExportLipsync"] = _exportLipsync;
         windowPrefs["Highway3D"] = _highway3D;
         windowPrefs["CheckUpdates"] = _checkUpdates;
+        windowPrefs["SearchSingers"] = _searchSingers;
         windowPrefs["ShowTour"] = _showTour;
+        windowPrefs["Theme"] = _theme;
+        windowPrefs["Language"] = _language;
         return windowPrefs;
     }
 }

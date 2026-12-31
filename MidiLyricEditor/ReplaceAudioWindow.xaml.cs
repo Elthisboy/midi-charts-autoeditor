@@ -1,3 +1,4 @@
+using MidiLyricEditor.Services;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
@@ -23,7 +24,7 @@ public partial class ReplaceAudioWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Audio nuevo (la misma canción con más calidad)",
+            Title = L.T("Audio nuevo (la misma canción con más calidad)"),
             Filter = ReplaceAudioViewModel.Filter,
             InitialDirectory = startFolder is not null && Directory.Exists(startFolder) ? startFolder : "",
         };

@@ -8,16 +8,18 @@ namespace MidiLyricEditor.Services.VocalAi;
 
 public sealed record VocalAiProgress(string Stage, double Pct, string Message)
 {
+    public string Message { get; init; } = L.Engine(Message ?? "");
+
     public string StageLabel => Stage switch
     {
-        "separate" => "Separar la voz",
-        "pitch"    => "Detectar el tono",
-        "align"    => "Alinear la letra",
-        "karaoke"  => "Separar voz principal y coros",
-        "singers"  => "Cantantes",
-        "notes"    => "Crear las notas",
-        "warn"     => "Aviso",
-        "hints"    => "Pistas",
+        "separate" => L.T("Separar la voz"),
+        "pitch"    => L.T("Detectar el tono"),
+        "align"    => L.T("Alinear la letra"),
+        "karaoke"  => L.T("Separar voz principal y coros"),
+        "singers"  => L.T("Cantantes"),
+        "notes"    => L.T("Crear las notas"),
+        "warn"     => L.T("Aviso"),
+        "hints"    => L.T("Pistas de la letra"),
         _ => Stage,
     };
 }
@@ -36,10 +38,10 @@ public sealed class VocalAiCheck
 
     public string Summary => !Ok
         ? (Error ?? (Missing.Count > 0
-            ? "Faltan paquetes: " + string.Join(", ", Missing.Select(m => Reasons.TryGetValue(m, out var r) ? $"{m} ({r})" : m)) + ". Pulsa «Instalar / actualizar» para repararlos."
-            : "Entorno incompleto"))
-        : Cuda ? $"Listo · GPU {Gpu} ({VramGb:0.#} GB) · PyTorch {Torch}"
-               : $"Listo · sin GPU (CPU, lento) · PyTorch {Torch}";
+            ? L.X("Faltan paquetes: {0}. Pulsa «Instalar / actualizar» para repararlos.", string.Join(", ", Missing.Select(m => Reasons.TryGetValue(m, out var r) ? $"{m} ({r})" : m)))
+            : L.T("Entorno incompleto")))
+        : Cuda ? L.F($"Listo · GPU {Gpu} ({VramGb:0.#} GB) · PyTorch {Torch}")
+               : L.F($"Listo · sin GPU (CPU, lento) · PyTorch {Torch}");
 }
 
 public sealed class VocalAiRequest
@@ -82,7 +84,7 @@ public static class VocalArrangementInfo
 {
     public static string Flag(this VocalArrangement a) => a switch
     {
-        VocalArrangement.Solo => "solo", VocalArrangement.Coros => "coros", VocalArrangement.DuetAlt => "duet-alt",
+        VocalArrangement.Solo => "solo", VocalArrangement.Coros => L.T("coros"), VocalArrangement.DuetAlt => "duet-alt",
         VocalArrangement.DuetHarm => "duet-harm", VocalArrangement.Trio => "trio", _ => "auto",
     };
     public static int Voices(this VocalArrangement a) => a switch
@@ -109,10 +111,10 @@ public static class VocalAiRunner
                     if (doc.RootElement.TryGetProperty("done", out _))
                         result = JsonSerializer.Deserialize<VocalAiCheck>(line, JsonOpts);
                     else if (doc.RootElement.TryGetProperty("error", out var err))
-                        lastError = err.GetString();
+                        lastError = L.Engine(err.GetString());
                 }
             });
-        return result ?? new VocalAiCheck { Ok = false, Error = lastError ?? $"El comprobador terminó con código {code}" };
+        return result ?? new VocalAiCheck { Ok = false, Error = lastError ?? L.F($"El comprobador terminó con código {code}") };
     }
 
     /// <summary>BPM and first beat of an audio file (librosa beat tracking; the alternatives are the usual 2:3 / 3:4 / 2:1 confusions).</summary>
@@ -126,9 +128,9 @@ public static class VocalAiRunner
             {
                 if (!TryParse(line, out var doc)) return;
                 if (doc.RootElement.TryGetProperty("done", out _)) result = JsonSerializer.Deserialize<TempoEstimate>(line, JsonOpts);
-                else if (doc.RootElement.TryGetProperty("error", out var err)) lastError = err.GetString();
+                else if (doc.RootElement.TryGetProperty("error", out var err)) lastError = L.Engine(err.GetString());
             });
-        return result ?? throw new InvalidOperationException(lastError ?? $"El detector de tempo terminó con código {code}");
+        return result ?? throw new InvalidOperationException(lastError ?? L.F($"El detector de tempo terminó con código {code}"));
     }
 
     /// <summary>
@@ -144,12 +146,12 @@ public static class VocalAiRunner
             onStdout: line =>
             {
                 if (!TryParse(line, out var doc)) return;
-                if (doc.RootElement.TryGetProperty("error", out var err)) lastError = err.GetString();
+                if (doc.RootElement.TryGetProperty("error", out var err)) lastError = L.Engine(err.GetString());
                 else if (doc.RootElement.TryGetProperty("stage", out _) && progress is not null)
                     progress.Report(JsonSerializer.Deserialize<VocalAiProgress>(line, JsonOpts)!);
             });
         if (!File.Exists(outJson))
-            throw new InvalidOperationException(lastError ?? $"El detector de tono terminó con código {code}");
+            throw new InvalidOperationException(lastError ?? L.F($"El detector de tono terminó con código {code}"));
     }
 
     /// <summary>Separates the singing voice out of a mix into <paramref name="outWav"/> (Demucs, ~1 min).</summary>
@@ -162,12 +164,12 @@ public static class VocalAiRunner
             onStdout: line =>
             {
                 if (!TryParse(line, out var doc)) return;
-                if (doc.RootElement.TryGetProperty("error", out var err)) lastError = err.GetString();
+                if (doc.RootElement.TryGetProperty("error", out var err)) lastError = L.Engine(err.GetString());
                 else if (doc.RootElement.TryGetProperty("stage", out _) && progress is not null)
                     progress.Report(JsonSerializer.Deserialize<VocalAiProgress>(line, JsonOpts)!);
             });
         if (!File.Exists(outWav))
-            throw new InvalidOperationException(lastError ?? $"La separación terminó con código {code}");
+            throw new InvalidOperationException(lastError ?? L.F($"La separación terminó con código {code}"));
     }
 
     /// <summary>
@@ -189,11 +191,11 @@ public static class VocalAiRunner
             {
                 if (!TryParse(line, out var doc)) return;
                 if (doc.RootElement.TryGetProperty("done", out _)) result = JsonSerializer.Deserialize<VoiceSync>(line, JsonOpts);
-                else if (doc.RootElement.TryGetProperty("error", out var err)) lastError = err.GetString();
+                else if (doc.RootElement.TryGetProperty("error", out var err)) lastError = L.Engine(err.GetString());
                 else if (doc.RootElement.TryGetProperty("stage", out _) && progress is not null)
                     progress.Report(JsonSerializer.Deserialize<VocalAiProgress>(line, JsonOpts)!);
             });
-        return result ?? throw new InvalidOperationException(lastError ?? $"La comprobación de la voz terminó con código {code}");
+        return result ?? throw new InvalidOperationException(lastError ?? L.F($"La comprobación de la voz terminó con código {code}"));
     }
 
     /// <summary>Runs the whole pipeline; returns the parsed <c>vocalai.json</c>.</summary>
@@ -232,18 +234,19 @@ public static class VocalAiRunner
         {
             if (!TryParse(line, out var doc)) { log.Report(line); return; }
             var root = doc.RootElement;
-            if (root.TryGetProperty("error", out var err)) { error = err.GetString(); return; }
+            if (root.TryGetProperty("error", out var err)) { error = L.Engine(err.GetString()); return; }
             if (root.TryGetProperty("done", out _)) { done = true; return; }
             if (root.TryGetProperty("stage", out var st))
             {
                 double pct = root.TryGetProperty("pct", out var p) ? p.GetDouble() : 0;
                 string msg = root.TryGetProperty("msg", out var m) ? m.GetString() ?? "" : "";
+                if (st.GetString() == "warn") AppLog.Write("vocalai aviso: " + msg);      // which engine wrote the notes, if one failed
                 progress.Report(new VocalAiProgress(st.GetString() ?? "", pct, msg));
             }
         });
 
         if (error is not null) throw new InvalidOperationException(error);
-        if (code != 0 || !done) throw new InvalidOperationException($"El proceso terminó con código {code} sin resultado. Mira el registro.");
+        if (code != 0 || !done) throw new InvalidOperationException(L.F($"El proceso terminó con código {code} sin resultado. Mira el registro."));
         return VocalAiResult.Load(outPath);
     }
 
@@ -265,18 +268,18 @@ public static class VocalAiRunner
                 if (root.TryGetProperty("done", out _)) result = root.Clone();
                 else if (root.TryGetProperty("error", out var err))
                 {
-                    lastError = err.GetString();
+                    lastError = L.Engine(err.GetString());
                     outdated = root.TryGetProperty("outdated", out var o) && o.ValueKind == JsonValueKind.True;
                 }
                 else if (root.TryGetProperty("stage", out var st))
                 {
                     var msg = root.TryGetProperty("msg", out var m) ? m.GetString() ?? "" : "";
-                    if (st.GetString() == "warn") log?.Report("AVISO: " + msg);
+                    if (st.GetString() == "warn") log?.Report(L.T("AVISO: ") + L.Engine(msg));
                     else progress?.Report(new VocalAiProgress(st.GetString() ?? "", root.TryGetProperty("pct", out var p) ? p.GetDouble() : 0, msg));
                 }
             });
-        if (result is null && outdated) throw new DownloaderOutdatedException(lastError ?? "yt-dlp está desactualizado");
-        return result ?? throw new InvalidOperationException(lastError ?? $"El descargador terminó con código {code}");
+        if (result is null && outdated) throw new DownloaderOutdatedException(lastError ?? L.T("yt-dlp está desactualizado"));
+        return result ?? throw new InvalidOperationException(lastError ?? L.F($"El descargador terminó con código {code}"));
     }
 
     private static readonly DownloaderRetry Retry = new(VocalAiEnvironment.UpdateDownloaderAsync, DownloaderVersionAsync);
@@ -352,13 +355,13 @@ public static class VocalAiRunner
                 if (!TryParse(line, out var doc)) return;
                 var root = doc.RootElement;
                 if (root.TryGetProperty("done", out _)) result = root.Clone();
-                else if (root.TryGetProperty("error", out var err)) lastError = err.GetString();
+                else if (root.TryGetProperty("error", out var err)) lastError = L.Engine(err.GetString());
                 else if (root.TryGetProperty("stage", out var st) && progress is not null)
                     progress.Report(new VocalAiProgress(st.GetString() ?? "",
                         root.TryGetProperty("pct", out var p) ? p.GetDouble() : 0,
                         root.TryGetProperty("msg", out var m) ? m.GetString() ?? "" : ""));
             });
-        return result ?? throw new InvalidOperationException(lastError ?? $"El aprendizaje terminó con código {code}");
+        return result ?? throw new InvalidOperationException(lastError ?? L.F($"El aprendizaje terminó con código {code}"));
     }
 
     private static bool TryParse(string line, out JsonDocument doc)
@@ -509,8 +512,8 @@ public sealed class VoiceSync
 
     /// <summary>What the user should look at, or null.</summary>
     public string? Warning =>
-        !Sure ? "no se reconoce la voz del karaoke en el audio: puede ser otra canción, otra versión o un instrumental"
-        : Drifts ? $"la voz se descuadra desde {MidiLyricService.FormatMs(Off[0].Ms)}: el audio parece otra versión de la canción"
+        !Sure ? L.T("no se reconoce la voz del karaoke en el audio: puede ser otra canción, otra versión o un instrumental")
+        : Drifts ? L.F($"la voz se descuadra desde {MidiLyricService.FormatMs(Off[0].Ms)}: el audio parece otra versión de la canción")
         : null;
 }
 
@@ -611,13 +614,80 @@ public sealed class VocalAiSingers
     [JsonPropertyName("confidence")] public Dictionary<string, double> Confidence { get; set; } = [];
     [JsonPropertyName("counts")] public List<int> Counts { get; set; } = [];
     [JsonPropertyName("model")] public string Model { get; set; } = "";
+    /// <summary>Lyric line index → the voice-print of that line; empty in results of older versions.</summary>
+    [JsonPropertyName("prints")] public Dictionary<string, float[]> Prints { get; set; } = [];
+    /// <summary>The lines the user has answered for (corrected, or said they are right).</summary>
+    [JsonIgnore] public HashSet<int> Confirmed { get; } = [];
+    /// <summary>A and B are the other way round than the detector named them.</summary>
+    [JsonIgnore] public bool Swapped { get; set; }
+    private Dictionary<string, int>? _detected;
+    /// <summary>The split as the detector left it (with A and B as they are named now).</summary>
+    [JsonIgnore] public IReadOnlyDictionary<string, int> Detected => _detected ?? Lines;
+
+    /// <summary>The split a source left (<see cref="ApplyClues"/>): what the samples start from instead of the detector's.</summary>
+    [JsonIgnore] public Dictionary<string, int>? FromClues { get; set; }
 
     public int SingerOf(int line) => Lines.TryGetValue(line.ToString(), out var s) ? s : 1;
     public double ConfidenceOf(int line) => Confidence.TryGetValue(line.ToString(), out var c) ? c : 1.0;
     public void SetSinger(int line, int singer)
     {
+        _detected ??= new(Lines);
         if (SingerOf(line) != singer) Edited.Add(line);
         Lines[line.ToString()] = singer;
+        Counts = [Lines.Values.Count(v => v == 1), Lines.Values.Count(v => v == 2)];
+    }
+
+    /// <summary>A becomes B and B becomes A, in the detector's split too.</summary>
+    public void Swap()
+    {
+        foreach (var lines in new[] { Lines, _detected, FromClues })
+            if (lines is not null)
+                foreach (var key in lines.Keys.ToList()) if (lines[key] is 1 or 2) lines[key] = 3 - lines[key];
+        Swapped = !Swapped;
+        Counts = [Lines.Values.Count(v => v == 1), Lines.Values.Count(v => v == 2)];
+    }
+
+    /// <summary>Back to the detector's split, without anything the user or the samples changed.</summary>
+    public void Reset()
+    {
+        if (_detected is not null) Lines = new(_detected);
+        FromClues = null;
+        Edited.Clear();
+        Confirmed.Clear();
+        Counts = [Lines.Values.Count(v => v == 1), Lines.Values.Count(v => v == 2)];
+    }
+
+    /// <summary>Names the other lines from the ones the user has answered for. <paramref name="longEnough"/>: the line can be a sample.</summary>
+    public SamplesResult NameTheRest(Func<int, bool> longEnough, bool ownStems)
+    {
+        var said = Confirmed.ToDictionary(l => l, SingerOf);
+        var result = SingerSamples.Name(ByLine(FromClues ?? Detected), said, Confirmed.Where(longEnough).ToList(), ByLine(Prints), ownStems);
+        Take(result.Lines);
+        return result;
+    }
+
+    /// <summary>Takes what a source says of the lines (<see cref="SingerClues.ByLine"/>) where the voices agree with it.</summary>
+    public CluesResult ApplyClues(IReadOnlyDictionary<int, int> clues, Func<int, bool> longEnough)
+    {
+        var said = Confirmed.ToDictionary(l => l, SingerOf);
+        var result = SingerClues.Apply(ByLine(Detected), said, clues, ByLine(Prints), longEnough);
+        if (result.Outcome != CluesOutcome.Applied) return result;     // what there was stays
+        Take(result.Lines);
+        FromClues = new(Lines);
+        return result;
+    }
+
+    private static Dictionary<int, T> ByLine<T>(IEnumerable<KeyValuePair<string, T>> d) =>
+        d.Where(kv => int.TryParse(kv.Key, out _)).ToDictionary(kv => int.Parse(kv.Key), kv => kv.Value);
+
+    private void Take(IReadOnlyDictionary<int, int> lines)
+    {
+        var detected = ByLine(Detected);
+        _detected ??= new(Lines);
+        Lines = lines.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value);
+        // a line that is again as detected keeps the notes it was heard with
+        Edited.Clear();
+        foreach (var (l, s) in lines) if (detected.GetValueOrDefault(l, 1) != s) Edited.Add(l);
         Counts = [Lines.Values.Count(v => v == 1), Lines.Values.Count(v => v == 2)];
     }
 }
@@ -668,20 +738,24 @@ public sealed class VocalAiResult
     public void SwapSingers()
     {
         if (Singers is not { } s) return;
-        foreach (var key in s.Lines.Keys.ToList()) if (s.Lines[key] is 1 or 2) s.Lines[key] = 3 - s.Lines[key];
-        s.Counts = [s.Lines.Values.Count(v => v == 1), s.Lines.Values.Count(v => v == 2)];
+        s.Swap();
         if (Duet.Count == 0) return;
         foreach (var v in Duet) v.Singer = 3 - v.Singer;
         foreach (var n in Notes) if (n.Singer is 1 or 2) n.Singer = 3 - n.Singer;
     }
 
     /// <summary>The singers of a previous session, with the user's changes.</summary>
-    public void RestoreSingers(IReadOnlyDictionary<string, int> saved)
+    /// <param name="swapped">Whether A and B were exchanged; null (saved by an older version) = guess it.</param>
+    /// <param name="confirmed">The lines the user had answered for.</param>
+    public void RestoreSingers(IReadOnlyDictionary<string, int> saved, bool? swapped = null, IEnumerable<int>? confirmed = null,
+                               IReadOnlyDictionary<string, int>? fromClues = null)
     {
         if (Singers is not { } s) return;
         var solo = saved.Where(kv => kv.Value is 1 or 2 && s.Lines.GetValueOrDefault(kv.Key) is 1 or 2).ToList();
-        if (Duet.Count > 0 && solo.Count(kv => s.Lines[kv.Key] != kv.Value) * 2 > solo.Count) SwapSingers();
+        if (swapped ?? (Duet.Count > 0 && solo.Count(kv => s.Lines[kv.Key] != kv.Value) * 2 > solo.Count)) SwapSingers();
         foreach (var (k, v) in saved) if (int.TryParse(k, out var line)) s.SetSinger(line, v);
+        foreach (var line in confirmed ?? []) s.Confirmed.Add(line);
+        if (fromClues?.Count > 0) s.FromClues = new(fromClues);
     }
 
     /// <summary>Who sings a lyric line of a duet (the detector's or the user's answer; 1 without one).</summary>
@@ -770,7 +844,7 @@ public sealed class VocalAiResult
     public static VocalAiResult Load(string path)
     {
         var r = JsonSerializer.Deserialize<VocalAiResult>(File.ReadAllText(path))
-                ?? throw new InvalidOperationException("vocalai.json vacío");
+                ?? throw new InvalidOperationException(L.T("vocalai.json vacío"));
         r.Path = path;
         return r;
     }
@@ -841,12 +915,14 @@ public sealed class UrlSongInfo
     /// <summary>Where the lyrics came from: lrclib, youtube-subs (written by people) or youtube-auto (YouTube's automatic captions).</summary>
     [JsonPropertyName("lyrics_source")] public string LyricsSource { get; set; } = "";
     /// <summary>What to know about the lyrics found, or what LRCLIB has that is not surely this song.</summary>
-    [JsonPropertyName("lyrics_note")] public string LyricsNote { get; set; } = "";
+    [JsonPropertyName("lyrics_note")] public string LyricsNote { get => _lyricsNote; set => _lyricsNote = L.Engine(value) ?? ""; }
+    private string _lyricsNote = "";
 }
 
 /// <summary>The lyrics found for a song of the link list.</summary>
 public sealed class UrlLyrics
 {
     [JsonPropertyName("plain")] public string Plain { get; set; } = "";
-    [JsonPropertyName("note")] public string Note { get; set; } = "";
+    [JsonPropertyName("note")] public string Note { get => _note; set => _note = L.Engine(value) ?? ""; }
+    private string _note = "";
 }

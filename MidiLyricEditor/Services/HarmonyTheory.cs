@@ -4,7 +4,8 @@ namespace MidiLyricEditor.Services;
 public readonly record struct MusicKey(int Tonic, bool Minor)
 {
     private static readonly string[] NamesEs = ["Do", "Do♯", "Re", "Mi♭", "Mi", "Fa", "Fa♯", "Sol", "La♭", "La", "Si♭", "Si"];
-    public string Name => NamesEs[Tonic] + (Minor ? " menor" : " mayor");
+    private static readonly string[] NamesEn = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+    public string Name => (L.IsEnglish ? NamesEn : NamesEs)[Tonic] + (Minor ? L.T(" menor") : L.T(" mayor"));
     public override string ToString() => Name;
 
     private static readonly int[] MajorSteps = [0, 2, 4, 5, 7, 9, 11];

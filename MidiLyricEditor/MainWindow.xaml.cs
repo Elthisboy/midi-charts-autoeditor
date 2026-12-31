@@ -101,6 +101,68 @@ public partial class MainWindow : Window
         };
     }
 
+    // ── the board: phrases, channels, start screen ────────────────────
+
+    private void OnGoToStart(object sender, RoutedEventArgs e) { if (DataContext is MainViewModel vm) vm.SeekToMs(0); }
+
+    /// <summary>A button that opens its own menu (and gives it the song).</summary>
+    private void OnMenuButton(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } button) return;
+        menu.DataContext = DataContext;
+        menu.PlacementTarget = button;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+        menu.IsOpen = true;
+    }
+
+    /// <summary>The list follows the song; when the user is choosing in it, the selected phrase only has to be in view.</summary>
+    private void OnPhraseSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (PhraseList.SelectedItem is not { } line || DataContext is not MainViewModel vm) return;
+        if (vm.IsPlaying && !vm.AutoFollow) return;
+        PhraseList.ScrollIntoView(line);
+        // one more after it, to read what comes next
+        int next = PhraseList.SelectedIndex + 1;
+        if (vm.IsPlaying && next < PhraseList.Items.Count) PhraseList.ScrollIntoView(PhraseList.Items[next]);
+    }
+
+    private PhraseLine? LineAt(object source) =>
+        source is DependencyObject d && ItemsControl.ContainerFromElement(PhraseList, d) is ListBoxItem { DataContext: PhraseLine line } ? line : null;
+
+    private void OnPhraseClick(object sender, MouseButtonEventArgs e)
+    {
+        if (LineAt(e.OriginalSource) is { } line && DataContext is MainViewModel vm) vm.GoToPhrase(line);
+    }
+
+    private void OnPhraseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (LineAt(e.OriginalSource) is not null && DataContext is MainViewModel vm && vm.OpenPhraseEditorCommand.CanExecute(null)) vm.OpenPhraseEditorCommand.Execute(null);
+    }
+
+    private void OnVoiceRollOpen()
+    {
+        if (DataContext is MainViewModel vm && vm.OpenMidiEditorCommand.CanExecute(null)) vm.OpenMidiEditorCommand.Execute(null);
+    }
+
+    private void OnLinkKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || DataContext is not MainViewModel vm || !vm.CreateFromLinkCommand.CanExecute(null)) return;
+        vm.CreateFromLinkCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    /// <summary>The parts of a recent song go under its title when there is no room beside it.</summary>
+    private void OnRecentListSize(object sender, SizeChangedEventArgs e) => RecentList.Tag = e.NewSize.Width < 760 ? "estrecho" : null;
+
+    /// <summary>In a short window the waveform gives its room to the phrases.</summary>
+    protected override void OnRenderSizeChanged(SizeChangedInfo info)
+    {
+        base.OnRenderSizeChanged(info);
+        if (info.HeightChanged) WaveRow.Height = new GridLength(info.NewSize.Height < 720 ? 52 : 74);
+    }
+
+    private void OnAiChanged() => Dispatcher.BeginInvoke(() => (DataContext as MainViewModel)?.RefreshAiState());
+
     private void ScrollHandler(object item) => LyricGrid.ScrollIntoView(item);
 
     // ── grid: right-click menu on the selected syllables ──────────────
@@ -132,7 +194,7 @@ public partial class MainWindow : Window
         if (header is not null)
             header.Header = n == 1 && first is not null
                 ? $"«{first.Text}» ({first.VoiceLabel}, {first.FormattedTime})"
-                : $"{n} sílabas seleccionadas";
+                : L.F($"{n} sílabas seleccionadas");
     }
 
     private static VoiceId VoiceFromTag(object sender) =>
@@ -277,8 +339,8 @@ public partial class MainWindow : Window
         var parts = tag.Split(',');
         var from = (VoiceId)int.Parse(parts[0]); var to = (VoiceId)int.Parse(parts[1]);
         if (vm.Notes.Any(n => n.Voice == to) &&
-            MessageBox.Show(this, $"{VoiceConfig.GetShortLabel(to)} ya tiene notas. ¿Reemplazarlas con una copia de {VoiceConfig.GetShortLabel(from)}?",
-                "Copiar voz", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK)
+            MessageBox.Show(this, L.F($"{VoiceConfig.GetShortLabel(to)} ya tiene notas. ¿Reemplazarlas con una copia de {VoiceConfig.GetShortLabel(from)}?"),
+                L.T("Copiar voz"), MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK)
             return;
         vm.CopyVoice(from, to);
         if (to != VoiceId.Main && !vm.VoiceManager.IsHarmonyMode) vm.VoiceManager.Mode = VoiceMode.Harmony;
@@ -290,13 +352,13 @@ public partial class MainWindow : Window
         var voice = (VoiceId)int.Parse(tag);
         if (!vm.Notes.Any(n => n.Voice == voice) && !vm.Phrases.Any(p => p.Voice == voice))
         {
-            vm.Notify($"{VoiceConfig.GetShortLabel(voice)} ya está vacía.", ToastKind.Info);
+            vm.Notify(L.F($"{VoiceConfig.GetShortLabel(voice)} ya está vacía."), ToastKind.Info);
             return;
         }
         var msg = voice == VoiceId.Main
-            ? "¿Borrar todas las notas de V0? (la pista PART VOCALS se conserva vacía)"
-            : $"¿Eliminar {VoiceConfig.GetShortLabel(voice)} por completo? Se borran sus notas y frases y, al guardar, la pista {VoiceConfig.GetPrimaryTrackName(voice)} desaparece del archivo (se puede deshacer antes de guardar).";
-        if (MessageBox.Show(this, msg, "Eliminar voz", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+            ? L.T("¿Borrar todas las notas de V0? (la pista PART VOCALS se conserva vacía)")
+            : L.F($"¿Eliminar {VoiceConfig.GetShortLabel(voice)} por completo? Se borran sus notas y frases y, al guardar, la pista {VoiceConfig.GetPrimaryTrackName(voice)} desaparece del archivo (se puede deshacer antes de guardar).");
+        if (MessageBox.Show(this, msg, L.T("Eliminar voz"), MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         vm.ClearVoice(voice);
     }
 
@@ -332,7 +394,7 @@ public partial class MainWindow : Window
     private async void OnCleanLibraryRequested()
     {
         if (DataContext is not MainViewModel vm) return;
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Carpeta de canciones (biblioteca de YARG / Clone Hero) que limpiar" };
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = L.T("Carpeta de canciones (biblioteca de YARG / Clone Hero) que limpiar") };
         if (vm.SongFolder is { } song && Directory.GetParent(song) is { } parent) dlg.InitialDirectory = parent.FullName;
         if (dlg.ShowDialog(this) != true) return;
 
@@ -342,16 +404,14 @@ public partial class MainWindow : Window
         finally { Cursor = null; }
         if (found.Count == 0)
         {
-            vm.Notify("Ninguna canción de esa carpeta tiene subcarpetas del editor.", ToastKind.Success);
+            vm.Notify(L.T("Ninguna canción de esa carpeta tiene subcarpetas del editor."), ToastKind.Success);
             return;
         }
         var list = string.Join(Environment.NewLine, found.Take(12).Select(f => "  • " + Path.GetFileName(f)));
-        if (found.Count > 12) list += Environment.NewLine + $"  … y {found.Count - 12} más";
+        if (found.Count > 12) list += L.X("{0}  … y {1} más", Environment.NewLine, found.Count - 12);
         var answer = MessageBox.Show(this,
-            $"{found.Count} canciones tienen las subcarpetas .mle / original / opus_original de versiones anteriores " +
-            $"(YARG avisa de ellas con «Loose chart files halted all traversal…»):{Environment.NewLine}{Environment.NewLine}{list}{Environment.NewLine}{Environment.NewLine}" +
-            $"¿Moverlas a los datos del editor ({SongData.Root})? Las canciones no cambian; las versiones y los audios originales siguen disponibles desde «Abrir los datos del editor de esta canción».",
-            "Limpiar subcarpetas del editor", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            L.X("{0} canciones tienen las subcarpetas .mle / original / opus_original de versiones anteriores (YARG avisa de ellas con «Loose chart files halted all traversal…»):{1}{2}{3}{4}{5}¿Moverlas a los datos del editor ({6})? Las canciones no cambian; las versiones y los audios originales siguen disponibles desde «Abrir los datos del editor de esta canción».", found.Count, Environment.NewLine, Environment.NewLine, list, Environment.NewLine, Environment.NewLine, SongData.Root),
+            L.T("Limpiar subcarpetas del editor"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
 
         Cursor = System.Windows.Input.Cursors.Wait;
@@ -369,8 +429,8 @@ public partial class MainWindow : Window
         }
         finally { Cursor = null; }
         vm.Notify(left == 0
-            ? $"Listo: {found.Count} canciones limpias ({files} archivos movidos a los datos del editor)."
-            : $"{found.Count - left} canciones limpias; en {left} quedó algo que no se pudo mover (mira app.log).",
+            ? L.F($"Listo: {found.Count} canciones limpias ({files} archivos movidos a los datos del editor).")
+            : L.F($"{found.Count - left} canciones limpias; en {left} quedó algo que no se pudo mover (mira app.log)."),
             left == 0 ? ToastKind.Success : ToastKind.Error);
     }
 
@@ -428,8 +488,11 @@ public partial class MainWindow : Window
     private void OnFromUrlRequested()
     {
         if (DataContext is not MainViewModel vm) return;
-        if (_fromUrl is { IsLoaded: true }) { _fromUrl.Activate(); return; }
-        _fromUrl = new UrlImportWindow(new UrlImportViewModel(vm)) { Owner = this };
+        if (_fromUrl is { IsLoaded: true }) { (_fromUrl.DataContext as UrlImportViewModel)?.AddLinks(vm.TakeStartLink()); _fromUrl.Activate(); return; }
+        var urlVm = new UrlImportViewModel(vm);
+        urlVm.AddLinks(vm.TakeStartLink());
+        urlVm.OpenSongRequested += folder => { Activate(); vm.LoadFolder(folder); };
+        _fromUrl = new UrlImportWindow(urlVm) { Owner = this };
         _fromUrl.Closed += (_, _) => _fromUrl = null;
         _fromUrl.Show();
     }
@@ -497,8 +560,8 @@ public partial class MainWindow : Window
         var open = Application.Current.Windows.OfType<Window>().Where(w => !ReferenceEquals(w, this)).Select(w => w.Title).ToList();
         if (open.Count == 0) return true;
         MessageBox.Show(this,
-            "Para cambiar el audio hay que cerrar las otras ventanas del editor: " + string.Join(", ", open),
-            "Audio de la canción", MessageBoxButton.OK, MessageBoxImage.Information);
+            L.X("Para cambiar el audio hay que cerrar las otras ventanas del editor: {0}", string.Join(", ", open)),
+            L.T("Audio de la canción"), MessageBoxButton.OK, MessageBoxImage.Information);
         return false;
     }
 
@@ -512,6 +575,7 @@ public partial class MainWindow : Window
     {
         var win = new AppSettingsWindow { Owner = this };
         win.ShowDialog();
+        (DataContext as MainViewModel)?.RefreshThemeState();
     }
 
     private void OnProjectSettingsRequested()
@@ -527,8 +591,14 @@ public partial class MainWindow : Window
     {
         if (DataContext is not MainViewModel vm) return;
         CommitEditHandler();
-        var win = new ExportSongWindow(new ExportSongViewModel(vm)) { Owner = this };
+        var exportVm = new ExportSongViewModel(vm);
+        var win = new ExportSongWindow(exportVm) { Owner = this };
         win.ShowDialog();
+        // «Ver»: the dialog closes and the check that found the problem opens on it
+        if (exportVm.GoTo is not { } warning) return;
+        vm.SeekToMs(Math.Max(0, warning.AtMs - 500));
+        if (warning.IsVoice) vm.VocalCheckCommand.Execute(null);
+        else vm.InstrumentCheckCommand.Execute(null);
     }
 
     private VocalAiWindow? _vocalAi;
@@ -562,21 +632,20 @@ public partial class MainWindow : Window
     {
         if (DataContext is not MainViewModel vm) return false;
         var names = string.Join(", ", opusFiles.Select(System.IO.Path.GetFileName));
-        var msg = $"Esta canción tiene audio .opus ({names}).\n\nClone Hero y este editor no lo reproducen: ¿convertirlo a .ogg? " +
-                  $"Los .ogg quedan junto al chart y los .opus originales se guardan en los datos del editor de la canción («{OpusConverter.BackupFolder}»).";
+        var msg = L.X("Esta canción tiene audio .opus ({0}).\n\nClone Hero y este editor no lo reproducen: ¿convertirlo a .ogg? Los .ogg quedan junto al chart y los .opus originales se guardan en los datos del editor de la canción («{1}»).", names, OpusConverter.BackupFolder);
         if (!OpusConverter.CanConvert)
         {
-            MessageBox.Show(this, msg + "\n\nPara convertir hace falta el motor de IA (IA → Instalar la IA).", "Audio .opus",
+            MessageBox.Show(this, L.X("{0}\n\nPara convertir hace falta el motor de IA (IA → Instalar la IA).", msg), L.T("Audio .opus"),
                             MessageBoxButton.OK, MessageBoxImage.Information);
             return false;
         }
-        var r = MessageBox.Show(this, msg, "Audio .opus", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        var r = MessageBox.Show(this, msg, L.T("Audio .opus"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (r != MessageBoxResult.Yes) return false;
-        vm.SetBusyPublic(true, "Convirtiendo audio .opus a .ogg…");
+        vm.SetBusyPublic(true, L.T("Convirtiendo audio .opus a .ogg…"));
         try
         {
             var written = await OpusConverter.ConvertAsync(opusFiles, new Progress<string>(t => vm.SetBusyPublic(true, t)), CancellationToken.None);
-            vm.Notify($"{written.Count} archivos convertidos a .ogg (los .opus están en los datos del editor, «{OpusConverter.BackupFolder}»).", ToastKind.Success);
+            vm.Notify(L.F($"{written.Count} archivos convertidos a .ogg (los .opus están en los datos del editor, «{OpusConverter.BackupFolder}»)."), ToastKind.Success);
             return true;
         }
         finally { vm.SetBusyPublic(false); }
@@ -585,9 +654,18 @@ public partial class MainWindow : Window
     private void OnGenerateChartAiRequested()
     {
         if (DataContext is not MainViewModel vm) return;
+        var focus = vm.GenerateFocus;
+        vm.GenerateFocus = null;
         if (_chartAi is { IsLoaded: true }) { _chartAi.Activate(); return; }
         PlaybackManager.Instance.PauseAll();
         var chartVm = new ChartAiViewModel(vm);
+        if (focus is { } only)       // asked from the channel of an instrument: just that one
+        {
+            chartVm.Guitar = only == InstrumentType.Guitar;
+            chartVm.Bass = only == InstrumentType.Bass;
+            chartVm.Drums = only == InstrumentType.Drums;
+            chartVm.Keys = only == InstrumentType.Keys;
+        }
         // Imported closes the window first: open the voice one once that is done.
         chartVm.ContinueToVocals += () => Dispatcher.BeginInvoke(new Action(OnGenerateVocalAiRequested));
         _chartAi = new ChartAiWindow(chartVm) { Owner = this };
@@ -612,7 +690,7 @@ public partial class MainWindow : Window
         var chartVm = new ChartAiViewModel(vm);
         if (chartVm.HasExistingNotes)
         {
-            var r = MessageBox.Show(this, chartVm.ReplaceInfo + "\n\n¿Seguir con la generación rápida?", "Generación rápida",
+            var r = MessageBox.Show(this, L.X("{0}\n\n¿Seguir con la generación rápida?", chartVm.ReplaceInfo), L.T("Generación rápida"),
                                     MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (r != MessageBoxResult.Yes) return;
         }
@@ -665,8 +743,10 @@ public partial class MainWindow : Window
         Ctrl+Shift+R            Revisar las voces (reglas del juego)
 
         Espacio                 Reproducir / pausar
-        Shift+clic en fila      Ir a ese tiempo
+        Clic en una frase       Ir a ella · doble clic: escribir la letra
         Clic en la onda         Ir a ese tiempo
+        Notas de la voz         Clic: ir ahí · arrastrar: moverse · rueda: zoom · doble clic: editor
+        Shift+clic en sílaba    Ir a ese tiempo (en la tabla de sílabas)
         Highway                 Clic: ir a ese punto · arrastrar: mover la línea de tiempo
                                 Rueda o Ctrl + / − / 0: zoom
         A / B / L               Loop: inicio / fin / activar
@@ -748,7 +828,7 @@ public partial class MainWindow : Window
         instalado. El español usa pronunciación latinoamericana (z, ce y ci suenan como s).
 
         Instrumentos generados: Expert sale de la transcripción; Hard, Medium y Easy se hacen con el
-        mismo modelo que el botón «⇣ H/M/E desde X» (ver más abajo).
+        mismo modelo que el botón «H/M/E desde X» (ver más abajo).
         Si una pista ya trae dificultades pero le falta Expert, la ventana ofrece hacer solo lo que
         falta: Expert sale del audio, siguiendo las notas y los colores de la dificultad más alta que
         haya, y las que ya estaban no se tocan. Hace falta el audio de la canción.
@@ -790,7 +870,7 @@ public partial class MainWindow : Window
         con doble clic para ir a cada aviso y un botón para arreglar lo que se puede solo. Las
         reglas se comprobaron sobre 150 charts oficiales.
 
-        Si editas el Expert a mano, Hard, Medium y Easy se quedan atrás: el botón «⇣ H/M/E desde X»
+        Si editas el Expert a mano, Hard, Medium y Easy se quedan atrás: el botón «H/M/E desde X»
         del editor de instrumentos las rehace a partir del Expert (de esta pista o de todas): menos
         notas, menos colores, acordes más pequeños. Qué notas quedan y qué acorde lleva cada una lo
         decide un modelo aprendido de unos 2.400 charts oficiales (en canciones que
@@ -805,7 +885,7 @@ public partial class MainWindow : Window
         """;
 
     private void ShowShortcuts() =>
-        new HelpWindow("Atajos de teclado", Edition.Help(ShortcutHelpText)) { Owner = this }.ShowDialog();
+        new HelpWindow(L.T("Atajos de teclado"), Edition.Help(ShortcutHelpText)) { Owner = this }.ShowDialog();
 
     private void OnOpenGuide(object sender, RoutedEventArgs e) => WebHelp.Open(WebHelp.Start);
 
@@ -890,6 +970,11 @@ public partial class MainWindow : Window
     {
         WaveformBar.SeekRequested += OnWaveformSeek;
         HighwayControl.SeekRequested += OnHighwaySeek;
+        PlayPreview.SeekRequested += OnHighwaySeek;
+        VoiceRoll.Seek += OnHighwaySeek;
+        VoiceRoll.OpenRequested += OnVoiceRollOpen;
+        AiInstaller.Changed += OnAiChanged;
+        vm.EnableBoard();
         HighwayControl.EventIndexSelected += OnHighwayEventSelected;
         vm.VoiceManager.ModeChanged            += OnVoiceModeChangedInView;
         vm.VoiceManager.ActiveVoiceChanged     += OnActiveVoiceChangedInView;
@@ -925,6 +1010,10 @@ public partial class MainWindow : Window
     {
         WaveformBar.SeekRequested -= OnWaveformSeek;
         HighwayControl.SeekRequested -= OnHighwaySeek;
+        PlayPreview.SeekRequested -= OnHighwaySeek;
+        VoiceRoll.Seek -= OnHighwaySeek;
+        VoiceRoll.OpenRequested -= OnVoiceRollOpen;
+        AiInstaller.Changed -= OnAiChanged;
         HighwayControl.EventIndexSelected -= OnHighwayEventSelected;
         if (DataContext is MainViewModel vm)
         {
@@ -1002,14 +1091,14 @@ public partial class MainWindow : Window
         {
             // Bulk edits (duplicate, smart sync) are pushed to the model immediately so
             // the highway reflects them; single-note edits are synced on close / Ctrl+S.
-            pianoVm.BulkNotesChanged += () => owner.SyncFromPianoRoll(pianoVm.Notes, "Editar voces en piano roll");
+            pianoVm.BulkNotesChanged += () => owner.SyncFromPianoRoll(pianoVm.Notes, L.T("Editar voces en piano roll"));
             pianoVm.PhrasesChanged += () => owner.SyncPhrasesFromPianoRoll(pianoVm.Phrases);
             pianoVm.GhostRequested += () =>
             {
                 var dlg = new OpenFileDialog
                 {
-                    Title = "Chart de referencia (se dibuja detrás, no se modifica)",
-                    Filter = "MIDI de una canción (*.mid;*.midi)|*.mid;*.midi|Todos los archivos (*.*)|*.*",
+                    Title = L.T("Chart de referencia (se dibuja detrás, no se modifica)"),
+                    Filter = L.T("MIDI de una canción (*.mid;*.midi)|*.mid;*.midi|Todos los archivos (*.*)|*.*"),
                 };
                 if (dlg.ShowDialog(this) != true) return;
                 try
@@ -1022,14 +1111,14 @@ public partial class MainWindow : Window
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, "No se pudo leer ese MIDI: " + ex.Message, "Chart de referencia",
+                    MessageBox.Show(this, L.X("No se pudo leer ese MIDI: {0}", ex.Message), L.T("Chart de referencia"),
                                     MessageBoxButton.OK, MessageBoxImage.Warning);
                     AppLog.Error("ghost chart", ex);
                 }
             };
             pianoVm.CheckRequested += () =>
             {
-                owner.SyncFromPianoRoll(pianoVm.Notes, "Editar voces en piano roll");   // check what is on screen
+                owner.SyncFromPianoRoll(pianoVm.Notes, L.T("Editar voces en piano roll"));   // check what is on screen
                 OnVocalCheckRequested();
             };
             pianoVm.SaveRequested += () =>
@@ -1208,7 +1297,7 @@ public partial class MainWindow : Window
         {
             var item = new MenuItem
             {
-                Header = device.IsDefault ? $"{device.Name} (predeterminado)" : device.Name,
+                Header = device.IsDefault ? L.F($"{device.Name} (predeterminado)") : device.Name,
                 IsCheckable = true,
                 IsChecked = device == vm.SelectedAudioDevice,
                 Tag = device
@@ -1221,7 +1310,7 @@ public partial class MainWindow : Window
         {
             DeviceMenu.Items.Add(new MenuItem
             {
-                Header = "(no se encontraron dispositivos)",
+                Header = L.T("(no se encontraron dispositivos)"),
                 IsEnabled = false
             });
         }
@@ -1388,7 +1477,7 @@ public partial class MainWindow : Window
         var recent = Services.AppSettings.Recent;
         if (recent.Count == 0)
         {
-            menu.Items.Add(new MenuItem { Header = "(vacío)", IsEnabled = false });
+            menu.Items.Add(new MenuItem { Header = L.T("(vacío)"), IsEnabled = false });
             return;
         }
         foreach (var path in recent)
@@ -1410,13 +1499,13 @@ public partial class MainWindow : Window
     {
         if (DataContext is not MainViewModel vm || vm.LoadedFilePath is not { } song)
         {
-            MessageBox.Show(this, "Abre una canción primero.", "Versiones guardadas", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(this, L.T("Abre una canción primero."), L.T("Versiones guardadas"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         if (vm.IsDirty)
         {
-            var ask = MessageBox.Show(this, "Hay cambios sin guardar. ¿Guardarlos antes de mirar las versiones?",
-                                      "Versiones guardadas", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            var ask = MessageBox.Show(this, L.T("Hay cambios sin guardar. ¿Guardarlos antes de mirar las versiones?"),
+                                      L.T("Versiones guardadas"), MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             if (ask == MessageBoxResult.Cancel) return;
             if (ask == MessageBoxResult.Yes) vm.SaveCommand.Execute(null);
         }
@@ -1425,7 +1514,7 @@ public partial class MainWindow : Window
         if (win.Restored)
         {
             vm.LoadMidiFileDiscarding(song);
-            vm.Notify("Versión restaurada.", ToastKind.Success);
+            vm.Notify(L.T("Versión restaurada."), ToastKind.Success);
         }
     }
 
@@ -1434,12 +1523,12 @@ public partial class MainWindow : Window
         if (DataContext is not MainViewModel vm) return;
         var voice = vm.VoiceManager.IsHarmonyMode ? vm.VoiceManager.ActiveVoice : VoiceId.Main;
         if (vm.Notes.All(n => n.Voice != voice)) voice = VoiceId.Main;
-        if (vm.Notes.Count == 0) { vm.Notify("No hay letra que exportar.", ToastKind.Info); return; }
+        if (vm.Notes.Count == 0) { vm.Notify(L.T("No hay letra que exportar."), ToastKind.Info); return; }
 
         var dlg = new SaveFileDialog
         {
-            Title = "Exportar letra a .lrc",
-            Filter = "Letra karaoke (*.lrc)|*.lrc",
+            Title = L.T("Exportar letra a .lrc"),
+            Filter = L.T("Letra karaoke (*.lrc)|*.lrc"),
             DefaultExt = ".lrc",
             FileName = System.IO.Path.GetFileNameWithoutExtension(vm.LoadedFilePath ?? "lyrics"),
         };
@@ -1450,11 +1539,11 @@ public partial class MainWindow : Window
             var ini = folder is null ? null : SongIni.TryLoad(folder);
             var text = LrcFile.Build(vm.Notes, vm.Phrases, voice, ini?.Get("name"), ini?.Get("artist"));
             LrcFile.Write(dlg.FileName, text);
-            vm.Notify($"Letra de {VoiceConfig.GetShortLabel(voice)} exportada a {System.IO.Path.GetFileName(dlg.FileName)}.", ToastKind.Success);
+            vm.Notify(L.F($"Letra de {VoiceConfig.GetShortLabel(voice)} exportada a {System.IO.Path.GetFileName(dlg.FileName)}."), ToastKind.Success);
         }
         catch (Exception ex)
         {
-            vm.Notify("No se pudo exportar: " + ex.Message, ToastKind.Error);
+            vm.Notify(L.X("No se pudo exportar: {0}", ex.Message), ToastKind.Error);
             AppLog.Error("lrc export", ex);
         }
     }
@@ -1465,13 +1554,13 @@ public partial class MainWindow : Window
 
         if (vm.Notes.Count == 0)
         {
-            vm.Notify("No hay letra que exportar.", ToastKind.Info);
+            vm.Notify(L.T("No hay letra que exportar."), ToastKind.Info);
             return;
         }
 
         var dlg = new SaveFileDialog
         {
-            Title      = "Exportar letra a JSON",
+            Title      = L.T("Exportar letra a JSON"),
             Filter     = "JSON Files (*.json)|*.json",
             DefaultExt = ".json",
             FileName   = "lyrics",
@@ -1493,11 +1582,11 @@ public partial class MainWindow : Window
                 vm.LoadedAudioPath ?? "",
                 vm.AudioDurationMs);
 
-            vm.Notify($"Letra exportada a {Path.GetFileName(dlg.FileName)}", ToastKind.Success);
+            vm.Notify(L.F($"Letra exportada a {Path.GetFileName(dlg.FileName)}"), ToastKind.Success);
         }
         catch (Exception ex)
         {
-            vm.Notify($"No se pudo exportar: {ex.Message}", ToastKind.Error);
+            vm.Notify(L.F($"No se pudo exportar: {ex.Message}"), ToastKind.Error);
         }
     }
 

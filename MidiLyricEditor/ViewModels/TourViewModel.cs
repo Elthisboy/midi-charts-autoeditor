@@ -19,43 +19,43 @@ public sealed class TourViewModel : INotifyPropertyChanged
     {
         Steps =
         [
-            new("\uE838", "Empieza por una canción",
-                "Elige una de estas formas. Están en la pantalla de inicio y en el menú Archivo.",
+            new("\uE838", L.T("Empieza por una canción"),
+                L.T("Elige una de estas formas. Están en la pantalla de inicio y en el menú Archivo."),
                 [
-                    new("Ya tienes la canción", "Abrir carpeta de canción (Ctrl+O), o arrástrala a la ventana"),
-                    new("Solo tienes el audio", "Nueva canción desde un audio (Ctrl+N)"),
-                    new("Tienes un enlace", "Crear desde YouTube o Spotify (necesita la IA)"),
+                    new(L.T("Ya tienes la canción"), L.T("Abrir carpeta de canción (Ctrl+O), o arrástrala a la ventana")),
+                    new(L.T("Solo tienes el audio"), L.T("Nueva canción desde un audio (Ctrl+N)")),
+                    new(L.T("Tienes un enlace"), L.T("Crear desde YouTube o Spotify (necesita la IA)")),
                 ]),
-            new("\uE896", "Genera un borrador con la IA",
-                "Es opcional: sirve si a la canción le faltan voces o instrumentos. La IA se instala una sola vez.",
+            new("\uE896", L.T("Genera un borrador con la IA"),
+                L.T("Es opcional: sirve si a la canción le faltan voces o instrumentos. La IA se instala una sola vez."),
                 [
-                    new("Instalar", "IA → Instalar la IA"),
-                    new("Voz y letra", "IA → Generar la voz con IA (Ctrl+Shift+G)"),
-                    new("Instrumentos", "IA → Generar batería, bajo, guitarra y teclado (Ctrl+Shift+B)"),
+                    new(L.T("Instalar"), L.T("IA → Instalar la IA")),
+                    new(L.T("Voz y letra"), L.T("IA → Generar la voz con IA (Ctrl+Shift+G)")),
+                    new(L.T("Instrumentos"), L.T("IA → Generar batería, bajo, guitarra y teclado (Ctrl+Shift+B)")),
                 ],
-                "Instalar la IA…", installAi),
-            new("\uE70F", "Corrige lo que haga falta",
-                "La IA se equivoca: escucha la canción con Espacio y arregla lo que no cuadre.",
+                L.T("Instalar la IA…"), installAi),
+            new("\uE70F", L.T("Corrige lo que haga falta"),
+                L.T("La IA se equivoca: escucha la canción con Espacio y arregla lo que no cuadre."),
                 [
-                    new("Letra", "Voces → Letra por frases (Ctrl+L)"),
-                    new("Notas de voz", "Voces → Editor de voces (Ctrl+M)"),
-                    new("Instrumentos", "Instrumentos → Editor de instrumentos (Ctrl+E)"),
+                    new(L.T("Letra"), L.T("Voces → Letra por frases (Ctrl+L)")),
+                    new(L.T("Notas de voz"), L.T("Voces → Editor de voces (Ctrl+M)")),
+                    new(L.T("Instrumentos"), L.T("Instrumentos → Editor de instrumentos (Ctrl+E)")),
                 ]),
-            new("\uE74E", "Revisa y guarda",
-                "La revisión encuentra lo que el juego no aceptaría y arregla lo que puede.",
+            new("\uE74E", L.T("Revisa y guarda"),
+                L.T("La revisión encuentra lo que el juego no aceptaría y arregla lo que puede."),
                 [
-                    new("Revisar", "Voces → Revisar las voces, e Instrumentos → Revisar los instrumentos"),
-                    new("Guardar", "Archivo → Guardar (Ctrl+S): cambia la canción abierta"),
-                    new("Exportar", "Archivo → Exportar canción (Ctrl+Shift+E): crea una carpeta nueva lista para YARG o Clone Hero"),
+                    new(L.T("Revisar"), L.T("Voces → Revisar las voces, e Instrumentos → Revisar los instrumentos")),
+                    new(L.T("Guardar"), L.T("Archivo → Guardar (Ctrl+S): cambia la canción abierta")),
+                    new(L.T("Exportar"), L.T("Archivo → Exportar canción (Ctrl+Shift+E): crea una carpeta nueva lista para YARG o Clone Hero")),
                 ]),
-            new("\uE897", "Si te pierdes",
-                "Todo esto está en el menú Ayuda.",
+            new("\uE897", L.T("Si te pierdes"),
+                L.T("Todo esto está en el menú Ayuda."),
                 [
-                    new("Guía de uso", "Cada función explicada, en la web"),
-                    new("Atajos de teclado", "F1"),
-                    new("Mini recorrido", "Vuelve a abrir esta ventana"),
+                    new(L.T("Guía de uso"), L.T("Cada función explicada, en la web")),
+                    new(L.T("Atajos de teclado"), "F1"),
+                    new(L.T("Mini recorrido"), L.T("Vuelve a abrir esta ventana")),
                 ],
-                "Abrir la guía", openGuide),
+                L.T("Abrir la guía"), openGuide),
         ];
         NextCommand = new RelayCommand(Next);
         BackCommand = new RelayCommand(() => Go(_index - 1), () => CanGoBack);
@@ -71,10 +71,10 @@ public sealed class TourViewModel : INotifyPropertyChanged
     public IReadOnlyList<TourStep> Steps { get; }
     public TourStep Step => Steps[_index];
     public int Index => _index;
-    public string Position => $"{_index + 1} de {Steps.Count}";
+    public string Position => L.F($"{_index + 1} de {Steps.Count}");
     public bool CanGoBack => _index > 0;
     public bool IsLast => _index == Steps.Count - 1;
-    public string NextText => IsLast ? "_Terminar" : "_Siguiente";
+    public string NextText => IsLast ? L.T("_Terminar") : L.T("_Siguiente");
     public bool HasAction => Step.Action is not null;
 
     /// <summary>Saved at once, so it counts however the window is closed.</summary>

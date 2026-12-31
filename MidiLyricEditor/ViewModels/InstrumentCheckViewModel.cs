@@ -25,7 +25,7 @@ public sealed class InstrumentCheckViewModel : INotifyPropertyChanged
     public InstrumentCheckViewModel(InstrumentEditorViewModel editor)
     {
         _editor = editor;
-        Filters.Add(new CheckFilter("Todas las pistas", null));
+        Filters.Add(new CheckFilter(L.T("Todas las pistas"), null));
         foreach (var t in editor.Tracks.Where(t => t.NotesByDifficulty.Values.Any(c => c.Count > 0)))
             Filters.Add(new CheckFilter(t.Name, t.Instrument));
         _filter = Filters[0];
@@ -66,8 +66,8 @@ public sealed class InstrumentCheckViewModel : INotifyPropertyChanged
 
     /// <summary>The second fix button names what it will touch.</summary>
     public string FixKindLabel => _selected?.CanFix == true
-        ? $"Arreglar solo los de este tipo ({Issues.Count(i => i.Kind == _selected.Kind)})"
-        : "Arreglar solo los de este tipo";
+        ? L.F($"Arreglar solo los de este tipo ({Issues.Count(i => i.Kind == _selected.Kind)})")
+        : L.T("Arreglar solo los de este tipo");
 
     private string _summary = "";
     public string Summary { get => _summary; private set { _summary = value; OnPropertyChanged(); } }
@@ -87,11 +87,10 @@ public sealed class InstrumentCheckViewModel : INotifyPropertyChanged
         int warnings = Issues.Count(i => i.Level == CheckLevel.Warning);
         int infos = Issues.Count(i => i.Level == CheckLevel.Info);
         bool anyNotes = _editor.Tracks.Any(t => t.NotesByDifficulty.Values.Any(c => c.Count > 0));
-        Summary = !anyNotes ? "Esta canción todavía no tiene notas de instrumentos: no hay nada que revisar."
+        Summary = !anyNotes ? L.T("Esta canción todavía no tiene notas de instrumentos: no hay nada que revisar.")
             : Issues.Count == 0
-            ? (_filter.Instrument is null ? "Todo en orden: los instrumentos cumplen las reglas del juego." : $"{_filter.Label}: todo en orden.")
-            : $"{errors} problema{S(errors)} · {warnings} aviso{S(warnings)} · {infos} sugerencia{S(infos)}" +
-              (Issues.Any(i => i.CanFix) ? " — los marcados se pueden arreglar solos." : "");
+            ? (_filter.Instrument is null ? L.T("Todo en orden: los instrumentos cumplen las reglas del juego.") : L.F($"{_filter.Label}: todo en orden."))
+            : L.X("{0} problema{1} · {2} aviso{3} · {4} sugerencia{5}{6}", errors, S(errors), warnings, S(warnings), infos, S(infos), Issues.Any(i => i.CanFix) ? L.T(" — los marcados se pueden arreglar solos.") : "");
         Selected = null;
         (FixAllCommand as RelayCommand)?.RaiseCanExecuteChanged();
     }

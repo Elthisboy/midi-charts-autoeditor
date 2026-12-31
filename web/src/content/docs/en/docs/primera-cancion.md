@@ -7,7 +7,7 @@ This tutorial covers the whole path, from opening a song to playing it. Use **a 
 
 ## 1. Open the song
 
-Choose **Archivo → Abrir carpeta de canción…** (File → Open song folder, `Ctrl+O`), or drag the folder onto the window. The folder needs the audio and, usually, a `notes.mid` or a `notes.chart`.
+Choose **File → Open song folder** (`Ctrl+O`), or drag the folder onto the window. The folder needs the audio and, usually, a `notes.mid` or a `notes.chart`.
 
 The main window shows the vocal highway, the list of syllables and the editor buttons. If the song has no vocals, the program offers to generate them or import them from a MIDI or a karaoke file.
 
@@ -17,13 +17,13 @@ Press `Space` to play and pause. Click the timeline to jump elsewhere.
 
 To repeat a part, press `A` where it starts, `B` where it ends and `L` to turn the loop on.
 
-If an instrument covers the voice, open the **Mezclador** (Mixer, `Ctrl+Shift+M`) and mute or solo tracks.
+If an instrument covers the voice, open the **Mixer** (`Ctrl+Shift+M`) and mute or solo tracks.
 
 ## 3. Fix the lyrics
 
 1. Press `Ctrl+L` to open [Lyrics by phrase](../letra/).
 2. Find a phrase with a mistake and type it correctly.
-3. Click **Aplicar** (Apply).
+3. Click **Apply**.
 
 ## 4. Fix a note
 
@@ -38,15 +38,15 @@ Press `Ctrl+E` to open the [Instrument editor](../instrumentos/). Choose the tra
 
 ## 6. Check
 
-Use **Voces → Revisar las voces…** (Check vocals, `Ctrl+Shift+R`) and **Instrumentos → Revisar los instrumentos…** (Check instruments). Double-click a warning to jump there. **Arreglar lo que se pueda** (Fix what can be fixed) handles the mechanical problems. See [Check the chart](../revisar/).
+Use **Vocals → Check the vocals** (`Ctrl+Shift+R`) and **Instruments → Check the instruments**. Double-click a warning to jump there. **Fix what can be fixed** handles the mechanical problems. See [Check the chart](../revisar/).
 
 ## 7. Fill in the details
 
-In **Archivo → Ajustes del proyecto (song.ini)…** (Project settings, `Ctrl+I`), type the title, artist, your charter name and the difficulties. **Estimar desde el chart** (Estimate from chart) suggests the difficulties.
+In **File → Project settings (song.ini)** (`Ctrl+I`), type the title, artist, your charter name and the difficulties. **Estimate from the chart** suggests the difficulties.
 
 ## 8. Save or export
 
-- **Save** (`Ctrl+S`) updates the open song. A copy is kept in **Archivo → Versiones guardadas…** (Saved versions).
+- **Save** (`Ctrl+S`) updates the open song. A copy is kept in **File → Saved versions**.
 - **Export** (`Ctrl+Shift+E`) creates a new folder ready for the game and leaves the original alone.
 
 ## 9. Play it
@@ -55,20 +55,20 @@ In **Archivo → Ajustes del proyecto (song.ini)…** (Project settings, `Ctrl+I
 2. In the game, scan for songs again.
 3. Play it through. Note where something feels off and go back to the editor.
 
-So you don't pick the folder every time, set it in **Archivo → Ajustes generales… → Carpeta por defecto** (General settings → Default folder).
+So you don't pick the folder every time, set it in **File → General settings → Default folder**.
 
 ## If you only have the audio
 
-1. Choose **Archivo → Nuevo proyecto desde un audio…** (New project from audio, `Ctrl+N`) and the file (`.ogg`, `.mp3`, `.opus` or `.wav`).
+1. Choose **File → New project from an audio file** (`Ctrl+N`) and the file (`.ogg`, `.mp3`, `.opus` or `.wav`).
 2. Fill in the title, artist and tempo (BPM).
-3. Click **Crear proyecto** (Create project). An empty `notes.mid` and a `song.ini` are created.
+3. Click **Create project**. An empty `notes.mid` and a `song.ini` are created.
 
-**Estimar** (Estimate) suggests the tempo, but it needs the [AI engine](../ia-instalar/). Make sure the grid follows the song before adding notes: turn on the **Metrónomo** (Metronome) in the vocal editor and listen. If the clicks drift from the beat, the tempo is wrong.
+**Estimate** suggests the tempo, but it needs the [AI engine](../ia-instalar/). Make sure the grid follows the song before adding notes: turn on the **Metronome** in the vocal editor and listen. If the clicks drift from the beat, the tempo is wrong.
 
 Then add the notes [with the AI](../ia-voz/) or by hand.
 
 ## From a link
 
-**Archivo → Nueva canción desde YouTube o Spotify…** (New song from YouTube or Spotify) creates the whole song from a link. The steps are in [Songs from a link](../desde-enlace/).
+**File → New song from YouTube or Spotify** creates the whole song from a link. The steps are in [Songs from a link](../desde-enlace/).
 
 Only download music you have the right to use, and follow the terms of each service.

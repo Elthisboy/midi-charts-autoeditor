@@ -16,8 +16,8 @@ public sealed class ChartAiCheck
     [JsonPropertyName("error")] public string? Error { get; set; }
 
     public string Summary => Error is not null ? Error
-        : Ready ? "Modelos de STRUM listos."
-        : $"Faltan los modelos de STRUM: {Missing} archivos, ≈ {BytesMissing / 1e9:0.0} GB de descarga (una sola vez).";
+        : Ready ? L.T("Modelos de STRUM listos.")
+        : L.F($"Faltan los modelos de STRUM: {Missing} archivos, ≈ {BytesMissing / 1e9:0.0} GB de descarga (una sola vez).");
 }
 
 public sealed class ChartAiNote
@@ -46,7 +46,8 @@ public sealed class ChartAiSection
     /// <summary>Same number = the same kind of part (the two choruses share one).</summary>
     [JsonPropertyName("cls")] public int Cls { get; set; }
     [JsonPropertyName("kind")] public string Kind { get; set; } = "part";
-    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get => _name; set => _name = L.Engine(value); }
+    private string _name = "";
     [JsonPropertyName("conf")] public double Confidence { get; set; }
     [JsonPropertyName("vocal")] public double Vocal { get; set; }
 
@@ -78,7 +79,7 @@ public sealed class ChartAiResult
 
     public static ChartAiResult Load(string path) =>
         JsonSerializer.Deserialize<ChartAiResult>(File.ReadAllText(path), JsonOpts)
-        ?? throw new InvalidOperationException("chartai.json vacío");
+        ?? throw new InvalidOperationException(L.T("chartai.json vacío"));
 
     public Dictionary<string, List<ChartAiNote>>? For(InstrumentType t) => t switch
     {
@@ -177,24 +178,18 @@ public static class BassEngines
     {
         List<EngineOption> all =
         [
-        new(Fusion, "Fretformer 3 + modelo propio (recomendado)",
-            "Los dos escuchan la canción: el modelo propio pone el ritmo y Fretformer 3 los colores. En 13 canciones que el modelo propio no conocía acierta el 90 % de los ataques y calca el 66 % de las figuras rítmicas (Fretformer solo, 48 %; el propio solo, 59 %). Si uno de los dos no puede, " +
-            "lo hace el otro. Necesita Node.js; la primera vez descarga ≈ 600 MB de Fretformer y MERT (≈ 380 MB). Uso no comercial. Built with Autochart."),
-        new(Charter, "Modelo propio",
-            "Entrenado con charts oficiales: pone las notas y las figuras como ellos (en el banco acierta " +
-            "el 87 % de los ataques; el detector anterior, el 77 %). Los colores siguen el tono que oye el detector propio. " +
-            "La primera vez descarga MERT (≈ 380 MB)."),
-        new(CharterMsMedium, "Modelo propio + colores de MuScriptor medium",
-            "El ritmo del modelo propio y los colores por el tono que oye MuScriptor: el que más colores acierta. " +
-            "+≈ 2–3 min por canción con GPU; la primera vez descarga ≈ 1,2 GB y necesita la cuenta de Hugging Face."),
-        new(CharterMsLarge, "Modelo propio + colores de MuScriptor large (lento)",
-            "Como el anterior con MuScriptor large: necesita ≈ 8 GB de memoria de vídeo y tarda 5–30 min por canción; descarga ≈ 5 GB."),
+        new(Fusion, L.T("Fretformer 3 + modelo propio (recomendado)"),
+            L.T("Los dos escuchan la canción: el modelo propio pone el ritmo y Fretformer 3 los colores. En 13 canciones que el modelo propio no conocía acierta el 90 % de los ataques y calca el 66 % de las figuras rítmicas (Fretformer solo, 48 %; el propio solo, 59 %). Si uno de los dos no puede, lo hace el otro. Necesita Node.js; la primera vez descarga ≈ 600 MB de Fretformer y MERT (≈ 380 MB). Uso no comercial. Built with Autochart.")),
+        new(Charter, L.T("Modelo propio"),
+            L.T("Entrenado con charts oficiales: pone las notas y las figuras como ellos (en el banco acierta el 87 % de los ataques; el detector anterior, el 77 %). Los colores siguen el tono que oye el detector propio. La primera vez descarga MERT (≈ 380 MB).")),
+        new(CharterMsMedium, L.T("Modelo propio + colores de MuScriptor medium"),
+            L.T("El ritmo del modelo propio y los colores por el tono que oye MuScriptor: el que más colores acierta. +≈ 2–3 min por canción con GPU; la primera vez descarga ≈ 1,2 GB y necesita la cuenta de Hugging Face.")),
+        new(CharterMsLarge, L.T("Modelo propio + colores de MuScriptor large (lento)"),
+            L.T("Como el anterior con MuScriptor large: necesita ≈ 8 GB de memoria de vídeo y tarda 5–30 min por canción; descarga ≈ 5 GB.")),
         new(Fretformer3, "Fretformer 3 (Autochart)",
-            "Escucha la canción entera: acierta tantos ataques como el modelo propio (86 % y 87 %) y algo más de colores " +
-            "(34 % y 27 %), pero dibuja peor las figuras de cumbia y rock and roll (35 % y 56 %). Necesita Node.js; la primera vez " +
-            "descarga ≈ 600 MB (o usa los modelos de Autochart si lo tienes instalado). Uso no comercial. Built with Autochart."),
-        new(Ours, "Detector anterior (STRUM + CREPE)",
-            "El de las versiones anteriores: sin MERT, pero pone las notas menos parecidas a los charts oficiales."),
+            L.T("Escucha la canción entera: acierta tantos ataques como el modelo propio (86 % y 87 %) y algo más de colores (34 % y 27 %), pero dibuja peor las figuras de cumbia y rock and roll (35 % y 56 %). Necesita Node.js; la primera vez descarga ≈ 600 MB (o usa los modelos de Autochart si lo tienes instalado). Uso no comercial. Built with Autochart.")),
+        new(Ours, L.T("Detector anterior (STRUM + CREPE)"),
+            L.T("El de las versiones anteriores: sin MERT, pero pone las notas menos parecidas a los charts oficiales.")),
         ];
         if (Edition.IsPublic) all.RemoveAll(o => o.Key is CharterMsMedium or CharterMsLarge);
         return all;
@@ -217,18 +212,14 @@ public static class DrumEngines
 
     public static IReadOnlyList<EngineOption> Options { get; } =
     [
-        new(Fusion, "Fretformer 3 + modelo propio (recomendado)",
-            "Los dos escuchan la canción: Fretformer 3 pone los pads y el modelo propio corrige el ritmo. En 13 canciones que el modelo propio no conocía acierta los mismos golpes (92 %) y calca el 69 % de las figuras rítmicas (Fretformer solo, 54 %; el propio solo, 64 %). Si uno de los dos " +
-            "no puede, lo hace el otro. Necesita Node.js; la primera vez descarga ≈ 680 MB de Fretformer y MERT (≈ 380 MB). Modelos de uso no comercial."),
+        new(Fusion, L.T("Fretformer 3 + modelo propio (recomendado)"),
+            L.T("Los dos escuchan la canción: Fretformer 3 pone los pads y el modelo propio corrige el ritmo. En 13 canciones que el modelo propio no conocía acierta los mismos golpes (92 %) y calca el 69 % de las figuras rítmicas (Fretformer solo, 54 %; el propio solo, 64 %). Si uno de los dos no puede, lo hace el otro. Necesita Node.js; la primera vez descarga ≈ 680 MB de Fretformer y MERT (≈ 380 MB). Modelos de uso no comercial.")),
         new(Fretformer3, "Fretformer 3",
-            "El de Autochart: en el banco acierta los mismos golpes que el modelo propio y más colores de pad (82 % y 76 %; en " +
-            "canciones que seguro no conoce, 56 % y 47 %). Necesita Node.js; la primera vez descarga ≈ 680 MB (o usa los modelos " +
-            "de Autochart si lo tienes instalado). Uso no comercial. Built with Autochart. Si no puede, lo hace el modelo propio."),
-        new(Charter, "Modelo propio",
-            "Entrenado con charts oficiales: en el banco acierta el 95 % de los golpes y el 76 % de los " +
-            "colores (STRUM: 69 % y 56 %). La primera vez descarga MERT (≈ 380 MB)."),
-        new(Strum, "STRUM (anterior)",
-            "El transcriptor de batería de las versiones anteriores."),
+            L.T("El de Autochart: en el banco acierta los mismos golpes que el modelo propio y más colores de pad (82 % y 76 %; en canciones que seguro no conoce, 56 % y 47 %). Necesita Node.js; la primera vez descarga ≈ 680 MB (o usa los modelos de Autochart si lo tienes instalado). Uso no comercial. Built with Autochart. Si no puede, lo hace el modelo propio.")),
+        new(Charter, L.T("Modelo propio"),
+            L.T("Entrenado con charts oficiales: en el banco acierta el 95 % de los golpes y el 76 % de los colores (STRUM: 69 % y 56 %). La primera vez descarga MERT (≈ 380 MB).")),
+        new(Strum, L.T("STRUM (anterior)"),
+            L.T("El transcriptor de batería de las versiones anteriores.")),
     ];
 }
 
@@ -252,15 +243,12 @@ public static class GuitarEngines
 
     public static IReadOnlyList<EngineOption> Options { get; } =
     [
-        new(Fretformer3, "Fretformer 3 (recomendado)",
-            "El de Autochart escribe la guitarra entera: en el banco acierta el 71 % de los ataques y el 33 % de los acordes " +
-            "exactos, más del doble que cualquier otro (modelo propio: 70 % y 14 %). Necesita Node.js; la primera vez descarga " +
-            "≈ 710 MB (o usa los modelos de Autochart si lo tienes instalado). Uso no comercial. Built with Autochart. Si no puede, lo hace el modelo propio."),
-        new(Charter, "Modelo propio + acordes de Fretformer 3",
-            "El modelo propio, entrenado con charts oficiales, decide dónde van las notas (70 % de los " +
-            "ataques en el banco) y Fretformer 3 pone los acordes donde toca a la vez; si no puede, los del modelo propio."),
-        new(Ours, "Propio (STRUM + Basic Pitch)",
-            "Sin descargas extra. Transcribe la pista de guitarra y la colorea por la nota que suena."),
+        new(Fretformer3, L.T("Fretformer 3 (recomendado)"),
+            L.T("El de Autochart escribe la guitarra entera: en el banco acierta el 71 % de los ataques y el 33 % de los acordes exactos, más del doble que cualquier otro (modelo propio: 70 % y 14 %). Necesita Node.js; la primera vez descarga ≈ 710 MB (o usa los modelos de Autochart si lo tienes instalado). Uso no comercial. Built with Autochart. Si no puede, lo hace el modelo propio.")),
+        new(Charter, L.T("Modelo propio + acordes de Fretformer 3"),
+            L.T("El modelo propio, entrenado con charts oficiales, decide dónde van las notas (70 % de los ataques en el banco) y Fretformer 3 pone los acordes donde toca a la vez; si no puede, los del modelo propio.")),
+        new(Ours, L.T("Propio (STRUM + Basic Pitch)"),
+            L.T("Sin descargas extra. Transcribe la pista de guitarra y la colorea por la nota que suena.")),
     ];
 }
 
@@ -299,9 +287,9 @@ public static class ChartAiRunner
             {
                 if (!TryParse(line, out var doc)) return;
                 if (doc.RootElement.TryGetProperty("done", out _)) result = JsonSerializer.Deserialize<ChartAiCheck>(line, JsonOpts);
-                else if (doc.RootElement.TryGetProperty("error", out var err)) lastError = err.GetString();
+                else if (doc.RootElement.TryGetProperty("error", out var err)) lastError = L.Engine(err.GetString());
             });
-        return result ?? new ChartAiCheck { Ready = false, Error = lastError ?? $"La comprobación terminó con código {code}" };
+        return result ?? new ChartAiCheck { Ready = false, Error = lastError ?? L.F($"La comprobación terminó con código {code}") };
     }
 
     /// <summary>Downloads the STRUM code and checkpoints (≈ 1,6 GB) into <see cref="StrumDir"/>.</summary>
@@ -313,7 +301,7 @@ public static class ChartAiRunner
         int code = await VocalAiEnvironment.RunAsync(VocalAiEnvironment.PythonExe,
             $"\"{ScriptPath}\" install --strum-dir \"{StrumDir}\"", log, ct, onStdout: line => Handle(line, progress, log, ref error, ref done));
         if (error is not null) throw new InvalidOperationException(error);
-        if (code != 0 || !done) throw new InvalidOperationException($"La descarga terminó con código {code}. Mira el registro.");
+        if (code != 0 || !done) throw new InvalidOperationException(L.F($"La descarga terminó con código {code}. Mira el registro."));
     }
 
     /// <summary>MuScriptor's state: its code, the Hugging Face account, the weights (asks Hugging Face, a second or two).</summary>
@@ -337,9 +325,9 @@ public static class ChartAiRunner
             {
                 if (!TryParse(line, out var doc)) return;
                 if (doc.RootElement.TryGetProperty("done", out _)) result = JsonSerializer.Deserialize<MuScriptorStatus>(line, JsonOpts);
-                else if (doc.RootElement.TryGetProperty("error", out var err)) lastError = err.GetString();
+                else if (doc.RootElement.TryGetProperty("error", out var err)) lastError = L.Engine(err.GetString());
             }, stdin: stdin);
-        return result ?? new MuScriptorStatus { Error = lastError ?? $"MuScriptor: el proceso terminó con código {code}" };
+        return result ?? new MuScriptorStatus { Error = lastError ?? L.F($"MuScriptor: el proceso terminó con código {code}") };
     }
 
     /// <summary>The engine choices as chartai.py arguments (only for the parts that are generated).</summary>
@@ -387,7 +375,7 @@ public static class ChartAiRunner
         int code = await VocalAiEnvironment.RunAsync(VocalAiEnvironment.PythonExe, args, log, ct,
             onStdout: line => Handle(line, progress, log, ref error, ref done));
         if (error is not null) throw new InvalidOperationException(error);
-        if (code != 0 || !done) throw new InvalidOperationException($"El proceso terminó con código {code} sin resultado. Mira el registro.");
+        if (code != 0 || !done) throw new InvalidOperationException(L.F($"El proceso terminó con código {code} sin resultado. Mira el registro."));
         return ChartAiResult.Load(outPath);
     }
 
@@ -395,7 +383,7 @@ public static class ChartAiRunner
     {
         if (!TryParse(line, out var doc)) { log.Report(line); return; }
         var root = doc.RootElement;
-        if (root.TryGetProperty("error", out var err)) { error = err.GetString(); return; }
+        if (root.TryGetProperty("error", out var err)) { error = L.Engine(err.GetString()); return; }
         if (root.TryGetProperty("done", out _)) { done = true; return; }
         if (root.TryGetProperty("stage", out var st))
         {
@@ -484,7 +472,7 @@ public static class ChartAiRunner
             onStdout: line => Handle(line, progress, log, ref error, ref done));
         if (error is not null) throw new InvalidOperationException(error);
         if (code != 0 || !File.Exists(outPath))
-            throw new InvalidOperationException($"La lectura del mapa terminó con código {code}. Mira el registro.");
+            throw new InvalidOperationException(L.F($"La lectura del mapa terminó con código {code}. Mira el registro."));
         return JsonSerializer.Deserialize<ChartAiSections>(await File.ReadAllTextAsync(outPath, ct), JsonOpts)
                ?? new ChartAiSections();
     }

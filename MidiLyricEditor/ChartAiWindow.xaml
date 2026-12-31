@@ -1,55 +1,35 @@
 <Window x:Class="MidiLyricEditor.ChartAiWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Generar instrumentos con IA (experimental)"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:MidiLyricEditor.Services"
+        xmlns:conv="clr-namespace:MidiLyricEditor.Converters"
+        xmlns:ctrl="clr-namespace:MidiLyricEditor.Controls"
+        Title="{l:T 'Generar instrumentos con IA (experimental)'}"
         Width="980" Height="900"
         MinWidth="820" MinHeight="620"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource Win.Bg}">
+        Background="{DynamicResource Win.Bg}"
+        Foreground="{DynamicResource Text.Fg}" FontFamily="{StaticResource UiFont}" FontSize="{StaticResource T.Note}" UseLayoutRounding="True">
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
-        <Style x:Key="SectionTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{StaticResource Text.Dim}" />
-            <Setter Property="Margin" Value="0,0,0,6" />
-        </Style>
-        <Style x:Key="Section" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource Panel.Bg}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="Padding" Value="12,10" />
-            <Setter Property="Margin" Value="0,0,0,8" />
-        </Style>
-        <!-- one card per instrument: what it is, who writes it, its own options, where its audio comes from -->
+        <conv:ShortHintConverter x:Key="ShortHint" />
+        <!-- one block per instrument: what it is, who writes it, its own options, where its audio comes from -->
         <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource Grid.Bg}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Panel.Border}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="5" />
-            <Setter Property="Padding" Value="10,7" />
-            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="Margin" Value="0,2,28,16" />
         </Style>
         <Style x:Key="CardTitle" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="Foreground" Value="{StaticResource Text.Fg}" />
+            <Setter Property="FontSize" Value="{StaticResource T.Body}" />
+            <Setter Property="Foreground" Value="{DynamicResource Text.Fg}" />
             <Setter Property="Margin" Value="0,0,0,6" />
         </Style>
-        <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="{StaticResource Text.Faint}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
         <Style x:Key="Label" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Text.Dim}" />
+            <Setter Property="Foreground" Value="{DynamicResource Text.Dim}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="0,0,8,0" />
         </Style>
         <Style x:Key="Opt" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
-            <Setter Property="Foreground" Value="{StaticResource Text.Fg}" />
+            <Setter Property="Foreground" Value="{DynamicResource Text.Fg}" />
             <Setter Property="Margin" Value="0,4,0,0" />
         </Style>
     </Window.Resources>
@@ -58,43 +38,43 @@
 
         <!-- ── bottom: buttons ────────────────────────────────────────── -->
         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-            <TextBlock Text="{Binding ReplaceInfo}" Style="{StaticResource Hint}" Foreground="#E0A040" Margin="0,0,0,6"
+            <TextBlock Text="{Binding ReplaceInfo}" Style="{StaticResource Hint}" Foreground="{DynamicResource Text.Warn}" Margin="0,0,0,6"
                        Visibility="{Binding HasExistingNotes, Converter={StaticResource BoolToVis}}" />
             <CheckBox Content="{Binding CompleteExpertLabel}" IsChecked="{Binding CompleteExpert}" Margin="0,0,0,6"
-                      Foreground="{StaticResource Text.Fg}" AutomationProperties.Name="CompletarExpert"
+                      Foreground="{DynamicResource Text.Fg}" AutomationProperties.Name="CompletarExpert"
                       Visibility="{Binding HasTracksWithoutExpert, Converter={StaticResource BoolToVis}}"
-                      ToolTip="La pista tiene notas pero no Expert. La IA escucha la canción y escribe Expert alrededor de las notas de la dificultad más alta que ya hay, con sus colores. Las dificultades que falten se hacen desde ese Expert. Sin marcar, se reemplaza la pista entera." />
-            <CheckBox Content="Al importar, seguir con «Generar voz con IA»" IsChecked="{Binding ThenVoice}" Margin="0,0,0,6"
-                      Foreground="{StaticResource Text.Fg}" AutomationProperties.Name="SeguirConVoz"
-                      ToolTip="Es lo que hace «Generación rápida» desde la ventana principal (Ctrl+Shift+Q): instrumentos y después la voz" />
+                      ToolTip="{l:T 'La pista tiene notas pero no Expert. La IA escucha la canción y escribe Expert alrededor de las notas de la dificultad más alta que ya hay, con sus colores. Las dificultades que falten se hacen desde ese Expert. Sin marcar, se reemplaza la pista entera.'}" />
+            <CheckBox Content="{l:T 'Al importar, seguir con «Generar voz con IA»'}" IsChecked="{Binding ThenVoice}" Margin="0,0,0,6"
+                      Foreground="{DynamicResource Text.Fg}" AutomationProperties.Name="SeguirConVoz"
+                      ToolTip="{l:T 'Es lo que hace «Generación rápida» desde la ventana principal (Ctrl+Shift+Q): instrumentos y después la voz'}" />
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Command="{Binding CancelCommand}" Style="{StaticResource TbBtn}" Margin="0,0,8,0" MinWidth="90" Content="Cancelar"
+                    <Button Command="{Binding CancelCommand}" Style="{StaticResource TbBtn}" Margin="0,0,8,0" MinWidth="90" Content="{l:T 'Cancelar'}"
                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
-                    <Button Command="{Binding GenerateCommand}" Style="{StaticResource BigBtn}" Margin="0,0,8,0" MinWidth="120"
+                    <Button Command="{Binding GenerateCommand}" Style="{StaticResource TbBtn}" Margin="0,0,8,0" MinWidth="120"
                             AutomationProperties.Name="Generar" ToolTip="{Binding GenerateHint}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE945;" Style="{StaticResource IconText}" />
-                            <TextBlock Text="Generar" />
+                            <TextBlock Text="{l:T 'Generar'}" />
                         </StackPanel>
                     </Button>
-                    <Button Command="{Binding GenerateImportCommand}" Style="{StaticResource BigBtn}" Margin="0,0,8,0" MinWidth="170"
-                            AutomationProperties.Name="GenerarImportar" ToolTip="Genera y pone las notas en el chart de una vez, sin un segundo clic">
+                    <Button Command="{Binding GenerateImportCommand}" Style="{StaticResource BigGenerateBtn}" Margin="0,0,8,0" MinWidth="170"
+                            AutomationProperties.Name="GenerarImportar" ToolTip="{l:T 'Genera y pone las notas en el chart de una vez, sin un segundo clic'}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE945;" Style="{StaticResource IconText}" />
-                            <TextBlock Text="Generar e importar" />
+                            <TextBlock Text="{l:T 'Generar e importar'}" />
                         </StackPanel>
                     </Button>
-                    <Button Command="{Binding ImportCommand}" Style="{StaticResource BigBtn}" Margin="0,0,8,0" MinWidth="150"
-                            AutomationProperties.Name="Importar" ToolTip="Pone en el chart las notas ya generadas (todas las dificultades)">
+                    <Button Command="{Binding ImportCommand}" Style="{StaticResource TbBtn}" Margin="0,0,8,0" MinWidth="130"
+                            AutomationProperties.Name="Importar" ToolTip="{l:T 'Pone en el chart las notas ya generadas (todas las dificultades)'}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE8B5;" Style="{StaticResource IconText}" />
-                            <TextBlock Text="Importar al chart" />
+                            <TextBlock Text="{l:T 'Importar al chart'}" />
                         </StackPanel>
                     </Button>
-                    <Button Click="OnClose" Style="{StaticResource TbBtn}" MinWidth="80" Content="Cerrar" />
+                    <Button Click="OnClose" Style="{StaticResource TbBtn}" MinWidth="80" Content="{l:T 'Cerrar'}" />
                 </StackPanel>
-                <TextBlock Text="{Binding ResultSummary}" Foreground="{StaticResource Text.Fg}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding ResultSummary}" Foreground="{DynamicResource Text.Fg}" FontSize="{StaticResource T.Note}" VerticalAlignment="Center" TextWrapping="Wrap" />
             </DockPanel>
         </StackPanel>
 
@@ -109,40 +89,40 @@
         <!-- ── 1 · engine + models ────────────────────────────────────── -->
         <Border Style="{StaticResource Section}">
             <StackPanel>
-                <TextBlock Text="1 · MOTOR DE IA" Style="{StaticResource SectionTitle}"
-                           ToolTip="STRUM (opria123, MIT): red neuronal de dos etapas para la batería (pro drums) y su detector de ataques + Basic Pitch para bajo, guitarra y teclado. Los colores, sostenidos y dificultades se construyen aquí con reglas medidas en charts reales. Los modelos se descargan de GitHub y Hugging Face y se guardan junto al motor." />
+                <TextBlock Text="{l:T 'Motor de IA'}" Style="{StaticResource SectionTitle}"
+                           ToolTip="{l:T 'STRUM (opria123, MIT): red neuronal de dos etapas para la batería (pro drums) y su detector de ataques + Basic Pitch para bajo, guitarra y teclado. Los colores, sostenidos y dificultades se construyen aquí con reglas medidas en charts reales. Los modelos se descargan de GitHub y Hugging Face y se guardan junto al motor.'}" />
                 <DockPanel>
-                    <Button Content="Guía" Click="OnOpenGuide" Style="{StaticResource TbBtn}" Margin="8,0,0,0" AutomationProperties.Name="GuiaWeb" DockPanel.Dock="Right"
-                            ToolTip="Abre en el navegador la página de la guía sobre esta ventana" />
-                    <Button Content="Instalar todo…" Click="OnOpenAiInstaller" Style="{StaticResource TbBtn}" Margin="8,0,0,0"
+                    <Button Content="{l:T 'Guía'}" Click="OnOpenGuide" Style="{StaticResource TbBtn}" Margin="8,0,0,0" AutomationProperties.Name="GuiaWeb" DockPanel.Dock="Right"
+                            ToolTip="{l:T 'Abre en el navegador la página de la guía sobre esta ventana'}" />
+                    <Button Content="{l:T 'Instalar todo…'}" Click="OnOpenAiInstaller" Style="{StaticResource TbBtn}" Margin="8,0,0,0"
                             Visibility="{Binding NeedsInstall, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="InstalarTodo" DockPanel.Dock="Right"
-                            ToolTip="Abre el instalador rápido: el motor, los modelos y el descargador de YouTube, de una vez" />
+                            ToolTip="{l:T 'Abre el instalador rápido: el motor, los modelos y el descargador de YouTube, de una vez'}" />
                     <Button DockPanel.Dock="Right" Command="{Binding InstallCommand}" Style="{StaticResource TbBtn}" Margin="8,0,0,0"
                             Visibility="{Binding NeedsInstall, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Instalar">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE896;" Style="{StaticResource IconText}" />
-                            <TextBlock Text="Instalar / actualizar el motor" />
+                            <TextBlock Text="{l:T 'Instalar / actualizar el motor'}" />
                         </StackPanel>
                     </Button>
-                    <TextBlock Text="{Binding EnvStatus}" Foreground="{StaticResource Text.Dim}" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding EnvStatus}" Foreground="{DynamicResource Text.Dim}" FontSize="{StaticResource T.Note}" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </DockPanel>
                 <DockPanel Margin="0,4,0,0">
                     <Button DockPanel.Dock="Right" Command="{Binding DownloadCommand}" Style="{StaticResource TbBtn}" Margin="8,0,0,0"
                             Visibility="{Binding NeedsDownload, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Descargar">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE896;" Style="{StaticResource IconText}" />
-                            <TextBlock Text="Descargar los modelos de STRUM" />
+                            <TextBlock Text="{l:T 'Descargar los modelos de STRUM'}" />
                         </StackPanel>
                     </Button>
-                    <TextBlock Text="{Binding ModelsStatus}" Foreground="{StaticResource Text.Dim}" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding ModelsStatus}" Foreground="{DynamicResource Text.Dim}" FontSize="{StaticResource T.Note}" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </DockPanel>
             </StackPanel>
         </Border>
 
         <!-- ── 2 · one card per instrument ────────────────────────────── -->
-        <Border Style="{StaticResource Section}" Padding="12,10,4,2">
+        <Border Style="{StaticResource Section}" Margin="0,0,0,2">
             <StackPanel>
-                <TextBlock Text="2 · INSTRUMENTOS" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="{l:T 'Instrumentos'}" Style="{StaticResource SectionTitle}" />
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -156,20 +136,25 @@
                     <!-- bass -->
                     <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource Card}">
                         <StackPanel>
-                            <CheckBox Content="Bajo · PART BASS" IsChecked="{Binding Bass}" IsEnabled="{Binding IsEditable}" Style="{StaticResource CardTitle}" AutomationProperties.Name="Bajo" />
+                            <CheckBox IsChecked="{Binding Bass}" IsEnabled="{Binding IsEditable}" Style="{StaticResource CardTitle}" AutomationProperties.Name="Bajo">
+                                <StackPanel Orientation="Horizontal">
+                                    <ctrl:PartIcon Part="Bajo" Margin="0,0,8,0" />
+                                    <TextBlock Text="{l:T 'Bajo'}" />
+                                </StackPanel>
+                            </CheckBox>
                             <StackPanel IsEnabled="{Binding BassOn}">
                                 <DockPanel>
-                                    <TextBlock Text="Motor:" Style="{StaticResource Label}" />
+                                    <TextBlock Text="{l:T 'Motor:'}" Style="{StaticResource Label}" />
                                     <ComboBox ItemsSource="{Binding BassEngineOptions}" SelectedValue="{Binding BassEngine}" SelectedValuePath="Key" DisplayMemberPath="Label"
                                               Style="{StaticResource TbCombo}" AutomationProperties.Name="MotorBajo" />
                                 </DockPanel>
-                                <TextBlock Text="{Binding BassEngineHint}" Style="{StaticResource Hint}" Margin="0,4,0,0" />
+                                <TextBlock Text="{Binding BassEngineHint, Converter={StaticResource ShortHint}}" ToolTip="{Binding BassEngineHint}" Style="{StaticResource Hint}" Margin="0,4,0,0" />
                                 <!-- MuScriptor: Hugging Face account -->
                                 <StackPanel Visibility="{Binding IsMuScriptor, Converter={StaticResource BoolToVis}}" Margin="0,4,0,0">
                                     <DockPanel>
-                                        <Button DockPanel.Dock="Right" Command="{Binding RecheckMuScriptorCommand}" Style="{StaticResource TbBtn}" Margin="6,0,0,0" Content="Comprobar"
-                                                AutomationProperties.Name="ComprobarMuScriptor" ToolTip="Vuelve a preguntar a Hugging Face (después de aceptar la licencia en el navegador)" />
-                                        <TextBlock Text="{Binding MsStatusText}" Style="{StaticResource Hint}" Foreground="{StaticResource Text.Dim}" VerticalAlignment="Center" />
+                                        <Button DockPanel.Dock="Right" Command="{Binding RecheckMuScriptorCommand}" Style="{StaticResource TbBtn}" Margin="6,0,0,0" Content="{l:T 'Comprobar'}"
+                                                AutomationProperties.Name="ComprobarMuScriptor" ToolTip="{l:T 'Vuelve a preguntar a Hugging Face (después de aceptar la licencia en el navegador)'}" />
+                                        <TextBlock Text="{Binding MsStatusText}" Style="{StaticResource Hint}" Foreground="{DynamicResource Text.Dim}" VerticalAlignment="Center" />
                                     </DockPanel>
                                     <StackPanel Visibility="{Binding MsNeedsAccount, Converter={StaticResource BoolToVis}}" Margin="0,4,0,0">
                                         <StackPanel Orientation="Horizontal">
@@ -177,25 +162,25 @@
                                                     ToolTip="{Binding MsLicenceUrl}">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="&#xE8A7;" Style="{StaticResource IconText}" />
-                                                    <TextBlock Text="1 · Aceptar la licencia" />
+                                                    <TextBlock Text="{l:T '1 · Aceptar la licencia'}" />
                                                 </StackPanel>
                                             </Button>
                                             <Button Click="OnOpenTokens" Style="{StaticResource TbBtn}" AutomationProperties.Name="TokenHuggingFace"
                                                     ToolTip="{Binding MsTokensUrl}">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="&#xE8A7;" Style="{StaticResource IconText}" />
-                                                    <TextBlock Text="2 · Crear un token de lectura" />
+                                                    <TextBlock Text="{l:T '2 · Crear un token de lectura'}" />
                                                 </StackPanel>
                                             </Button>
                                         </StackPanel>
                                         <DockPanel Margin="0,4,0,0">
-                                            <TextBlock Text="3 · Token:" Style="{StaticResource Label}" />
-                                            <Button DockPanel.Dock="Right" Click="OnConnectHf" Style="{StaticResource TbBtn}" Margin="6,0,0,0" Content="Conectar"
+                                            <TextBlock Text="{l:T '3 · Token:'}" Style="{StaticResource Label}" />
+                                            <Button DockPanel.Dock="Right" Click="OnConnectHf" Style="{StaticResource TbBtn}" Margin="6,0,0,0" Content="{l:T 'Conectar'}"
                                                     IsEnabled="{Binding IsEditable}" AutomationProperties.Name="ConectarHuggingFace" />
-                                            <PasswordBox x:Name="HfToken" Background="{StaticResource Input.Bg}" Foreground="{StaticResource Text.Fg}"
-                                                         BorderBrush="{StaticResource Input.Border}" CaretBrush="{StaticResource Text.Fg}" Padding="4,2"
+                                            <PasswordBox x:Name="HfToken" Background="{DynamicResource Input.Bg}" Foreground="{DynamicResource Text.Fg}"
+                                                         BorderBrush="{DynamicResource Input.Border}" CaretBrush="{DynamicResource Text.Fg}" Padding="4,2"
                                                          VerticalContentAlignment="Center" AutomationProperties.Name="TokenHf"
-                                                         ToolTip="Pega aquí el token (hf_…). Se guarda solo en la carpeta del motor de IA de este equipo" />
+                                                         ToolTip="{l:T 'Pega aquí el token (hf_…). Se guarda solo en la carpeta del motor de IA de este equipo'}" />
                                         </DockPanel>
                                     </StackPanel>
                                 </StackPanel>
@@ -207,20 +192,25 @@
                     <!-- guitar -->
                     <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource Card}">
                         <StackPanel>
-                            <CheckBox Content="Guitarra · PART GUITAR" IsChecked="{Binding Guitar}" IsEnabled="{Binding IsEditable}" Style="{StaticResource CardTitle}" AutomationProperties.Name="Guitarra" />
+                            <CheckBox IsChecked="{Binding Guitar}" IsEnabled="{Binding IsEditable}" Style="{StaticResource CardTitle}" AutomationProperties.Name="Guitarra">
+                                <StackPanel Orientation="Horizontal">
+                                    <ctrl:PartIcon Part="Guitarra" Margin="0,0,8,0" />
+                                    <TextBlock Text="{l:T 'Guitarra'}" />
+                                </StackPanel>
+                            </CheckBox>
                             <StackPanel IsEnabled="{Binding GuitarOn}">
                                 <DockPanel>
-                                    <TextBlock Text="Motor:" Style="{StaticResource Label}" />
+                                    <TextBlock Text="{l:T 'Motor:'}" Style="{StaticResource Label}" />
                                     <ComboBox ItemsSource="{Binding GuitarEngineOptions}" SelectedValue="{Binding GuitarEngine}" SelectedValuePath="Key" DisplayMemberPath="Label"
                                               Style="{StaticResource TbCombo}" AutomationProperties.Name="MotorGuitarra" />
                                 </DockPanel>
-                                <TextBlock Text="{Binding GuitarEngineHint}" Style="{StaticResource Hint}" Margin="0,4,0,0" />
-                                <CheckBox Content="Guitarra arcade: nunca compases vacíos mientras la banda toca" IsChecked="{Binding GuitarFill}" Style="{StaticResource Opt}" AutomationProperties.Name="GuitarFill"
-                                          ToolTip="Como en Guitar Hero: una sola guitarra que hace de rítmica, solista y de otros instrumentos (teclado si no hay pista de teclado, vientos, cuerdas, acordeón…). Primero el riff (sea de quien sea), luego la guitarra; cuando la guitarra deja de tocar, lo toma quien esté tocando. El bajo solo rellena cuando no suena ningún instrumento melódico. Con Fretformer 3: si está marcada y no se genera teclado, la guitarra toca también su riff; sin marcar, o si se genera el teclado, calla donde calla la guitarra. Con el modelo propio no hace falta: ya deja esos silencios" />
+                                <TextBlock Text="{Binding GuitarEngineHint, Converter={StaticResource ShortHint}}" ToolTip="{Binding GuitarEngineHint}" Style="{StaticResource Hint}" Margin="0,4,0,0" />
+                                <CheckBox Content="{l:T 'Guitarra arcade: sin compases vacíos'}" IsChecked="{Binding GuitarFill}" Style="{StaticResource Opt}" AutomationProperties.Name="GuitarFill"
+                                          ToolTip="{l:T 'Como en Guitar Hero: una sola guitarra que hace de rítmica, solista y de otros instrumentos (teclado si no hay pista de teclado, vientos, cuerdas, acordeón…). Primero el riff (sea de quien sea), luego la guitarra; cuando la guitarra deja de tocar, lo toma quien esté tocando. El bajo solo rellena cuando no suena ningún instrumento melódico. Con Fretformer 3: si está marcada y no se genera teclado, la guitarra toca también su riff; sin marcar, o si se genera el teclado, calla donde calla la guitarra. Con el modelo propio no hace falta: ya deja esos silencios'}" />
                                 <DockPanel Margin="0,6,0,0">
-                                    <TextBlock Text="Solos:" Style="{StaticResource Label}" />
+                                    <TextBlock Text="{l:T 'Solos:'}" Style="{StaticResource Label}" />
                                     <TextBox Text="{Binding Solos, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TbTextBox}" VerticalAlignment="Center" AutomationProperties.Name="Solos"
-                                             ToolTip="Tramos de la canción que son solos de guitarra, en minutos:segundos y separados por comas. Vacío = sin solos" />
+                                             ToolTip="{l:T 'Tramos de la canción que son solos de guitarra, en minutos:segundos y separados por comas. Vacío = sin solos'}" />
                                 </DockPanel>
                                 <TextBlock Text="{Binding SolosInfo}" Style="{StaticResource Hint}" Margin="0,2,0,0" />
                                 <TextBlock Text="{Binding GuitarInfo}" Style="{StaticResource Hint}" Margin="0,6,0,0" />
@@ -231,15 +221,19 @@
                     <!-- drums -->
                     <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource Card}">
                         <StackPanel>
-                            <CheckBox Content="Batería · PART DRUMS (pro drums)" IsChecked="{Binding Drums}" IsEnabled="{Binding IsEditable}" Style="{StaticResource CardTitle}" AutomationProperties.Name="Bateria" />
+                            <CheckBox IsChecked="{Binding Drums}" IsEnabled="{Binding IsEditable}" Style="{StaticResource CardTitle}" AutomationProperties.Name="Bateria">
+                                <StackPanel Orientation="Horizontal">
+                                    <ctrl:PartIcon Part="Batería" Margin="0,0,8,0" />
+                                    <TextBlock Text="{l:T 'Batería'}" />
+                                </StackPanel>
+                            </CheckBox>
                             <StackPanel IsEnabled="{Binding DrumsOn}">
                                 <DockPanel>
-                                    <TextBlock Text="Motor:" Style="{StaticResource Label}" />
+                                    <TextBlock Text="{l:T 'Motor:'}" Style="{StaticResource Label}" />
                                     <ComboBox ItemsSource="{Binding DrumEngineOptions}" SelectedValue="{Binding DrumEngine}" SelectedValuePath="Key" DisplayMemberPath="Label"
                                               Style="{StaticResource TbCombo}" AutomationProperties.Name="MotorBateria" />
                                 </DockPanel>
-                                <TextBlock Text="{Binding DrumEngineHint}" Style="{StaticResource Hint}" Margin="0,4,0,0" />
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Hard, Medium y Easy salen del Expert, igual que con «⇣ H/M/E desde X»." />
+                                <TextBlock Text="{Binding DrumEngineHint, Converter={StaticResource ShortHint}}" ToolTip="{Binding DrumEngineHint}" Style="{StaticResource Hint}" Margin="0,4,0,0" />
                                 <TextBlock Text="{Binding DrumsInfo}" Style="{StaticResource Hint}" Margin="0,6,0,0" />
                             </StackPanel>
                         </StackPanel>
@@ -248,10 +242,15 @@
                     <!-- keys -->
                     <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Card}">
                         <StackPanel>
-                            <CheckBox Content="Teclado · PART KEYS (boceto)" IsChecked="{Binding Keys}" IsEnabled="{Binding IsEditable}" Style="{StaticResource CardTitle}" AutomationProperties.Name="Teclado"
-                                      ToolTip="Basic Pitch sobre la pista de piano: útil con un teclado claro (riffs, acordes); con pads o cuerdas saca más notas de las que un charter pondría" />
+                            <CheckBox IsChecked="{Binding Keys}" IsEnabled="{Binding IsEditable}" Style="{StaticResource CardTitle}" AutomationProperties.Name="Teclado"
+                                      ToolTip="{l:T 'Basic Pitch sobre la pista de piano: útil con un teclado claro (riffs, acordes); con pads o cuerdas saca más notas de las que un charter pondría'}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ctrl:PartIcon Part="Teclado" Margin="0,0,8,0" />
+                                    <TextBlock Text="{l:T 'Teclado (boceto)'}" />
+                                </StackPanel>
+                            </CheckBox>
                             <StackPanel IsEnabled="{Binding KeysOn}">
-                                <TextBlock Style="{StaticResource Hint}" Text="Basic Pitch sobre la pista de piano: bien con riffs y acordes claros; con pads o cuerdas saca notas de más." />
+                                <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Bien con riffs y acordes claros; con pads o cuerdas saca notas de más.'}" />
                                 <TextBlock Text="{Binding KeysInfo}" Style="{StaticResource Hint}" Margin="0,6,0,0" />
                             </StackPanel>
                         </StackPanel>
@@ -263,17 +262,17 @@
         <!-- ── 3 · the whole song ─────────────────────────────────────── -->
         <Border Style="{StaticResource Section}">
             <StackPanel>
-                <TextBlock Text="3 · TODA LA CANCIÓN" Style="{StaticResource SectionTitle}"
-                           ToolTip="Se generan las cuatro dificultades. Las notas se ajustan a la rejilla del chart (1/32 o tresillos) y se colorean por la nota que suena: los colores exactos de un charter no se pueden adivinar, la forma del riff sí. Revísalo en el editor de instrumentos." />
+                <TextBlock Text="{l:T 'Toda la canción'}" Style="{StaticResource SectionTitle}"
+                           ToolTip="{l:T 'Se generan las cuatro dificultades. Las notas se ajustan a la rejilla del chart (1/32 o tresillos) y se colorean por la nota que suena: los colores exactos de un charter no se pueden adivinar, la forma del riff sí. Revísalo en el editor de instrumentos.'}" />
                 <WrapPanel>
-                    <CheckBox Content="Entender la canción (intro, verso, coro…)" IsChecked="{Binding Structure}" IsEnabled="{Binding IsEditable}" Foreground="{StaticResource Text.Fg}" Margin="0,0,20,4" AutomationProperties.Name="Mapa"
-                              ToolTip="Lee el mapa de la canción del audio (unos segundos, sin GPU): los riffs que se repiten se chartean igual todas las veces, las secciones del mismo tipo se parecen entre sí, los colores se deciden por sección y la guitarra arcade elige por sección qué instrumento lleva la melodía. Si ya has corregido las secciones en «Edición → Secciones de la canción», se usan las tuyas" />
-                    <CheckBox Content="Dejar las secciones en el chart (modo práctica)" IsChecked="{Binding WriteSections}" IsEnabled="{Binding CanWriteSections}" Foreground="{StaticResource Text.Fg}" Margin="0,0,20,4" AutomationProperties.Name="EscribirSecciones"
-                              ToolTip="Escribe los marcadores [section …] que YARG y Clone Hero muestran como secciones de práctica" />
-                    <CheckBox Content="Star Power y fills de batería" IsChecked="{Binding StarPower}" IsEnabled="{Binding IsEditable}" Foreground="{StaticResource Text.Fg}" Margin="0,0,20,4" AutomationProperties.Name="StarPower"
-                              ToolTip="Frases de Star Power cada 20–30 s en las partes generadas, fills de activación en la batería y los solos que escribas en la guitarra" />
-                    <CheckBox Content="Slides como cadenas de HOPO (bajo y guitarra)" IsChecked="{Binding Slides}" IsEnabled="{Binding IsEditable}" Foreground="{StaticResource Text.Fg}" Margin="0,0,20,4" AutomationProperties.Name="Slides"
-                              ToolTip="Una nota que aparece sin ataque propio entre 2 y 7 semitonos de la que suena se chartea como una cadena de HOPOs. Medido contra charts reales añade ≈ 5 % de notas que no están, por eso viene apagado" />
+                    <CheckBox Content="{l:T 'Entender la canción (intro, verso, coro…)'}" IsChecked="{Binding Structure}" IsEnabled="{Binding IsEditable}" Foreground="{DynamicResource Text.Fg}" Margin="0,0,20,4" AutomationProperties.Name="Mapa"
+                              ToolTip="{l:T 'Lee el mapa de la canción del audio (unos segundos, sin GPU): los riffs que se repiten se chartean igual todas las veces, las secciones del mismo tipo se parecen entre sí, los colores se deciden por sección y la guitarra arcade elige por sección qué instrumento lleva la melodía. Si ya has corregido las secciones en «Edición → Secciones de la canción», se usan las tuyas'}" />
+                    <CheckBox Content="{l:T 'Escribir las secciones en el chart'}" IsChecked="{Binding WriteSections}" IsEnabled="{Binding CanWriteSections}" Foreground="{DynamicResource Text.Fg}" Margin="0,0,20,4" AutomationProperties.Name="EscribirSecciones"
+                              ToolTip="{l:T 'Escribe los marcadores [section …] que YARG y Clone Hero muestran como secciones de práctica'}" />
+                    <CheckBox Content="{l:T 'Star Power y fills'}" IsChecked="{Binding StarPower}" IsEnabled="{Binding IsEditable}" Foreground="{DynamicResource Text.Fg}" Margin="0,0,20,4" AutomationProperties.Name="StarPower"
+                              ToolTip="{l:T 'Frases de Star Power cada 20–30 s en las partes generadas, fills de activación en la batería y los solos que escribas en la guitarra'}" />
+                    <CheckBox Content="{l:T 'Slides como HOPO'}" IsChecked="{Binding Slides}" IsEnabled="{Binding IsEditable}" Foreground="{DynamicResource Text.Fg}" Margin="0,0,20,4" AutomationProperties.Name="Slides"
+                              ToolTip="{l:T 'Una nota que aparece sin ataque propio entre 2 y 7 semitonos de la que suena se chartea como una cadena de HOPOs. Medido contra charts reales añade ≈ 5 % de notas que no están, por eso viene apagado'}" />
                 </WrapPanel>
                 <TextBlock Text="{Binding WorkDirInfo}" Style="{StaticResource Hint}" Margin="0,2,0,0" />
             </StackPanel>
@@ -286,15 +285,15 @@
         <Border Grid.Row="1" Style="{StaticResource Section}" Margin="0,0,0,0">
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding Progress, StringFormat={}{0:0} %}" Foreground="{StaticResource Text.Dim}" FontSize="11" Margin="8,0,0,0" />
-                    <TextBlock Text="{Binding StageText}" Foreground="{StaticResource Text.Fg}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Progress, StringFormat={}{0:0} %}" Foreground="{DynamicResource Text.Dim}" FontSize="{StaticResource T.Note}" Margin="8,0,0,0" />
+                    <TextBlock Text="{Binding StageText}" Foreground="{DynamicResource Text.Fg}" FontSize="{StaticResource T.Note}" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
                 <ProgressBar DockPanel.Dock="Top" Height="8" Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}" />
-                <TextBlock DockPanel.Dock="Top" Text="Registro" Foreground="{StaticResource Text.Dim}" FontSize="11" Margin="0,8,0,4" />
+                <TextBlock DockPanel.Dock="Top" Text="{l:T 'Registro'}" Foreground="{DynamicResource Text.Dim}" FontSize="{StaticResource T.Note}" Margin="0,8,0,4" />
                 <TextBox x:Name="LogBox" Text="{Binding Log, Mode=OneWay}" IsReadOnly="True" MinHeight="60"
-                         FontFamily="Consolas" FontSize="10.5" TextWrapping="NoWrap"
+                         FontFamily="Consolas" FontSize="{StaticResource T.Note}" TextWrapping="NoWrap"
                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                         Background="{StaticResource Grid.Bg}" Foreground="{StaticResource Text.Dim}" BorderThickness="0"
+                         Background="{DynamicResource Grid.Bg}" Foreground="{DynamicResource Text.Dim}" BorderThickness="0"
                          TextChanged="OnLogChanged" />
             </DockPanel>
         </Border>

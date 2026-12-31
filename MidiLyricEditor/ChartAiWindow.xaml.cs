@@ -1,3 +1,4 @@
+using MidiLyricEditor.Services;
 using System.Windows;
 using System.Windows.Controls;
 using MidiLyricEditor.ViewModels;
@@ -18,7 +19,7 @@ public partial class ChartAiWindow : Window
         {
             if (vm.IsBusy)
             {
-                var r = MessageBox.Show(this, "Hay un proceso en marcha. ¿Cancelarlo y cerrar?", "Generar instrumentos con IA",
+                var r = MessageBox.Show(this, L.T("Hay un proceso en marcha. ¿Cancelarlo y cerrar?"), L.T("Generar instrumentos con IA"),
                                         MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (r != MessageBoxResult.Yes) { e.Cancel = true; return; }
                 vm.CancelCommand.Execute(null);
@@ -49,7 +50,7 @@ public partial class ChartAiWindow : Window
     private static void OpenUrl(string url)
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
-        catch (Exception ex) { MessageBox.Show("No se pudo abrir el navegador: " + ex.Message + "\n\n" + url, "Generar instrumentos con IA"); }
+        catch (Exception ex) { MessageBox.Show(L.X("No se pudo abrir el navegador: {0}\n\n{1}", ex.Message, url), L.T("Generar instrumentos con IA")); }
     }
 
     private void OnOpenAiInstaller(object sender, RoutedEventArgs e) => (Application.Current.MainWindow as MainWindow)?.ShowAiInstaller();

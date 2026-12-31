@@ -47,7 +47,7 @@ public partial class InstrumentEditorViewModel
     {
         PushUndo();
         var msg = InstrumentCheck.Fix(TracksOf(only), _grid, AudioEndMs, kinds);
-        if (DiscardUndoIfUnchanged()) msg = "No había nada que se pudiera arreglar solo.";
+        if (DiscardUndoIfUnchanged()) msg = L.T("No había nada que se pudiera arreglar solo.");
         RaiseSelectionCommands();
         SetStatus(msg);
         Modified?.Invoke();
@@ -77,9 +77,7 @@ public partial class InstrumentEditorViewModel
         int existing = targets.Sum(t => DifficultyReducer.Lower.Sum(d => t.NotesByDifficulty[d].Count));
         if (existing == 0) return null;
         var names = string.Join(", ", targets.Where(t => DifficultyReducer.Lower.Any(d => t.NotesByDifficulty[d].Count > 0)).Select(t => t.Name));
-        return $"Se sustituirán las {existing} notas de Hard, Medium y Easy de {names} por una versión hecha desde Expert " +
-               "(menos notas, menos colores, acordes más pequeños — como lo hacen los charts oficiales).\n\n" +
-               "Se puede deshacer con Ctrl+Z. ¿Seguir?";
+        return L.X("Se sustituirán las {0} notas de Hard, Medium y Easy de {1} por una versión hecha desde Expert (menos notas, menos colores, acordes más pequeños — como lo hacen los charts oficiales).\n\nSe puede deshacer con Ctrl+Z. ¿Seguir?", existing, names);
     }
 
     /// <summary>Rebuilds Hard / Medium / Easy from Expert (active track or all of them), one undo step.</summary>
@@ -88,7 +86,7 @@ public partial class InstrumentEditorViewModel
         var targets = ReduceTargets(all);
         if (targets.Count == 0)
         {
-            SetStatus("No hay ninguna pista con Expert de la que partir.");
+            SetStatus(L.T("No hay ninguna pista con Expert de la que partir."));
             return StatusText;
         }
         PushUndo();
@@ -101,9 +99,9 @@ public partial class InstrumentEditorViewModel
             parts.Add($"{t.Name} {done.GetValueOrDefault(Difficulty.Hard)} / {done.GetValueOrDefault(Difficulty.Medium)} / {done.GetValueOrDefault(Difficulty.Easy)}");
         }
         RaiseSelectionCommands();
-        string how = learned == targets.Count ? " con el modelo aprendido de los charts oficiales"
-                   : learned == 0 ? " con las reglas" : " (modelo aprendido; reglas en las pistas muy cortas)";
-        var msg = $"Hard / Medium / Easy hechas desde Expert{how}: " + string.Join(" · ", parts) + " notas.";
+        string how = learned == targets.Count ? L.T(" con el modelo aprendido de los charts oficiales")
+                   : learned == 0 ? L.T(" con las reglas") : L.T(" (modelo aprendido; reglas en las pistas muy cortas)");
+        var msg = L.X("Hard / Medium / Easy hechas desde Expert{0}: {1} notas.", how, string.Join(" · ", parts));
         SetStatus(msg);
         Modified?.Invoke();
         return msg;

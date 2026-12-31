@@ -39,10 +39,9 @@ public partial class PianoRollViewModel
     {
         get
         {
-            if (!Notes.Any()) return "Tonalidad: (sin notas)";
+            if (!Notes.Any()) return L.T("Tonalidad: (sin notas)");
             var keys = SongKeys();
-            return "Tonalidad (de V0): " + keys[0].Key.Name
-                   + string.Concat(keys.Skip(1).Select(k => $" → {k.Key.Name} en {TimeSpan.FromMilliseconds(k.StartMs):m\\:ss}"));
+            return L.X("Tonalidad (de V0): {0}{1}", keys[0].Key.Name, string.Concat(keys.Skip(1).Select(k => L.F($" → {k.Key.Name} en {TimeSpan.FromMilliseconds(k.StartMs):m\\:ss}"))));
         }
     }
 
@@ -54,12 +53,11 @@ public partial class PianoRollViewModel
     public void HarmonizeInKey(int steps)
     {
         var target = EditVoice;
-        if (target == VoiceId.Main) { SetAction("Elige primero la armonía que quieres rellenar (V1, V2 o V3)."); return; }
+        if (target == VoiceId.Main) { SetAction(L.T("Elige primero la armonía que quieres rellenar (V1, V2 o V3).")); return; }
         var made = FillFromLead(target, steps, out var scope, out var keys);
         if (made < 0) return;
         BulkNotesChanged?.Invoke();
-        SetAction($"{VoiceConfig.GetShortLabel(target)} = V0 a una {IntervalName(steps)} en {keys[0].Key.Name}{(keys.Count > 1 ? " (con cambio de tonalidad)" : "")}: "
-                  + $"{Count(made)}{scope}. Afínala con «Voz real» si tienes la pista.");
+        SetAction(L.X("{0} = V0 a una {1} en {2}{3}: {4}{5}. Afínala con «Voz real» si tienes la pista.", VoiceConfig.GetShortLabel(target), IntervalName(steps), keys[0].Key.Name, keys.Count > 1 ? L.T(" (con cambio de tonalidad)") : "", Count(made), scope));
     }
 
     /// <summary>Three voices: V2 a third above V0 and V3 a third below, in the key (a full chord around the melody).</summary>
@@ -69,7 +67,7 @@ public partial class PianoRollViewModel
         if (a < 0) return;
         int b = FillFromLead(VoiceId.Harmony3, -2, out _, out _, pushUndo: false);
         BulkNotesChanged?.Invoke();
-        SetAction($"Trío en {keys[0].Key.Name}: V2 a una 3.ª arriba ({Count(a)}), V3 a una 3.ª abajo ({Count(b)}){scope}.");
+        SetAction(L.F($"Trío en {keys[0].Key.Name}: V2 a una 3.ª arriba ({Count(a)}), V3 a una 3.ª abajo ({Count(b)}){scope}."));
     }
 
     private int FillFromLead(VoiceId target, int steps, out string scope, out List<KeySpan> keys, bool pushUndo = true)
@@ -80,7 +78,7 @@ public partial class PianoRollViewModel
         var picked = lead.Where(n => n.IsSelected).ToList();
         bool partial = picked.Count > 0;
         var src = partial ? picked : lead;
-        if (src.Count == 0) { SetAction("V0 no tiene notas de las que partir."); return -1; }
+        if (src.Count == 0) { SetAction(L.T("V0 no tiene notas de las que partir.")); return -1; }
 
         if (pushUndo) PushUndo();
         double from = src[0].StartMs, to = src.Max(n => n.EndMs);
@@ -101,16 +99,16 @@ public partial class PianoRollViewModel
                 Lyric = n.Lyric,
             });
         }
-        if (partial) scope = $" (solo lo seleccionado: {TimeSpan.FromMilliseconds(from):m\\:ss}–{TimeSpan.FromMilliseconds(to):m\\:ss})";
+        if (partial) scope = L.F($" (solo lo seleccionado: {TimeSpan.FromMilliseconds(from):m\\:ss}–{TimeSpan.FromMilliseconds(to):m\\:ss})");
         return src.Count;
     }
 
     public static string IntervalName(int steps) => Math.Abs(steps) switch
     {
-        0 => "unísono",
+        0 => L.T("unísono"),
         1 => "2.ª", 2 => "3.ª", 3 => "4.ª", 4 => "5.ª", 5 => "6.ª", 6 => "7.ª", 7 => "8.ª",
         _ => $"{Math.Abs(steps) + 1}.ª",
-    } + (steps > 0 ? " arriba" : steps < 0 ? " abajo" : "");
+    } + (steps > 0 ? L.T(" arriba") : steps < 0 ? L.T(" abajo") : "");
 
     /// <summary>
     /// Copies the selected notes (with their words) into another voice, replacing what that voice had in
@@ -129,7 +127,7 @@ public partial class PianoRollViewModel
         if (!_isDualVoice && voice != _activeVoice) { if (voice == VoiceId.Main) ActiveVoice = VoiceId.Main; else IsDualVoice = true; }
         BulkNotesChanged?.Invoke();
         RaiseSelectionCommands();
-        SetAction($"{Count(sel.Count)} copiadas a {VoiceConfig.GetShortLabel(voice)} (siguen seleccionadas: Alt+↑/↓ para moverlas por grados)");
+        SetAction(L.F($"{Count(sel.Count)} copiadas a {VoiceConfig.GetShortLabel(voice)} (siguen seleccionadas: Alt+↑/↓ para moverlas por grados)"));
     }
 
     /// <summary>Moves the selected notes one step of the scale (Alt+↑ / Alt+↓): they stay in the key.</summary>
@@ -139,9 +137,9 @@ public partial class PianoRollViewModel
         if (sel.Count == 0) return;
         var keys = SongKeys();
         var moved = sel.Select(n => HarmonyTheory.ShiftByDegrees(n.Pitch, steps, HarmonyTheory.KeyAt(keys, n.StartMs))).ToList();
-        if (moved.Any(p => p < 36 || p > 84)) { SetAction("No se puede: la voz solo llega de C2 a C6"); return; }
+        if (moved.Any(p => p < 36 || p > 84)) { SetAction(L.T("No se puede: la voz solo llega de C2 a C6")); return; }
         if (pushUndo) PushUndo();
         for (int i = 0; i < sel.Count; i++) sel[i].Pitch = moved[i];
-        SetAction($"{Count(sel.Count)} {(steps > 0 ? "subidas" : "bajadas")} un grado en {HarmonyTheory.KeyAt(keys, sel[0].StartMs).Name}");
+        SetAction(L.F($"{Count(sel.Count)} {(steps > 0 ? L.T("subidas") : L.T("bajadas"))} un grado en {HarmonyTheory.KeyAt(keys, sel[0].StartMs).Name}"));
     }
 }
