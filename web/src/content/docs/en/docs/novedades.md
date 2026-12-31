@@ -3,6 +3,11 @@ title: "Changelog"
 description: "Changes in each published version."
 ---
 
+## 1.22.2
+
+- **Fixed:** opening a song from the recent ones, with **Open file** or by dragging its `.mid` showed “The song has no audio” even when it had some, or kept the previous song's audio. Now its own audio is always loaded.
+- When there is no sound, the message says why: there is no audio in the folder, it is in `.opus`, it could not be loaded, or it is not clear that it belongs to that song.
+
 ## 1.22.1
 
 - **Fixed:** with the program in English, generating vocals with backing vocals, or creating a song from a link with **Harmonies** ticked, stopped with an error.

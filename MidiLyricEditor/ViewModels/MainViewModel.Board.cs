@@ -153,7 +153,6 @@ public partial class MainViewModel
     /// <summary>The channels and, last, «General».</summary>
     public IReadOnlyList<object> Strips { get => _strips; private set { _strips = value; OnPropertyChanged(); } }
     private IReadOnlyList<object> _strips = [];
-    public bool HasNoAudio => _service.IsLoaded && LoadedAudioPaths.Length == 0;
 
     /// <summary>The instrument the next «Generar instrumentos» window starts with (null = its usual choice).</summary>
     public InstrumentType? GenerateFocus { get; set; }

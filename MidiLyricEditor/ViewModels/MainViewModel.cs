@@ -428,6 +428,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
                 try
                 {
                     _audio.ReloadOnCurrentDevice();
+                    SetAudioState(SongAudioState.Loaded);
                     CurrentTimeMs = _audio.CurrentTime.TotalMilliseconds;
                     var total = _audio.TotalTime.TotalMilliseconds;
                     PlaybackProgress = total > 0 ? CurrentTimeMs / total : 0;
@@ -598,7 +599,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
             Title = L.T("Abrir archivo MIDI, .chart o audio (empezar desde cero)")
         };
         if (dialog.ShowDialog() != true) return;
-        LoadMidiFile(dialog.FileName);
+        OpenSong(dialog.FileName);
     }
 
     // ── a song from nothing but audio ─────────────────────────────────
@@ -675,6 +676,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         }
     }
 
+    /// <summary>
+    /// Loads the chart alone and leaves the audio as it is. When the user opens a song it is
+    /// <see cref="OpenSong"/>, <see cref="LoadFolder"/> or <see cref="OpenPath"/>, which bring its audio too.
+    /// </summary>
     public bool LoadMidiFile(string filePath) => LoadMidiFile(filePath, remember: true);
 
     /// <summary><paramref name="remember"/> false: not added to the recent songs (a batch's work copy).</summary>
@@ -683,14 +688,20 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         // another song replaces this one: its unsaved changes are asked about first (once)
         if (remember && !_dirtyConfirmed && !ConfirmDiscardChanges()) return false;
         _dirtyConfirmed = false;
-        if (remember) AppSettings.AddRecent(filePath);
-        if (SongProject.IsAudioFile(filePath)) { OpenAudio(filePath); return _service.IsLoaded; }
+        if (SongProject.IsAudioFile(filePath))
+        {
+            _dirtyConfirmed = remember;          // just asked: the folder it opens does not ask again
+            try { OpenAudio(filePath); }
+            finally { _dirtyConfirmed = false; }
+            return _service.IsLoaded;
+        }
         if (ChartFile.IsChartFile(filePath))
         {
             var converted = ConvertChart(filePath);
             if (converted is null) return false;
             filePath = converted;
         }
+        if (remember) AppSettings.AddRecent(filePath);
         try
         {
             MoveOldSongData(filePath);
@@ -817,75 +828,15 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
                 else Notify(L.T("No hay ningún .mid, .chart ni audio en la carpeta seleccionada."), ToastKind.Error);
                 return;
             }
-            var converted = ConvertChart(chart);
-            if (converted is null) return;
-            midFiles = [converted];
+            midFiles = [chart];          // converted once the unsaved changes were asked about
         }
 
         var midFile = midFiles[0];
-        if (!LoadMidiFile(midFile)) return;
-
-        // .opus stems (YARG-only): offer to convert them to .ogg, then load the audio again
-        var opus = OpusConverter.FindPending(folder);
-        if (opus.Count > 0 && ConvertOpusRequested is not null)
-            _ = ConvertOpusAndReloadAsync(folder, opus);
-
-        LoadFolderAudio(folder);
+        if (LoadMidiFile(midFile)) LoadSongAudio(wholeFolder: true);
     }
 
-    /// <summary>Asked by <see cref="LoadFolder"/> when the song has .opus stems: show the dialog and convert; returns true when converted.</summary>
+    /// <summary>Asked when the song that is opened has .opus stems: show the dialog and convert; returns true when converted.</summary>
     public Func<string, IReadOnlyList<string>, Task<bool>>? ConvertOpusRequested { get; set; }
-
-    private async Task ConvertOpusAndReloadAsync(string folder, List<string> opus)
-    {
-        try
-        {
-            if (await ConvertOpusRequested!(folder, opus))
-            {
-                LoadFolderAudio(folder);
-                // a project started from a lone .opus had no readable length yet
-                try
-                {
-                    var ini = SongIni.TryLoad(folder);
-                    if (ini is not null && ini.GetInt("song_length", 0) <= 0 && SongExporter.SongLengthMs(folder) is { } len)
-                    {
-                        ini.Set("song_length", len.ToString());
-                        ini.Save(Path.Combine(folder, "song.ini"));
-                    }
-                }
-                catch (Exception ex) { AppLog.Error("song_length after opus", ex); }
-            }
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("opus convert", ex);
-            Notify(L.X("No se pudo convertir el audio .opus: {0}", ex.Message), ToastKind.Error);
-        }
-    }
-
-    /// <summary>Loads the audio of a song folder (stems, else song.ogg / any audio file).</summary>
-    public void LoadFolderAudio(string folder)
-    {
-        var loadStatus = StatusText;
-        var stems = StemNames.DiscoverStems(folder);
-        if (stems.Count > 1)
-        {
-            LoadAudioStems([.. stems]);
-        }
-        else if (stems.Count == 1)
-        {
-            LoadAudioFile(stems[0]);
-        }
-        else
-        {
-            var fallback = StemNames.FindSongFallback(folder)
-                ?? new[] { "*.ogg", "*.mp3", "*.wav" }
-                    .SelectMany(ext => Directory.GetFiles(folder, ext))
-                    .FirstOrDefault();
-            if (fallback is not null) LoadAudioFile(fallback);
-            else Notify(L.X("{0} Sin audio en la carpeta.", loadStatus), ToastKind.Info);
-        }
-    }
 
     // ── Save ──────────────────────────────────────────────────────────
 
@@ -1098,13 +1049,16 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         () => ExportSongRequested?.Invoke(), () => _service.IsLoaded);
     private RelayCommand? _exportSongCommand;
 
+    /// <summary>The question about the unsaved changes (the tests answer it themselves).</summary>
+    internal Func<MessageBoxResult> AskUnsavedChanges { get; set; } = () => MessageBox.Show(
+        L.T("Hay cambios sin guardar en la canción abierta. ¿Quieres guardarlos antes de continuar?"),
+        L.T("Cambios sin guardar"), MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+
     /// <summary>Called by the view before closing. Returns false to cancel the close.</summary>
     public bool ConfirmDiscardChanges()
     {
         if (!IsDirty) return true;
-        var r = MessageBox.Show(
-            L.T("Hay cambios sin guardar en la canción abierta. ¿Quieres guardarlos antes de continuar?"),
-            L.T("Cambios sin guardar"), MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+        var r = AskUnsavedChanges();
         if (r == MessageBoxResult.Cancel) return false;
         if (r == MessageBoxResult.Yes)
         {
@@ -1214,12 +1168,14 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
 
     private void LoadAudioFile(string filePath)
     {
+        _waveformRun++;                          // a waveform still being drawn is of the audio that goes
         try
         {
             _loadedAudioPath = filePath;
             _loadedStemPaths = null;
             AudioMixer.Configure([Path.GetFileNameWithoutExtension(filePath)]);
             _audio.Load(filePath);
+            SetAudioState(SongAudioState.Loaded);
             StatusText = L.F($"Audio: {Path.GetFileName(filePath)}. Generando forma de onda…");
             RefreshAudioCommands();
             UpdateAudioTimeDisplay();
@@ -1228,18 +1184,21 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         }
         catch (Exception ex)
         {
+            AudioFailed(ex);
             Notify(L.F($"No se pudo cargar el audio: {ex.Message}"), ToastKind.Error);
         }
     }
 
     private void LoadAudioStems(string[] stemPaths)
     {
+        _waveformRun++;
         try
         {
             _loadedAudioPath = stemPaths[0];
             _loadedStemPaths = stemPaths;
             AudioMixer.Configure(stemPaths.Select(Path.GetFileNameWithoutExtension)!);
             _audio.LoadStems(stemPaths);
+            SetAudioState(SongAudioState.Loaded);
 
             var stemNames = string.Join(" + ", _audio.LoadedStemNames.Select(MixerChannel.StemLabel));
             StatusText = L.F($"Audio: {_audio.StemCount} pistas ({stemNames}). Generando forma de onda…");
@@ -1254,6 +1213,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
         }
         catch (Exception ex)
         {
+            AudioFailed(ex);
             Notify(L.F($"No se pudieron cargar las pistas de audio: {ex.Message}"), ToastKind.Error);
         }
     }
@@ -1261,11 +1221,14 @@ public partial class MainViewModel : INotifyPropertyChanged, IPlaybackController
     private void GenerateWaveform(string path, string doneStatus)
     {
         SetBusy(true, L.T("Generando forma de onda…"));
+        _waveformBusy = true;
+        int run = ++_waveformRun;
         var dispatcher = Dispatcher.CurrentDispatcher;
         Task.Run(() => WaveformService.GeneratePeaks(path))
             .ContinueWith(t => dispatcher.BeginInvoke(() =>
             {
-                SetBusy(false);
+                if (run != _waveformRun) return;          // another audio, or another song, came meanwhile
+                EndWaveformBusy();
                 if (t.IsCompletedSuccessfully)
                 {
                     WaveformData = t.Result;

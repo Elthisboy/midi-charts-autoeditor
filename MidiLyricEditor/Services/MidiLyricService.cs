@@ -77,8 +77,10 @@ public class MidiLyricService
 
     public void Load(string filePath)
     {
+        var file = MidiFile.Read(filePath, ReadingSettings);     // unreadable: the open song stays as it was
+        _ = file.GetTempoMap();          // junk is read as a file with no time division: that fails here too
         _filePath = filePath;
-        _midiFile = MidiFile.Read(filePath, ReadingSettings);
+        _midiFile = file;
         _lyricTrack = DetectLyricTrack();
         DetectHarmonyTracks();
     }

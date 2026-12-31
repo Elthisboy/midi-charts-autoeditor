@@ -12,6 +12,173 @@ namespace MidiLyricEditor.ViewModels;
 /// </summary>
 public partial class MainViewModel
 {
+    // ── opening a song: the chart and then its audio ──────────────────
+
+    /// <summary>
+    /// The user opens a song by its file (.mid, .chart, or an audio of its folder): the chart and then the
+    /// audio that is its own (<see cref="SongAudio"/>). False, and nothing changes, when the user keeps the open song.
+    /// </summary>
+    public bool OpenSong(string path)
+    {
+        if (SongProject.IsAudioFile(path)) return LoadMidiFile(path);      // it opens the folder, audio included
+        if (!LoadMidiFile(path)) return false;
+        LoadSongAudio(wholeFolder: false);
+        return true;
+    }
+
+    /// <summary>Whatever was dropped on the window or given to the program: a song folder, a chart or an audio.</summary>
+    public void OpenPath(string path, bool attachAudio = false)
+    {
+        if (Directory.Exists(path)) { LoadFolder(path); return; }
+        if (!File.Exists(path)) return;
+        if (SongProject.IsAudioFile(path))
+        {
+            // dropped on an open song: attached to it; otherwise a song starts from this audio
+            if (attachAudio && _service.IsLoaded) LoadAudioFromPath(path);
+            else OpenSong(path);
+        }
+        else if (Path.GetExtension(path).ToLowerInvariant() is ".mid" or ".midi" or ".chart") OpenSong(path);
+    }
+
+    /// <summary>The audio of the song that was just opened; the previous one's always goes.</summary>
+    private void LoadSongAudio(bool wholeFolder)
+    {
+        var loadStatus = StatusText;
+        UnloadSongAudio();
+        if (LoadedFilePath is not { } chart || SongFolder is not { } folder) return;
+
+        // .opus stems (YARG-only): offer to convert them to .ogg, then load the audio again
+        var opus = SongAudio.Find(chart, wholeFolder).PendingOpus;
+        if (opus.Count > 0 && ConvertOpusRequested is not null)
+            _ = ConvertOpusAndReloadAsync(folder, opus, wholeFolder);
+
+        StatusText = loadStatus;
+        LoadOwnAudio(wholeFolder);
+    }
+
+    private void LoadOwnAudio(bool wholeFolder)
+    {
+        if (LoadedFilePath is not { } chart) return;
+        var found = SongAudio.Find(chart, wholeFolder);
+        if (found.Files.Count > 1) { LoadAudioStems([.. found.Files]); return; }
+        if (found.Files.Count == 1) { LoadAudioFile(found.Files[0]); return; }
+
+        AudioMixer.Configure([]);          // only now: with audio, the channels that keep their name keep their faders
+        SetAudioState(found.PendingOpus.Count > 0 ? SongAudioState.NeedsConversion
+                    : found.HasOther ? SongAudioState.NotSure : SongAudioState.NoneInFolder);
+        RebuildLyricMarkers();
+        RefreshSongInfo();
+        RebuildWaveSections();
+        Notify($"{StatusText} {NoAudioText}.", ToastKind.Info);
+    }
+
+    private async Task ConvertOpusAndReloadAsync(string folder, IReadOnlyList<string> opus, bool wholeFolder)
+    {
+        var song = LoadedFilePath;
+        try
+        {
+            if (await ConvertOpusRequested!(folder, opus))
+            {
+                // another song may have been opened while this one was being converted
+                if (song == LoadedFilePath) LoadOwnAudio(wholeFolder);
+                // a project started from a lone .opus had no readable length yet
+                try
+                {
+                    var ini = SongIni.TryLoad(folder);
+                    if (ini is not null && ini.GetInt("song_length", 0) <= 0 && SongExporter.SongLengthMs(folder) is { } len)
+                    {
+                        ini.Set("song_length", len.ToString());
+                        ini.Save(Path.Combine(folder, "song.ini"));
+                    }
+                }
+                catch (Exception ex) { AppLog.Error("song_length after opus", ex); }
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("opus convert", ex);
+            Notify(L.X("No se pudo convertir el audio .opus: {0}", ex.Message), ToastKind.Error);
+        }
+    }
+
+    /// <summary>Stops and forgets the audio, its waveform and the position.</summary>
+    private void UnloadSongAudio()
+    {
+        _stopAtMs = -1;
+        _audio.Unload();
+        _playbackTimer.Stop();
+        IsPlaying = false;
+        PlayPauseLabel = L.T("Reproducir");
+        _loadedAudioPath = null;
+        _loadedStemPaths = null;
+        DropWaveform();
+        LyricMarkers = null;
+        CurrentTimeMs = 0;
+        PlaybackProgress = 0;
+        SetAudioState(SongAudioState.Unknown);
+        RefreshAudioCommands();
+        UpdateAudioTimeDisplay();
+    }
+
+    // ── the waveform is drawn in the background ───────────────────────
+
+    /// <summary>Grows with every audio change: a waveform that arrives late belongs to another audio.</summary>
+    private int _waveformRun;
+    private bool _waveformBusy;
+
+    private void EndWaveformBusy()
+    {
+        if (_waveformBusy) SetBusy(false);
+        _waveformBusy = false;
+    }
+
+    private void DropWaveform()
+    {
+        _waveformRun++;
+        EndWaveformBusy();
+        WaveformData = null;
+    }
+
+    // ── why there is no sound ─────────────────────────────────────────
+
+    private string? _audioError;
+    public SongAudioState AudioState { get; private set; }
+
+    /// <summary>The song cannot be heard: the main window says why and offers to load an audio.</summary>
+    public bool HasNoAudio => _service.IsLoaded && (LoadedAudioPaths.Length == 0 || AudioState == SongAudioState.Failed);
+
+    public string NoAudioText => AudioState switch
+    {
+        SongAudioState.Failed => L.T("No se pudo cargar el audio de la canción"),
+        SongAudioState.NoneInFolder => L.T("No hay audio en la carpeta de la canción"),
+        SongAudioState.NeedsConversion => L.T("El audio está en .opus: hay que convertirlo a .ogg"),
+        SongAudioState.NotSure => L.T("Hay audio en la carpeta, pero no está claro que sea de esta canción"),
+        _ => L.T("La canción no tiene audio"),
+    };
+
+    /// <summary>The error of the audio that could not be loaded.</summary>
+    public string? NoAudioDetail => _audioError;
+
+    private void SetAudioState(SongAudioState state, string? error = null)
+    {
+        AudioState = state;
+        _audioError = error;
+        OnPropertyChanged(nameof(HasNoAudio));
+        OnPropertyChanged(nameof(NoAudioText));
+        OnPropertyChanged(nameof(NoAudioDetail));
+    }
+
+    /// <summary>The files are still known (the AI can read them without a sound device), but nothing plays.</summary>
+    private void AudioFailed(Exception ex)
+    {
+        AppLog.Error("load audio", ex);
+        DropWaveform();
+        SetAudioState(SongAudioState.Failed, ex.Message);
+        RefreshAudioCommands();
+        UpdateAudioTimeDisplay();
+        RefreshSongInfo();
+    }
+
     /// <summary>The folder of the song that is open (null for a lone .mid outside a song folder).</summary>
     public string? SongFolder => LoadedFilePath is { } path ? Path.GetDirectoryName(path) : null;
 

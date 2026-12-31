@@ -70,7 +70,7 @@ public partial class MainViewModel
                     {
                         Summary = s,
                         Cover = cover,
-                        OpenCommand = new RelayCommand(() => LoadMidiFile(path)),
+                        OpenCommand = new RelayCommand(() => OpenSong(path)),
                     });
                 }
                 OnPropertyChanged(nameof(HasRecentSongs));

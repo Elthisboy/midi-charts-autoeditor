@@ -84,9 +84,7 @@ public partial class MainWindow : Window
         {
             var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
             if (args.Length == 0 || DataContext is not MainViewModel vm) return;
-            var path = args[0];
-            if (Directory.Exists(path)) vm.LoadFolder(path);
-            else if ((IsMidiFile(path) || IsAudioFile(path)) && File.Exists(path)) vm.LoadMidiFile(path);
+            vm.OpenPath(args[0]);
         };
 
         // Never lose work: ask before closing with unsaved changes.
@@ -1199,36 +1197,8 @@ public partial class MainWindow : Window
         var paths = e.Data.GetData(DataFormats.FileDrop) as string[];
         if (paths is null || paths.Length == 0) return;
 
-        // Process the first item: folder > MIDI file > audio file
-        var path = paths[0];
-
-        if (Directory.Exists(path))
-        {
-            vm.LoadFolder(path);
-        }
-        else if (IsMidiFile(path))
-        {
-            vm.LoadMidiFile(path);
-        }
-        else if (IsAudioFile(path))
-        {
-            // a song is open: attach the audio to it; nothing open: start a song from this audio
-            if (vm.LoadedFilePath is not null) vm.LoadAudioFromPath(path);
-            else vm.LoadMidiFile(path);
-        }
-
+        vm.OpenPath(paths[0], attachAudio: true);
         e.Handled = true;
-    }
-
-    private static bool IsMidiFile(string path) =>
-        path.EndsWith(".mid",  StringComparison.OrdinalIgnoreCase) ||
-        path.EndsWith(".midi", StringComparison.OrdinalIgnoreCase) ||
-        path.EndsWith(".chart", StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsAudioFile(string path)
-    {
-        var ext = Path.GetExtension(path).ToLowerInvariant();
-        return ext is ".ogg" or ".mp3" or ".wav" or ".opus";
     }
 
     /// <summary>Keeps toolbar/menu in sync when the mode cycles via the ViewModel command.</summary>
@@ -1490,7 +1460,7 @@ public partial class MainWindow : Window
                 IsEnabled = File.Exists(path),
             };
             string open = path;
-            item.Click += (_, _) => { if (DataContext is MainViewModel vm) vm.LoadMidiFile(open); };
+            item.Click += (_, _) => { if (DataContext is MainViewModel vm) vm.OpenSong(open); };
             menu.Items.Add(item);
         }
     }

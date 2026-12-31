@@ -24,7 +24,8 @@ public partial class MainViewModel
     public ICommand CloseSongCommand => _closeSongCommand ??= new RelayCommand(CloseSong, () => _service.IsLoaded);
     private RelayCommand? _closeSongCommand;
 
-    /// <summary>Opens a song file after the unsaved changes were dealt with elsewhere (a restored version).</summary>
+    /// <summary>Opens a song file after the unsaved changes were dealt with elsewhere (a restored version of the
+    /// open song: its audio and the position stay).</summary>
     public bool LoadMidiFileDiscarding(string path)
     {
         _dirtyConfirmed = true;
@@ -68,9 +69,7 @@ public partial class MainViewModel
         if (SongClosing?.Invoke() == false) return;
         if (!ConfirmDiscardChanges()) return;
 
-        _audio.Unload();
-        _loadedAudioPath = null;
-        _loadedStemPaths = null;
+        UnloadSongAudio();
         AudioMixer.Configure([]);
         _service.Unload();
         Notes = [];
@@ -84,10 +83,6 @@ public partial class MainViewModel
         _undoStack.Clear();
         _redoStack.Clear();
         RebuildEvents();
-        WaveformData = null;
-        LyricMarkers = null;
-        CurrentTimeMs = 0;
-        PlaybackProgress = 0;
         IsDirty = false;
         RefreshSongInfo();
         RebuildWaveSections();

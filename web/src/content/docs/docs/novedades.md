@@ -3,6 +3,11 @@ title: "Novedades"
 description: "Cambios de cada versión publicada."
 ---
 
+## 1.22.2
+
+- **Arreglado:** al abrir una canción desde las recientes, con **Abrir archivo** o arrastrando su `.mid`, salía «La canción no tiene audio» aunque lo tuviera, o seguía puesto el audio de la canción anterior. Ahora se carga siempre el suyo.
+- Cuando no hay sonido, el aviso dice por qué: no hay audio en la carpeta, está en `.opus`, no se pudo cargar o no está claro que sea de esa canción.
+
 ## 1.22.1
 
 - **Arreglado:** con el programa en inglés, generar la voz con coros, o crear una canción desde un enlace con **Armonías** marcada, se paraba con un error.

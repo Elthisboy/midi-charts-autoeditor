@@ -689,7 +689,7 @@
                             <ctrl:WaveformControl x:Name="WaveformBar" Sections="{Binding WaveSections}" Waveform="{Binding WaveformData}" Progress="{Binding PlaybackProgress}"
                                                   LyricMarkers="{Binding LyricMarkers}" IsPlaying="{Binding IsPlaying}" Cursor="Hand" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasNoAudio, Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="{l:T 'La canción no tiene audio'}" Foreground="{DynamicResource Screen.Dim}" FontSize="{StaticResource T.Body}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <TextBlock Text="{Binding NoAudioText}" ToolTip="{Binding NoAudioDetail}" Foreground="{DynamicResource Screen.Dim}" FontSize="{StaticResource T.Body}" VerticalAlignment="Center" Margin="0,0,12,0" />
                                 <Button Content="{l:T 'Cargar audio…'}" Command="{Binding LoadAudioCommand}" Style="{StaticResource TbBtn}" />
                             </StackPanel>
 
