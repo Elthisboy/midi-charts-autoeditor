@@ -41,7 +41,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Melanchall.DryWetMidi" Version="8.0.3" />
+    <PackageReference Include="Melanchall.DryWetMidi" Version="9.0.0" />
     <!-- runs the learned Hard / Medium / Easy model (tools\vocalai\models\reducer.onnx) on the CPU -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.22.0" />
     <PackageReference Include="NAudio" Version="2.3.0" />
